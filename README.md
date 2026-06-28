@@ -1,2 +1,31 @@
 # jaethropic
-An AI-powered data productivity tool designed to streamline academic workflows and automate study management
+
+## 소개
+
+이 프로젝트는 **학업 생산성을 극대화하기 위해 GPT를 전략적으로 활용하는 도구/템플릿 모음**입니다.
+과제 정리, 개념 이해, 시험 준비 등 다양한 학업 상황에서 ChatGPT를 더 똑똑하게 쓸 수 있도록 설계되었습니다.
+
+## 주요 기능
+
+- **프롬프트 템플릿 제공** – 과제 요약, 개념 설명 요청, 논문 분석 등 상황별 최적화된 GPT 프롬프트 제공
+- **학습 자동화 워크플로우** – 강의 노트 정리, 퀴즈 생성, 오답 분석 등 반복 작업을 GPT로 자동화
+- **시험 대비 도우미** – 핵심 키워드 추출 및 예상 문제 생성 기능
+
+## 사용 방법
+
+### 다운로드
+
+```bash
+git clone https://github.com/jaehong1229ft/jaethropic.git
+cd jaethropic
+```
+
+### 실행
+
+1. 원하는 프롬프트 템플릿 파일을 열어 상황에 맞게 내용을 수정하세요.
+2. 수정한 프롬프트를 ChatGPT에 붙여넣어 사용하세요.
+3. 결과를 학습 노트나 과제에 활용하세요.
+
+## 라이선스
+
+MIT License

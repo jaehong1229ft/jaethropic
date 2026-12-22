@@ -73,7 +73,7 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
         if (opt.includes(1)) row.append(btn(`구조비 ${won(G.RESCUE)} 내기`, `현금 ${won(S[q])}`, () => onPick(1), tip(1))); if (opt.includes(2)) row.append(btn('신호탄 쓰고 나가기', '', () => onPick(2), tip(2)));
         row.append(btn('더블 노리기', '확률 1/6', () => onPick(0), `no${tip(0)}`));
       } else if (ph === G.TICKET) { list.push(head(c), text(`통행료 ${won(G.toll(S, c))}. 면제권이 있습니다.`, 'tnote')); row.append(btn('면제권 쓰기', '', () => onPick(1), `hot${tip(1)}`), btn('돈으로 내기', `현금 ${won(S[q])}`, () => onPick(0), tip(0))); }
-      else if (ph === G.SELL) { list.push(text(`${won(S[G.OWE] - S[q])}이 모자랍니다. 팔 도시를 누르세요. 들인 돈의 절반을 받습니다.`, 'tnote')); row.append(btn('알아서 팔기', '통행료에 비해 비싼 것부터', () => onPick(G.toSell(S)))); }
+      else if (ph === G.SELL) { list.push(text(`${won(S[G.OWE] - S[q])}이 모자랍니다. 팔 도시를 누르세요. 들인 돈의 절반을 받습니다.`, 'tnote')); row.append(btn('알아서 팔기', '덜 아까운 것부터', () => onPick(G.toSell(S)))); }
       else if (ph === G.FLYING) list.push(text('가고 싶은 칸을 누르세요.', 'tnote'));
       if (row.childElementCount) { if (row.childElementCount > 3) row.classList.add('many'); list.push(row); }
     }
@@ -104,7 +104,8 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   async function play(list, wait, alive) {
     for (const e of list) {
       if (!alive()) return; const { name: who } = seat(e.p), t = tell(e).log;
-      if (e.k === 'roll') { info = -1; mid.classList.remove('open'); msg(`${who} 주사위`); await rollDice(e.a, e.b); msg(`${who} ${e.a} + ${e.b} = ${e.a + e.b}${e.a === e.b ? ', 더블' : ''}`); await wait(260); continue; }
+      if (e.k === 'roll') { info = -1; mid.classList.remove('open'); $('.tcard').replaceChildren(); // 굴리는 동안은 누를 것이 없음
+        msg(`${who} 주사위`); await rollDice(e.a, e.b); msg(`${who} ${e.a} + ${e.b} = ${e.a + e.b}${e.a === e.b ? ', 더블' : ''}`); await wait(260); continue; }
       if (e.k === 'walk') { await hop(e.p, e.from, e.n); draw(e.S, { ...view, busy: true }); if (BOARD[e.S[at(e.p) + G.POS]].kind === 'city') continue; await wait(200); continue; }
       if (e.k === 'city') { const c = CITY[e.c]; msg(`${who}, ${c.name} 도착. ${c.hello}${c.say ? ` (${c.say})` : ''}`); await wait(480); continue; }
       if (e.k === 'fly' || e.k === 'over') continue;

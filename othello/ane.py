@@ -11,9 +11,9 @@
 import base64, hashlib, json, os, platform, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NETS = [('othello', 'net.json', '오셀로'), ('shogi', 'shogi-net.json', '쇼기'), ('yut', 'yut-net.json', '윷놀이'), ('trip', 'trip-net.json', '세계일주')]
+NETS = [('othello', 'net.json', '오셀로'), ('shogi', 'shogi-net.json', '쇼기'), ('yut', 'yut-net.json', '윷놀이'), ('trip', 'trip-net.json', '세계일주'), ('yacht', 'yacht-net.json', '요트다이스')]
 BATCH = 32   # 한 번에 계산하는 판의 수(오셀로, 쇼기). 뉴럴엔진은 크기가 고정된 묶음에서 빠릅니다.
-MANY = 512   # 윷놀이와 세계일주는 신경망이 작아서 한 번에 512판씩
+MANY = 512   # 윷놀이, 세계일주, 요트다이스는 신경망이 작아서 한 번에 512판씩
 OUT = os.fdopen(os.dup(1), 'w', encoding='utf-8')
 os.dup2(2, 1)  # coremltools가 화면에 찍는 글이 답과 섞이지 않게 표준출력을 갈라 둠
 
@@ -172,7 +172,7 @@ class Conv:
 
 
 class Dense:
-    """윷놀이와 세계일주: 판을 숫자 몇백 개로 적어 넣으면 편마다 이길 점수 네 개를 내는 완전연결 신경망(party-net.js와 같은 것)."""
+    """윷놀이, 세계일주, 요트다이스: 판을 숫자 몇백 개로 적어 넣으면 편마다 이길 점수 네 개를 내는 완전연결 신경망(party-net.js와 같은 것)."""
     def __init__(self, name, title, ct, tell):
         import numpy as np
         spec = json.load(open(os.path.join(HERE, name), encoding='utf-8'))
@@ -234,7 +234,7 @@ class Engine:
         for key, name, title in NETS:
             tell('%s 신경망 읽는 중' % title)
             try:
-                self.nets[key] = (Dense if key in ('yut', 'trip') else Conv)(name, title, ct, tell)
+                self.nets[key] = (Dense if key in ('yut', 'trip', 'yacht') else Conv)(name, title, ct, tell)
                 self.info[key] = self.nets[key].info
             except Exception as e:
                 import traceback

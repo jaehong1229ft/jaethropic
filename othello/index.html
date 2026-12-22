@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Claude와 보드게임</title>
-<meta name="claude:search" content="Board games at a dining table with Clawd, a coral pixel character: Othello (Reversi, 오셀로), shogi (Japanese chess, 쇼기, 일본 장기), Yutnori (윷놀이) and a Monopoly-style world tour (세계일주, 부루마블식) for two to four players, people sharing the device or computer players. Opponents: Claude for the two-player games, an on-device neural network, or simple programs, with undo and hints. Clawd reacts with faces and dresses for the season. The window shows a university campus whose main hall lights up at dusk.">
+<meta name="claude:search" content="Board games at a dining table with Clawd, a coral pixel character: Othello (Reversi, 오셀로), shogi (Japanese chess, 쇼기, 일본 장기), Yutnori (윷놀이), a Monopoly-style world tour (세계일주, 부루마블식) and Yacht dice (요트다이스) for two to four players, people sharing the device or computer players. Opponents: Claude for the two-player games, an on-device neural network, or simple programs, with undo and hints. Clawd reacts with faces and dresses for the season. The window shows a university campus.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
@@ -166,7 +166,7 @@ label.f{font-size:14px;display:grid;gap:5px;color:var(--soft)}
 .mode label{position:relative;display:grid;place-items:center;min-height:38px;padding:0 13px;border-radius:7px;font-weight:600;font-size:15px;cursor:pointer}
 .mode input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
 .mode label:has(:checked){background:var(--ink);color:var(--card)}.mode label:has(:focus-visible){outline:2px solid var(--hot);outline-offset:2px}
-#room:not(.g-othello) .oth,#room:not(.g-shogi) .sho,#room:not(.g-yut) .yut,#room:not(.g-trip) .trip,#room:not(.party) .pty,.party .two{display:none!important}
+#room:not(.g-othello) .oth,#room:not(.g-shogi) .sho,#room:not(.g-yut) .yut,#room:not(.g-trip) .trip,#room:not(.g-yacht) .yacht,#room:not(.party) .pty,.party .two{display:none!important}
 
 /* 쇼기: 무광 남색 탁자 위의 참나무 판. 사진과 같은 색이라 테마가 바뀌어도 그대로 둡니다. */
 .koma{--oak:#e0c49b;--line:#5a3f22;--mk:#4a3218;--tint:#2b4a70;--pri:#bb4a27;--cell:#25405e;--field:#172b42}
@@ -221,7 +221,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 }
 @media(min-width:900px) and (min-height:740px){:root{--s:5px}.koma{--s:4px}}
 @media(min-width:900px) and (max-width:1079px){#shob{width:min(100%,560px,max(400px,(100vh - 450px)*.95))}}
-@media(max-width:599px){:root{--head:96px}claude-header{flex-wrap:wrap;align-content:center;gap:6px}h1{flex-basis:100%}.mode{flex:1}.mode label{flex:1;padding:0 4px;min-height:40px}.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
+@media(max-width:599px){:root{--head:96px}claude-header{flex-wrap:wrap;align-content:center;gap:6px}h1{flex-basis:100%}.mode{flex:1}.mode label{flex:1 1 auto;padding:0 5px;min-height:40px}.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air{display:none}}
 </style>
 </head>
@@ -236,7 +236,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
       <ellipse class="glow" cx="1300" cy="345" rx="250" ry="130" fill="url(#gl)"/>
       <path d="M1300 0V262" stroke="#b59a62" stroke-width="2"/><path d="M1238 318a62 58 0 0 1 124 0z" fill="#111113"/><rect x="1238" y="317" width="124" height="4" fill="#b59a62"/>
     </svg>
-    <claude-header><h1>Claude와 보드게임</h1><div class="mode" role="radiogroup" aria-label="놀이"><label><input type="radio" name="game" value="othello" checked>오셀로</label><label><input type="radio" name="game" value="shogi">쇼기</label><label><input type="radio" name="game" value="yut">윷놀이</label><label><input type="radio" name="game" value="trip">세계일주</label></div></claude-header>
+    <claude-header><h1>Claude와 보드게임</h1><div class="mode" role="radiogroup" aria-label="놀이"><label><input type="radio" name="game" value="othello" checked>오셀로</label><label><input type="radio" name="game" value="shogi">쇼기</label><label><input type="radio" name="game" value="yut">윷놀이</label><label><input type="radio" name="game" value="trip">세계일주</label><label><input type="radio" name="game" value="yacht">요트다이스</label></div></claude-header>
     <div class="cols"><div id="seat">
       <div id="win" aria-hidden="true">
         <div id="orb"></div>
@@ -310,6 +310,15 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
           <div><dt>돈이 모자라면</dt><dd>도시를 들인 돈의 절반에 팔아서 냅니다. 다 팔아도 모자라면 가진 돈을 모두 주고 파산하며, 도시는 주인 없는 땅이 됩니다.</dd></div>
           <div><dt>모서리</dt><dd>출발은 지나면 월급 20만 원, 딱 맞게 서면 40만 원. 무인도는 더블이나 구조비 20만 원으로 나가고 세 번 못 나오면 풀려납니다. 장학 기금은 모인 돈을 다 받습니다. 세계여행은 다음 차례에 원하는 칸으로 갑니다.</dd></div>
         </dl></details>
+      <details class="yacht"><summary>요트다이스 규칙</summary>
+        <dl class="rules">
+          <div><dt>이기는 법</dt><dd>열두 칸을 모두 채웠을 때 총점이 가장 높으면 이깁니다. 같으면 먼저 시작한 사람이 이깁니다.</dd></div>
+          <div><dt>차례</dt><dd>주사위 다섯 개를 굴립니다. 남길 주사위를 누르고 나머지를 두 번까지 다시 굴릴 수 있습니다. 그다음 빈칸 하나에 반드시 적어야 하고, 맞는 칸이 없으면 0점을 적습니다.</dd></div>
+          <div><dt>위쪽 여섯 칸</dt><dd>그 숫자가 나온 눈만 더합니다. 여섯 칸의 합이 63점 이상이면 35점을 더 받습니다. 숫자마다 세 개씩 모으면 딱 63점입니다.</dd></div>
+          <div><dt>합으로 적는 칸</dt><dd>초이스는 조건 없이, 포카드는 같은 눈이 네 개 이상일 때, 풀하우스는 같은 눈이 세 개와 두 개일 때 다섯 눈을 모두 더합니다.</dd></div>
+          <div><dt>점수가 정해진 칸</dt><dd>눈 네 개가 이어지면 스몰 스트레이트 15점, 다섯 개가 이어지면 라지 스트레이트 30점, 다섯 개가 모두 같으면 요트 50점입니다.</dd></div>
+          <div><dt>무르기</dt><dd>점수를 적은 것만 무를 수 있습니다. 다시 굴리기를 무르면 나올 눈을 미리 보는 셈이라서 막았습니다.</dd></div>
+        </dl></details>
       <details id="dcloset"><summary>옷장<span id="wearing"></span></summary>
         <div class="row">
           <label class="f">옷차림<select id="pick"></select></label>
@@ -340,8 +349,10 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 <script src="shogi-ui.js"></script>
 <script src="yut.js"></script>
 <script src="trip.js"></script>
+<script src="yacht.js"></script>
 <script src="yut-ui.js"></script>
 <script src="trip-ui.js"></script>
+<script src="yacht-ui.js"></script>
 <script src="party.js"></script>
 <script src="mac.js"></script>
 <script>
@@ -620,7 +631,7 @@ ${scene}
 // log 항목: {m: 수(오셀로는 칸 번호, 패스는 -1. 쇼기는 7g7f 같은 표기), by: 'me'|'claude'|'engine'(컴퓨터와 신경망), note: 설명}
 var S = null, G = null; // 지금 놀이의 상태와 규칙
 const modes = {}, games = {}, prevs = {}; // 놀이마다 따로: 규칙, 두던 판, 바로 전 판
-const KEYS = { othello: 'othello-v1', shogi: 'clawd-shogi-v1', yut: 'clawd-yut-v1', trip: 'clawd-trip-v1' }, MANY = ['yut', 'trip']; // 저장하는 이름, 여럿이 하는 놀이
+const KEYS = { othello: 'othello-v1', shogi: 'clawd-shogi-v1', yut: 'clawd-yut-v1', trip: 'clawd-trip-v1', yacht: 'clawd-yacht-v1' }, MANY = ['yut', 'trip', 'yacht']; // 저장하는 이름, 여럿이 하는 놀이
 let party = null; // 여럿이 하는 놀이의 진행(party.js). 처음 고를 때 만듭니다
 let job = 0, ctl = null, say = '', clock = 0;
 const wait = ms => new Promise(r => setTimeout(r, ms));

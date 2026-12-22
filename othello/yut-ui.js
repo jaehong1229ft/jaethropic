@@ -108,7 +108,7 @@ function YutUI({ box, seat, onThrow, onPick, pace, still }) {
   // toss/choose: 규칙을 적용하고 무슨 일이 있었는지 돌려줍니다. play: 그 일을 화면에 보여 줍니다.
   const toss = (S, rnd) => { const p = S.turn, t = G.random(rnd), ok = G.toss(S, t); return [{ k: 'toss', p, t, more: ok && S.toss, skip: !ok }]; };
   function choose(S, m) { const p = S.turn, s = m % SP, t = Math.floor(m / SP), own = s2 => S.n[p * SP + s2] + (G.TWIN[s2] ? S.n[p * SP + G.TWIN[s2]] : 0), to = G.TO[s][t], before = to === HOME ? 0 : own(to), r = G.move(S, m); return [{ k: 'move', p, s, t, ...r, met: before && s !== to ? before : 0, left: S.pieces - S.n[p * SP + HOME], win: S.win >= 0 }]; }
-  async function play(list) { for (const e of list) if (e.k === 'toss') await roll(e.t); else await walk(e); }
+  async function play(list) { $('.ythrow').disabled = true; for (const e of list) if (e.k === 'toss') await roll(e.t); else await walk(e); }
 
   // ---- 말로 옮기기: 기록 한 줄과 Clawd의 말 ----
   function tell(e) {

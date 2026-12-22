@@ -3,8 +3,8 @@
 //   오프라인 버전(LOCAL): 화면을 내준 서버(offline.py)가 ane.py를 품고 있어서 그 서버에 묻습니다.
 var Mac = (() => {
   const NAME = 'Library/Application Support/Clawd Othello', LOCAL = !!document.querySelector('meta[name="clawd-local"]');
-  const NETS = ['ane.py', 'net.json', 'shogi-net.json', 'yut-net.json', 'trip-net.json']; // 뉴럴엔진 계산에 필요한 파일
-  const WEB = ['offline.py', 'offline.html', 'party.css', 'table.jpg', ...'engine shogi shogi-ui net answer clawd view yut trip yut-ui trip-ui party-net party mac'.split(' ').map(n => n + '.js')]; // 오프라인 버전의 화면
+  const NETS = ['ane.py', 'net.json', 'shogi-net.json', 'yut-net.json', 'trip-net.json', 'yacht-net.json']; // 뉴럴엔진 계산에 필요한 파일
+  const WEB = ['offline.py', 'offline.html', 'party.css', 'table.jpg', ...'engine shogi shogi-ui net answer clawd view yut trip yacht yut-ui trip-ui yacht-ui party-net party mac'.split(' ').map(n => n + '.js')]; // 오프라인 버전의 화면
   const S = { phase: 'off', text: '', info: null, off: '' }; // phase: off → busy → ready, 또는 fail / nopython / unsupported / install / gone. off: 오프라인 앱의 상태(없으면 '', 있으면 'made', 그 밖에는 진행이나 실패를 알리는 글)
   let D = null, proc = null, seq = 0, tell = () => {}, dir = '', busy = null;
   const waits = new Map(), log = [];
@@ -112,7 +112,7 @@ xcode-select -p >/dev/null 2>&1 && echo /usr/bin/python3; true`);
     const f = await ask({ boards: list.map(q => q.x), at: list.map(q => q.at) });
     let k = 0; return list.map(({ at }) => { const p = f.slice(k, k += at.length); return { p, v: f[k++] }; });
   }
-  // 윷놀이, 세계일주. party-net.js의 pack()이 만든 국면들 → 국면마다 점수 네 개를 이어 붙인 것
+  // 윷놀이, 세계일주, 요트다이스. party-net.js의 pack()이 만든 국면들 → 국면마다 점수 네 개를 이어 붙인 것
   const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
   const values = (game, { off, idx, val }) => ask({ game, off: b64(off), idx: b64(idx), val: b64(val) });
 

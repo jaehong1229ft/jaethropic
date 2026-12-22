@@ -1,7 +1,8 @@
-"""윷놀이·세계일주 신경망 학습: 자가 대국(party_gen.js)과 학습을 번갈아 되풀이합니다.
+"""윷놀이·세계일주·요트다이스 신경망 학습: 자가 대국(party_gen.js)과 학습을 번갈아 되풀이합니다.
 
   python party_train.py yut  작업폴더 세대수      → 작업폴더/yut-net.json
   python party_train.py trip 작업폴더 세대수
+  python party_train.py yacht 작업폴더 세대수     (작업폴더에 yacht_solo.c가 만든 solo.bin이 있어야 합니다. 첫 세대는 그 전략끼리 둔 판으로 배웁니다)
 
 신경망은 판 하나를 보고 숫자 네 개를 냅니다. 소프트맥스(softmax)를 거치면 "던질 차례인 사람부터 차례로, 이길 확률"이 됩니다.
 """
@@ -12,7 +13,7 @@ from torch import nn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 name, work, gens = sys.argv[1], sys.argv[2], int(sys.argv[3])
-SIZE = {'yut': [306, 256, 128, 4], 'trip': [525, 384, 192, 4]}[name]
+SIZE = {'yut': [306, 256, 128, 4], 'trip': [525, 384, 192, 4], 'yacht': [326, 256, 128, 4]}[name]
 W, GAMES = int(os.environ.get('W', 4)), int(os.environ.get('GAMES', 16000))
 os.makedirs(work, exist_ok=True)
 torch.manual_seed(1)
@@ -78,13 +79,14 @@ def match(a, b, n, seed=5):
     return json.loads(subprocess.run(['node', f'{HERE}/party_gen.js', name, a, b, 'match', str(n), str(seed)], capture_output=True, text=True, check=True).stdout)
 
 
+FIRST = f'{work}/solo.bin' if name == 'yacht' else '-'
 net, pool, t0 = Net(), [], time.time()
 opt = torch.optim.Adam(net.parameters(), lr=1e-3)
 seats = torch.arange(4)[None]
 for g in range(gens):
     k = g / max(1, gens - 1)
     lam, noise = (0.9 if g < 3 else 0.7), 0.08 * (1 - k) + 0.02
-    pool.append([x for x in generate(g, f'{work}/net.json' if g else '-', lam, noise)])
+    pool.append([x for x in generate(g, f'{work}/net.json' if g else FIRST, lam, noise)])
     pool = pool[-4:] if g > 3 else pool[-2:]                    # 오래된 판(약할 때 둔 것)은 버림
     for q in opt.param_groups:
         q['lr'] = 1e-3 * (1 - k) ** 1.5 + 3e-5
@@ -102,6 +104,8 @@ for g in range(gens):
     line = {'gen': g, 'loss': round(loss_sum / steps, 4), 'steps': steps, 'sec': round(time.time() - t0)}
     if g % 2 == 1 or g == gens - 1:
         line['vs_easy'] = match(f'{work}/net.json', 'easy', 400)
+        if name == 'yacht':
+            line['vs_solo'] = match(f'{work}/net.json', FIRST, 600)
         if os.path.exists(f'{work}/net{g - 4}.json'):
             line['vs_4_ago'] = match(f'{work}/net.json', f'{work}/net{g - 4}.json', 400)
     print(json.dumps(line, ensure_ascii=False), flush=True)

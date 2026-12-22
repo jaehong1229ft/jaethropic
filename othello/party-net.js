@@ -1,10 +1,11 @@
-// 윷놀이와 세계일주의 신경망 상대. 화면의 Worker, Node 시험, 자가 대국 학습(nn/party_gen.js)이 함께 씁니다.
+// 윷놀이, 세계일주, 요트다이스의 신경망 상대. 화면의 Worker, Node 시험, 자가 대국 학습(nn/party_gen.js)이 함께 씁니다.
 // 1) 신경망: "지금 판이 이러면 편마다 이길 확률이 얼마인가"를 어림합니다. 윷이나 주사위를 던지기 직전의 판을 봅니다.
 // 2) think: 고를 수 있는 방법을 모두 둬 본 판들을 1)로 비교하고, 좋은 몇 가지는 그 뒤를 수백 번 가상으로 던져 보며 다시 비교합니다(롤아웃, rollout).
+//    요트다이스는 가상으로 던져 볼 필요가 없습니다. 한 차례 안의 확률은 정확히 계산할 수 있어서, 차례가 끝난 판들만 1)로 평가하면 가장 좋은 방법이 나옵니다(yacht.js의 table).
 // 1)은 이 파일이 CPU로 하거나, 맥에서는 ane.py가 뉴럴엔진으로 대신합니다. 2)는 어느 쪽이든 같습니다.
-if (typeof importScripts === 'function') importScripts('yut.js', 'trip.js');
+if (typeof importScripts === 'function') importScripts('yut.js', 'trip.js', 'yacht.js');
 var PartyNet = (() => {
-  const GAMES = typeof Yut !== 'undefined' ? { yut: Yut, trip: Trip } : { yut: require('./yut.js'), trip: require('./trip.js') };
+  const GAMES = typeof Yut !== 'undefined' ? { yut: Yut, trip: Trip, yacht: Yacht } : { yut: require('./yut.js'), trip: require('./trip.js'), yacht: require('./yacht.js') };
 
   // float16 두 바이트를 숫자로
   const half = h => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e ? s * 2 ** (e - 15) * (1 + f / 1024) : s * 2 ** -14 * (f / 1024); };
@@ -74,7 +75,9 @@ var PartyNet = (() => {
   // 지금 고를 것이 있는 국면 S에서 무엇을 할지 정합니다. evaluate(pack) → 출력(국면마다 네 숫자)
   // depth: 가상으로 몇 번 더 던져 볼지, width: 한 번에 몇 갈래씩 그려 볼지, keep: 끝까지 비교할 방법의 수
   async function think(G, S, { evaluate, ms = 1000, depth = 4, width = 32, keep = 6, near = 0.12, max = 1e9, seed = Math.random() * 2 ** 31 | 0, alive = () => true }) {
-    const t0 = Date.now(), me = G.turn(S), plans = G.plans(S); let seen = plans.length, calls = 1, runs = 0;
+    const t0 = Date.now(), me = G.turn(S);
+    if (G.leaves) { const L = G.leaves(S), y = await evaluate(pack(G, L.states)), n = L.states.length, { o, q } = G.decide(S, G.table(L, L.states.map((s, i) => worth(y, i, s, G, me)))); return { first: o, q, plans: n, seen: n, calls: 1, runs: 1, ms: Date.now() - t0 }; }
+    const plans = G.plans(S); let seen = plans.length, calls = 1, runs = 0;
     const y = await evaluate(pack(G, plans.map(p => p.S))); plans.forEach((p, i) => { p.q = p.v = worth(y, i, p.S, G, me); p.n = p.sum = p.sq = 0; });
     plans.sort((a, b) => b.v - a.v);
     let arms = []; for (const p of plans) if (p.v >= plans[0].v - near && arms.length < keep) arms.push(p); // 한눈에 나쁜 것은 버림

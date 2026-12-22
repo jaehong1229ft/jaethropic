@@ -124,6 +124,13 @@ const mock = mode => {
     assert.ok(Math.abs(mid(clawd) - mid(ban)) < 24, `Clawd ${mid(clawd)}, 판 ${mid(ban)}`); assert.ok(bubble.x >= 0 && bubble.x + bubble.width <= w);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   });
+  step('승격한 은·계·향은 두 글자로 적고, 글자마다 붓 폰트를 받아 온다', async () => {
+    const p = await open('ok'), words = () => p.$$eval('#koma .k', a => a.map(x => [...x.querySelectorAll('text')].map(t => t.textContent).join(''))), kan = await words();
+    for (const w of ['成銀', '成桂', '成香', '馬', '龍', 'と']) assert.ok(kan.includes(w), w); assert.ok(!/[全圭杏]/.test(kan.join('')));
+    const got = await p.$eval('link[href*="Yuji"]', l => new URL(l.href).searchParams.get('text')); for (const c of kan.join('')) assert.ok(got.includes(c), c);
+    await p.getByText('한글', { exact: true }).click(); assert.ok((await words()).includes('성은'));
+    await at(p, 7, 7); await at(p, 7, 6); await plies(p, 2); assert.match(await p.evaluate(() => calls[0]), /成香·成桂·成銀/);
+  });
   step('준비된 대사는 사라지고 Claude의 말은 남는다', async () => {
     const p = await open('ok', { fake: true }); assert.ok(await p.isVisible('#bubble')); await p.evaluate(() => { Math.random = () => .99; }); await p.clock.runFor(20000); assert.equal(await p.isVisible('#bubble'), false);
     await at(p, 7, 7); await at(p, 7, 6); for (let i = 0; i < 40 && await n(p) < 2; i++) { await p.clock.runFor(500); await p.waitForTimeout(50); }

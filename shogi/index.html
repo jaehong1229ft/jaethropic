@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@600&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E6%AD%A9%E9%A6%99%E6%A1%82%E9%8A%80%E9%87%91%E8%A7%92%E9%A3%9B%E7%8E%89%E7%8E%8B%E3%81%A8%E6%9D%8F%E5%9C%AD%E5%85%A8%E9%A6%AC%E9%BE%8D&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E6%AD%A9%E9%A6%99%E6%A1%82%E9%8A%80%E9%87%91%E8%A7%92%E9%A3%9B%E7%8E%89%E7%8E%8B%E3%81%A8%E6%88%90%E9%A6%AC%E9%BE%8D&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&text=%EA%B0%81%EA%B3%84%EA%B8%88%EB%A7%88%EB%B3%B4%EB%B9%84%EC%84%B1%EC%99%95%EC%9A%A9%EC%9D%80%ED%86%A0%ED%96%A5&display=swap">
 <style>
 /* 계절마다 --tint(탁자, 선택 표시)와 --cab(수납장)만 바뀐다 */
@@ -90,7 +90,7 @@ claude-header h1{font-size:clamp(23px,2.5vw,30px);margin-right:auto}
 .k{display:block;width:100%;height:100%;pointer-events:none;overflow:visible;--f:#f6f6f3;--l:#fff;--e:#b9b8b1;--t:#1b1f21;--p:#c22f1e}
 .k.u{--f:#33393d;--l:#5b6469;--e:#15181a;--t:#f4f5f2;--p:#ff8f73}
 .k text{font:400 69px "Yuji Boku","Kaiti TC","KaiTi","BiauKai",serif;text-anchor:middle;fill:var(--t);stroke:var(--t);stroke-width:2px}
-.k text.h{font:400 61px "Song Myung","AppleMyungjo","Batang",serif}.k text.h2{font:400 41px "Song Myung","AppleMyungjo","Batang",serif}
+.k text.h{font:400 61px "Song Myung","AppleMyungjo","Batang",serif}.k text.h2{font:400 41px "Song Myung","AppleMyungjo","Batang",serif}.k text.j{font:400 46px "Yuji Boku","Kaiti TC","KaiTi","BiauKai",serif;stroke-width:1.5px}
 .k .pro{fill:var(--p);stroke:var(--p)}
 .ask{position:absolute;z-index:5;display:flex;gap:4px;padding:5px;background:var(--tint);border-radius:8px;translate:-50% 0}
 .ask button{width:74px;height:92px;padding:4px 4px 0;color:#1b1f21;font-size:14px;line-height:1.2;border-radius:5px}
@@ -304,6 +304,7 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px
 <script>
 {
 const $ = id => document.getElementById(id), core = ShogiCore(), art = ClawdArt(), KEY = 'shogi-v1';
+// KAN: Claude에게 보내는 판 그림용(줄을 맞추려고 한 글자). KNAME: 기물과 기보에 쓰는 이름
 const KAN = ' 歩香桂銀金角飛玉と杏圭全 馬龍', KNAME = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '玉', 'と', '成香', '成桂', '成銀', '', '馬', '龍'];
 const HAN = ['', '보', '향', '계', '은', '금', '각', '비', '왕', '토', '성향', '성계', '성은', '', '용마', '용왕'];
 const FULL = ['', '보병', '향차', '계마', '은장', '금장', '각행', '비차', '왕', '토금(승격한 보)', '성향(승격한 향차)', '성계(승격한 계마)', '성은(승격한 은장)', '', '용마(승격한 각행)', '용왕(승격한 비차)'];
@@ -335,8 +336,8 @@ const live = () => view === G.moves.length;
 const SHAPE = 'M50 6L78 20L90 102H10L22 20Z';
 function koma(p, up) {
   const t = p & 15, base = t > 8 ? t - 8 : t, z = SIZE[base], pro = t > 8 ? ' pro' : '', rot = up ? ' transform="rotate(180 50 55)"' : '';
-  const word = ui.hangul ? HAN[t] : t === 8 && p > 16 ? '王' : KAN[t];
-  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="56">${word[0]}</text><text class="h2${pro}" x="50" y="91">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="83">${word}</text>` : `<text class="${pro}" x="50" y="86">${word}</text>`;
+  const word = ui.hangul ? HAN[t] : t === 8 && p > 16 ? '王' : KNAME[t], two = `h2${ui.hangul ? '' : ' j'}${pro}`;
+  const txt = word.length > 1 ? `<text class="${two}" x="50" y="${ui.hangul ? 56 : 55}">${word[0]}</text><text class="${two}" x="50" y="${ui.hangul ? 91 : 94}">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="83">${word}</text>` : `<text class="${pro}" x="50" y="86">${word}</text>`;
   const lay = (dy, c) => `<path d="${SHAPE}" transform="translate(0 ${dy})${up ? ' rotate(180 50 55)' : ''}" fill="${c}" stroke="${c}"/>`;
   return `<svg class="k${up ? ' u' : ''}" viewBox="0 0 100 112" aria-hidden="true"><g transform="translate(${50 - 50 * z} ${57 - 57 * z}) scale(${z})" stroke-linejoin="round" stroke-width="3">${lay(8, 'rgb(40 20 0/.3)') + lay(4.5, 'var(--e)') + lay(0, 'var(--l)') + lay(1.6, 'var(--f)')}<g${rot} stroke="none">${txt}</g></g></svg>`;
 }
@@ -570,7 +571,7 @@ function boardText() {
   const rows = ['  9  8  7  6  5  4  3  2  1'];
   for (let r = 0; r < 9; r++) rows.push([...Array(9)].map((_, c) => { const p = core.at(r, c); return p ? (p > 16 ? 'v' : ' ') + KAN[p & 15] : ' ・'; }).join('') + ' ' + (r + 1));
   const h = s => [7, 6, 5, 4, 3, 2, 1].filter(t => core.hand(s)[t]).map(t => HAN[t] + core.hand(s)[t]).join(' ') || '없음';
-  return `${rows.join('\n')}\n(v가 붙은 기물은 △ 후수, 아래로 전진. 杏圭全と馬龍은 승격한 향·계·은·보·각·비)\n▲ 손기물: ${h(0)}\n△ 손기물: ${h(1)}\nSFEN: ${core.sfen()}\n${core.inCheck() ? `지금 ${core.turn() ? '△' : '▲'}가 장군에 걸려 있다.` : '장군 상태가 아니다.'}`;
+  return `${rows.join('\n')}\n(v가 붙은 기물은 △ 후수, 아래로 전진. 杏圭全と馬龍은 승격한 향·계·은·보·각·비. 상대가 보는 기물에는 杏圭全 대신 成香·成桂·成銀(한글 표기는 성향·성계·성은)이라고 적혀 있으니 말할 때는 그렇게 부른다)\n▲ 손기물: ${h(0)}\n△ 손기물: ${h(1)}\nSFEN: ${core.sfen()}\n${core.inCheck() ? `지금 ${core.turn() ? '△' : '▲'}가 장군에 걸려 있다.` : '장군 상태가 아니다.'}`;
 }
 const evText = v => Math.abs(v) > core.MATE - 500 ? (v > 0 ? '외통 승리 수순' : '외통 패배 수순') : (v > 0 ? '+' : '') + (v / 100).toFixed(1);
 const VOICE = `말투: 한국어 반말. 짧고 자연스럽게, 가끔 장난도 친다. 빈말 칭찬은 하지 않고 쇼기 판단은 솔직하고 정확하게 말한다. 기물은 보·향차·계마·은장·금장·각행·비차·왕으로 부르고, 칸은 "76"처럼 세로줄과 가로줄 숫자로 쓴다. 판에 없는 기물이나 불가능한 수를 말하지 않는다. 모르는 것은 모른다고 한다. 이모지와 마크다운은 쓰지 않는다.`;

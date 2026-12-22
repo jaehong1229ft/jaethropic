@@ -104,48 +104,79 @@ function ClawdArt() {
 <g class="hand">${r(39, 26, 4, 4, 'o')}${o.neck === 'hanbok' ? r(39, 26, 4, 2, 'r') : ''}${drink ? drink[1] : ''}</g></svg>`;
   }
 
-  // ---------- 창밖 ----------
+  // ---------- 방: 매끈한 도형으로 그린다. 빛은 왼쪽 창에서 들어온다 ----------
+  const box = (x, y, w, h, c, q = 0, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${c}" ${more}/>`;
+  const dot = (x, y, q, c, more = '') => `<circle cx="${x}" cy="${y}" r="${q}" fill="${c}" ${more}/>`;
+  const oval = (x, y, a, b, c, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}" ${more}/>`;
+  const shape = (d, c, more = '') => `<path d="${d}" fill="${c}" ${more}/>`;
+  const wire = (d, c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${more}/>`;
+  const fade = (id, a, b, more = 'x2="0" y2="1"') => `<linearGradient id="${id}" ${more}><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+
+  // 통창(250 x 190): 하늘 -> 먼 건물 -> 가까운 건물 -> 언덕 -> 나무 -> 창틀과 커튼
   function windowView(o) {
-    const { season, sky, phase, moon } = o;
-    const SKY = { day: ['#6fc6ff', '#a5defc'], dawn: ['#8a8fd8', '#ffc2a8'], dusk: ['#7a5bb0', '#ff9d6e'], night: ['#16204f', '#2a3a7c'] }[phase];
-    const grey = { cloudy: ['#9fb0bf', '#c0ccd6'], rain: ['#6f8296', '#91a3b4'], snow: ['#a9bbd4', '#cfdbea'] }[sky];
-    const [c1, c2] = phase === 'night' ? SKY : grey || SKY;
-    const hill = { spring: ['#a7dd8b', '#7cc26a'], summer: ['#4fbf77', '#2f9a5b'], autumn: ['#e7a94b', '#c9762f'], winter: ['#f6faff', '#d7e4f5'] }[season];
-    const leaf = { spring: ['#ffb6cb', '#ff8fb0'], summer: ['#3fae6a', '#25794a'], autumn: ['#f08a35', '#d14a2c'], winter: null }[season];
-    const cloud = (x, y) => r(x, y + 2, 12, 3, '#ffffff') + r(x + 3, y, 6, 2, '#ffffff');
-    const orb = phase === 'night' ? r(33, 7, 6, 6, '#ffe9a8') + r(32, 8, 8, 4, '#ffe9a8') + (moon ? r(31, 6, 10, 8, '#ffe9a8') + r(33, 5, 6, 10, '#ffe9a8') : r(31, 6, 5, 5, c1)) : sky === 'clear' ? `<g transform="translate(0 ${phase === 'day' ? 0 : 16})">${r(33, 6, 6, 8, '#ffd43b') + r(32, 7, 8, 6, '#ffd43b')}</g>` : '';
-    const stars = phase === 'night' && sky === 'clear' ? [[8, 8], [15, 13], [22, 7], [27, 15], [43, 17], [11, 19]].map(([x, y]) => r(x, y, 1, 1, '#ffffff')).join('') : '';
-    const kind = sky === 'rain' ? ['#d6ecff', 1, 3, 'rain'] : sky === 'snow' ? ['#ffffff', 2, 2, 'snow'] : season === 'spring' ? ['#ff9fbb', 2, 1, 'drift'] : season === 'autumn' ? ['#e8622f', 2, 1, 'drift'] : null;
-    const fall = kind ? steps(2, k => `<g class="fall ${kind[3]}" style="animation-delay:${k ? '-50%' : 0}">${steps(kind[3] === 'drift' ? 6 : 14, i => r(5 + (i * 17 + k * 9) % 42, 4 + (i * 11 + k * 5) % 34 - 36, kind[1], kind[2], kind[0]))}</g>`) : '';
-    const pine = [[13, 7, 3], [11, 10, 7], [9, 14, 11], [7, 18, 15], [5, 22, 19]].map(([x, y, w], k) => r(x, y, w, k ? 4 : 3, 'G') + r(x, y, w, 1, 'w') + (k ? r(x + 1, y + 1, 2, 1, 'w') + r(x + w - 4, y + 1, 3, 1, 'w') : '')).join('');
-    const tree = r(13, 24, 3, 12, 'N') + (leaf ? r(6, 14, 17, 8, leaf[0]) + r(9, 11, 11, 3, leaf[0]) + r(8, 22, 13, 3, leaf[0]) + r(8, 24, 13, 1, leaf[1]) + [[9, 15], [15, 13], [18, 17], [11, 19]].map(([x, y]) => r(x, y, 2, 1, leaf[1])).join('') : pine);
-    return `<svg viewBox="0 0 52 46" shape-rendering="crispEdges" aria-hidden="true"><defs><clipPath id="pane"><path d="M4 4h44v34H4z"/></clipPath></defs>${r(0, 0, 52, 42, 'var(--frame)')}<g clip-path="url(#pane)">${r(4, 4, 44, 16, c1) + r(4, 20, 44, 18, c2)}${orb}${stars}${sky !== 'clear' ? cloud(6, 6) + cloud(30, 9) : phase === 'day' ? cloud(5, 5) : ''}${r(26, 27, 22, 11, hill[1]) + r(30, 25, 14, 2, hill[1]) + r(4, 32, 44, 6, hill[0]) + r(10, 30, 20, 2, hill[0])}${tree}${fall}</g>${r(25, 4, 2, 34, 'var(--frame)') + r(4, 20, 44, 2, 'var(--frame)') + r(-1, 42, 54, 3, 'var(--frame2)')}</svg>`;
+    const { season, sky, phase, moon } = o, night = phase === 'night';
+    const clear = { day: ['#6fb7e6', '#e3f2f8'], dawn: ['#8791cf', '#ffd2b5'], dusk: ['#50498c', '#ffa27a'], night: ['#0b1430', '#30447a'] }[phase];
+    const grey = night ? null : { cloudy: ['#a5b4bf', '#e2e7e9'], rain: ['#667784', '#aab6bd'], snow: ['#b3c1cd', '#edf1f3'] }[sky];
+    const [far, near] = grey ? ['#bcc7ce', '#8b9aa5'] : { day: ['#bcd3e1', '#86a2b7'], dawn: ['#c0a9c6', '#8a83ac'], dusk: ['#9a6f98', '#4f4470'], night: ['#22315f', '#131d3e'] }[phase];
+    const hill = { spring: '#9dc18b', summer: '#3d8b60', autumn: '#bd8443', winter: '#eef3f6' }[season];
+    const [leaf, lit] = { spring: ['#eda4b8', '#f9cdd8'], summer: ['#2a7550', '#4fa273'], autumn: ['#c65f27', '#ea9548'], winter: ['#3b6152', '#ffffff'] }[season];
+    const orb = night ? (moon ? dot(176, 42, 22, '#fff2c4', 'opacity=".18"') + dot(176, 42, 15, '#fff2c4') + dot(171, 38, 3, '#ecdca4') + dot(181, 47, 2.2, '#ecdca4') : shape('M172 26a15 15 0 1 0 17 20a12 12 0 1 1-17-20z', '#fff2c4')) : sky !== 'clear' ? '' : ((y, c) => dot(176, y, 26, c, 'opacity=".22"') + dot(176, y, 15, c))(phase === 'day' ? 40 : 98, phase === 'day' ? '#fff0b8' : '#ffdf9e');
+    const stars = night && sky === 'clear' ? [[64, 22], [88, 46], [112, 18], [134, 52], [212, 24], [228, 58], [146, 28]].map(([x, y], i) => dot(x, y, i % 2 ? .9 : 1.3, '#fff')).join('') : '';
+    const cloud = (x, y, k, a) => `<g transform="translate(${x} ${y}) scale(${k})" opacity="${a}">${box(0, 10, 58, 13, '#fff', 6.5) + box(13, 0, 28, 20, '#fff', 10)}</g>`;
+    const clouds = night && sky === 'clear' ? '' : sky === 'clear' ? cloud(74, 34, .8, .85) + cloud(196, 62, .5, .7) : cloud(58, 20, 1.1, .55) + cloud(140, 38, 1.3, .5) + cloud(108, 62, .8, .4);
+    const block = (list, c, base) => list.map(([x, w, h]) => box(x, base - h, w, h + 40, c)).join('');
+    const lamps = night || phase === 'dusk' ? [[58, 118], [58, 128], [66, 123], [96, 104], [96, 114], [104, 109], [104, 124], [146, 112], [154, 118], [146, 128], [204, 100], [212, 106], [204, 116], [212, 126], [230, 122]].map(([x, y]) => box(x, y, 3.4, 4.6, '#ffd98c')).join('') : '';
+    const tree = season === 'winter'
+      ? (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.6, -6, 3.2, 12, '#4d4038') + shape('M0-52C4-36 12-20 18-6H-18C-12-20-4-36 0-52z', leaf) + shape('M0-52C-4-36-12-20-18-6H-9C-7-22-3-38 0-52z', lit, 'opacity=".92"') + shape('M0-52C2-44 5-36 8-29L2-32L-3-28z', lit)}</g>`
+      : (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.8, -22, 3.6, 28, '#5b4537', 1) + oval(0, -34, 18, 20, leaf) + oval(-5, -39, 11, 13, lit)}</g>`;
+    const kind = { rain: 'rain', snow: 'snow' }[sky] || { spring: 'drift', autumn: 'drift' }[season];
+    const speck = { rain: (x, y) => box(x, y, 1, 11, '#e6f3fb', .5, 'opacity=".75"'), snow: (x, y, i) => dot(x, y, 1.3 + i % 3 * .6, '#fff'), drift: (x, y, i) => oval(x, y, 2.6, 1.5, lit, `transform="rotate(${i * 40} ${x} ${y})"`) }[kind];
+    const fall = kind ? steps(2, k => `<g class="fall ${kind}" style="animation-delay:${k ? '-50%' : 0}">${steps(kind === 'drift' ? 9 : 34, i => speck(8 + (i * 67 + k * 31) % 236, -188 + (i * 53 + k * 23) % 186, i))}</g>`) : '';
+    const dim = night ? ['#0b1430', .5] : phase === 'dusk' ? ['#5a2f6b', .28] : phase === 'dawn' ? ['#7a5b8c', .14] : grey ? ['#5f6f7b', .16] : null;
+    return `<svg viewBox="0 0 250 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${fade('skyfill', ...(grey || clear))}<clipPath id="pane"><path d="M4 4h242v186H4z"/></clipPath></defs>
+<g clip-path="url(#pane)">${box(4, 4, 242, 186, 'url(#skyfill)') + stars + orb + clouds + block([[40, 22, 44], [70, 14, 66], [118, 20, 58], [142, 12, 38], [186, 16, 72], [222, 26, 46]], far, 150) + box(76, 72, 1.6, 14, far) + block([[52, 24, 38], [90, 24, 54], [140, 24, 44], [198, 24, 58], [226, 22, 34]], near, 156) + lamps}
+${shape('M0 158C60 138 120 150 170 144S240 136 256 142V192H0z', hill) + shape('M0 172C70 158 150 168 256 156V192H0z', hill, 'style="filter:brightness(.92)"')}${tree(66, 178, .95) + tree(104, 184, 1.2) + tree(214, 178, 1.1) + tree(238, 186, .85)}${dim ? box(4, 136, 242, 54, dim[0], 0, `opacity="${dim[1]}"`) : ''}${fall}
+${night ? '' : shape('M150 4h34L96 190H62z', '#fff', 'opacity=".07"')}</g>
+<path d="M2.5 190V2.5h245V190M164 3v187M164 128h84" fill="none" stroke="var(--steel)" stroke-width="5"/>
+${steps(5, i => shape(`M${i * 10 - 1} 0h11q3 95 0 190h-11q-3-95 0-190z`, i % 2 ? 'var(--sheer2)' : 'var(--sheer)'))}</svg>`;
   }
 
-  // ---------- 방 소품: 계절 물건, 달력, 온도계, 선반 ----------
+  // 바닥에 두는 계절 물건(너비 110, 바닥 y190). 색은 밝은 면과 그늘 면 두 단계로 나눈다
+  const bulbs = list => list.map(([x, y], i) => `<g class="fx-lamp" style="animation-delay:${i * -.35}s">${dot(x, y, 5, '#ffd27a', 'opacity=".3"') + dot(x, y, 2.3, '#ffe7ae')}</g>`).join('');
+  const gourd = (x, y, k, a, b) => `<g transform="translate(${x} ${y}) scale(${k})">${wire('M0-34q1-8 7-10', '#5f6b45', 4) + oval(-15, -16, 14, 17, a) + oval(15, -16, 14, 17, b) + oval(8, -16, 13, 18, b) + oval(-6, -16, 13, 18.5, a) + wire('M1-34q6 18 0 36', b, 1.6)}</g>`;
   const PROP = {
-    tree: r(14, 38, 5, 8, 'n') + [[13, 5, 7], [10, 10, 13], [7, 17, 19], [4, 24, 25], [1, 31, 31]].map(([x, y, w]) => r(x, y, w, 7, 'G') + r(x + 2, y, w - 4, 3, 'g')).join('') + px(13, 0, ['...y...', '..yyy..', 'yyyyyyy', '.yyyyy.', '.yy.yy.']) + [[11, 14, 'r'], [19, 12, 'y'], [9, 22, 'b'], [20, 21, 'r'], [14, 28, 'y'], [24, 29, 'b'], [6, 34, 'r'], [17, 35, 'p'], [27, 35, 'y']].map(([x, y, c], i) => `<g class="fx-lamp" style="animation-delay:${i * -.37}s">${r(x, y, 2, 2, c)}</g>`).join('') + r(24, 39, 10, 7, 'r') + r(28, 39, 2, 7, 'y') + r(24, 38, 10, 2, 'R'),
-    fan: r(14, 26, 4, 14, 'w') + r(8, 40, 16, 4, 'w') + r(8, 43, 16, 2, 's') + r(7, 4, 18, 22, 's') + r(5, 7, 22, 16, 's') + r(8, 6, 16, 18, 'c') + `<g class="fx-rotor">${r(14, 7, 4, 7, 'A') + r(14, 16, 4, 7, 'A') + r(8, 13, 7, 4, 'A') + r(17, 13, 7, 4, 'A')}</g>` + r(14, 13, 4, 4, 'b'),
-    vase: r(11, 32, 11, 12, 'a') + r(13, 29, 7, 3, 'a') + r(11, 36, 11, 2, 'w') + r(15, 12, 2, 18, 'N') + r(10, 16, 6, 2, 'N') + r(8, 10, 2, 7, 'N') + r(17, 20, 6, 2, 'N') + r(22, 14, 2, 7, 'N') + [[6, 7], [13, 8], [20, 11], [8, 14], [24, 17], [17, 16], [4, 12]].map(([x, y]) => r(x, y, 5, 4, 'p') + r(x + 1, y - 1, 3, 6, 'p') + r(x + 2, y + 1, 1, 2, 'y')).join(''),
-    books: r(2, 39, 28, 5, 'B') + r(4, 34, 24, 5, 'r') + r(3, 29, 25, 5, 'g') + r(6, 40, 3, 3, 'y') + r(8, 35, 3, 3, 'w') + r(7, 30, 3, 3, 'c') + `<g transform="translate(-34 -8)">${DRINK.persim[1]}</g>`,
-    heater: r(3, 14, 26, 28, 'S') + r(5, 16, 22, 22, 'k') + steps(3, i => `<g class="fx-glow" style="animation-delay:${i * -.6}s">${r(7, 19 + i * 6, 18, 3, 'q') + r(7, 20 + i * 6, 18, 1, 'y')}</g>`) + r(5, 42, 4, 3, 'k') + r(23, 42, 4, 3, 'k'),
-    pumpkins: px(3, 16, ['............GG..........', '...........GG...........', '......qqqqqGGqqqqq......', '...qqqqYqqqqqqqqYqqqq...', '..qqqqYqqqqYYqqqqYqqqq..', '.qqqqqYqqqYqqYqqqYqqqqq.', '.qqqyyyqqqYqqYqqyyyqqqq.', 'qqqyyyyyqqYqqYqyyyyyqqqq', 'qqqqyyyqqqqqqqqqyyyqqqqq', 'qqqqqqqqqqyyqqqqqqqqqqqq', 'qqyqqqqqqqqqqqqqqqqqyqqq', 'qqyyyqyyyqyyyyqyyyqyyqqq', 'qqqyyyyyyyyyyyyyyyyyyqqq', '.qqqyyqyyyqyyqyyyqyyqqq.', '.qqqqqqqqqqqqqqqqqqqqqq.', '..qqqqqqqqqqqqqqqqqqqq..', '....YYYYYYYYYYYYYYYY....']) + r(4, 33, 22, 12, 'n') + r(6, 35, 18, 2, 'N')
+    tree: box(51, 160, 7, 34, '#7a5436') + shape('M54 14C64 58 82 112 98 164Q54 176 10 164C26 112 44 58 54 14z', '#2c6a50') + shape('M54 14C44 58 26 112 10 164Q30 170 48 171C44 120 48 60 54 14z', '#3f8a69') + wire('M36 78Q56 92 72 74M26 112Q58 134 84 108M16 146Q56 172 94 142', '#1f5440', 1.4) + bulbs([[36, 79], [54, 85], [71, 75], [26, 113], [46, 122], [66, 121], [83, 109], [17, 147], [38, 158], [62, 160], [92, 143]]) + shape('M54 4l2.6 6.4 6.8.4-5.3 4.3 1.8 6.6-5.9-3.7-5.9 3.7 1.8-6.6-5.3-4.3 6.8-.4z', '#ffd27a'),
+    fan: box(51, 96, 6, 100, '#c3c8cb', 2) + box(51, 96, 2, 100, '#fff', 1) + dot(54, 62, 40, 'var(--object)') + dot(54, 62, 40, 'none', 'stroke="#c3c8cb" stroke-width="3"') + `<g class="fx-rotor">${steps(4, i => `<path transform="rotate(${i * 90} 54 62)" d="M54 62C46 46 48 30 60 27C72 30 70 50 54 62z" fill="var(--cab)"/>`)}</g>` + dot(54, 62, 27, 'none', 'stroke="#c3c8cb" stroke-width="1"') + dot(54, 62, 14, 'none', 'stroke="#c3c8cb" stroke-width="1"') + dot(54, 62, 7, '#8d9498') + dot(52, 60, 2.4, '#fff'),
+    vase: wire('M55 146C54 110 58 70 52 34M54 104Q38 90 30 74M55 88Q72 76 80 58', '#5a4a3a', 3) + [[52, 30, -8], [30, 68, -48], [80, 52, 40], [36, 96, -70], [74, 84, 62], [44, 52, -40], [64, 58, 34], [52, 72, 6]].map(([x, y, a], i) => `<g transform="translate(${x} ${y}) rotate(${a})">${shape('M0 14C-13 4-12-14 0-24C12-14 13 4 0 14z', i % 2 ? '#2f7350' : '#3b8a60') + shape('M0 14C-13 4-12-14 0-24z', i % 2 ? '#48976d' : '#5aad7d')}</g>`).join('') + shape('M30 144H80L74 196H36z', 'var(--object)') + shape('M60 144H80L74 196H58z', '#000', 'opacity=".1"'),
+    books: box(28, 150, 4, 46, '#8d9498') + box(76, 150, 4, 46, '#8d9498') + oval(54, 148, 46, 7, 'var(--object)') + shape('M8 148v5q46 13 92 0v-5q-46 13-92 0z', '#000', 'opacity=".14"') + box(24, 132, 60, 10, '#2f4a5e', 1.5) + box(28, 122, 52, 10, '#e7e4dc', 1.5) + box(26, 113, 56, 9, '#c65f27', 1.5) + box(70, 113, 12, 29, '#000', 0, 'opacity=".12"') + [[42, 101], [62, 102]].map(([x, y], i) => oval(x, y, 11 - i, 10 - i, '#e2752c') + oval(x - 3, y - 3, 5, 4, '#f39a55') + shape(`M${x - 6} ${y - 9}q6-4 12 0l-6 4z`, '#4a6b45')).join(''),
+    heater: wire('M34 92Q54 58 74 92', '#8d9498', 3) + box(20, 90, 68, 104, '#33393d', 12) + box(20, 90, 20, 104, '#4a5257', 12) + box(30, 108, 48, 56, '#191412', 7) + `<g class="fx-glow">${oval(54, 144, 20, 17, '#ff8a3c', 'opacity=".35"') + shape('M54 116C66 132 70 142 66 152Q54 162 42 152C38 142 46 134 54 116z', '#ff8a3c') + shape('M54 132C60 142 62 148 59 154Q54 158 49 154C46 148 50 142 54 132z', '#ffe08a')}</g>` + dot(54, 178, 4, '#8d9498') + shape('M36 110h8L36 162h-6V116z', '#fff', 'opacity=".12"'),
+    pumpkins: box(8, 156, 92, 40, 'var(--object)', 2) + box(72, 156, 28, 40, '#000', 0, 'opacity=".12"') + gourd(38, 155, 1.15, '#ee8a35', '#cf6a1c') + gourd(80, 155, .72, '#f4f1ea', '#d5d0c4') + `<g class="fx-glow">${shape('M24 134l8-6 2 8zM52 134l-8-6-2 8zM24 143q14 12 29 0-14 4-29 0z', '#ffe08a')}</g>`
+  };
+  // 수납장 위 화병: 계절 가지
+  const STEM = {
+    spring: wire('M0 0C-4-26-16-40-14-62M-2-10C6-30 14-40 20-58M-9-34L-24-46', '#5a4438', 2) + [[-14, -62], [-10, -46], [-24, -46], [20, -58], [12, -40], [3, -26], [-15, -54], [17, -48]].map(([x, y]) => dot(x, y, 5, '#f4b3c4') + dot(x - 1, y - 1, 2, '#fff')).join(''),
+    summer: [[-20, -44, -34], [2, -58, 0], [22, -40, 38]].map(([x, y, a]) => wire(`M0 0Q${x / 3} ${y / 2} ${x} ${y + 12}`, '#3f7d5a', 2) + `<g transform="translate(${x} ${y}) rotate(${a})">${shape('M0 16C-15 12-17-8 0-18C17-8 15 12 0 16z', '#2f7d58') + shape('M0 16C-15 12-17-8 0-18z', '#4da077')}</g>`).join(''),
+    autumn: [[-18, -52, -22], [0, -62, 0], [17, -50, 22]].map(([x, y, a]) => wire(`M0 0Q${x / 3} ${y / 2} ${x} ${y + 14}`, '#8a6a42', 1.8) + `<g transform="translate(${x} ${y}) rotate(${a})">${oval(0, 0, 6, 18, '#d6b384') + oval(-2, -2, 3, 14, '#ecd4ae')}</g>`).join(''),
+    winter: wire('M0 0C-6-24-12-40-20-58M0 0C2-26 4-42 2-64M0 0C8-20 14-34 22-52', '#5a4438', 2) + [[-20, -58], [-15, -47], [-10, -35], [2, -64], [4, -50], [1, -37], [22, -52], [16, -41], [10, -28], [-19, -50], [-2, -56], [18, -49]].map(([x, y]) => dot(x, y, 3.1, '#c9352f') + dot(x - .9, y - .9, 1, '#f49a92')).join('')
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   function props(o) {
-    const lvl = Math.max(1, Math.min(22, Math.round((o.temp + 15) / 55 * 22)));
-    const n = (o.note || o.dow).length, small = n > 7 ? 3.1 : n > 5 ? 4 : 5;   // 긴 이름은 달력 칸에 맞게 줄인다
-    return `<svg viewBox="0 0 118 46" shape-rendering="crispEdges" aria-hidden="true">${PROP[o.prop] || ''}
-${r(42, 5, 26, 31, '#ffffff') + r(42, 5, 26, 7, 'r') + r(47, 2, 2, 5, 'S') + r(61, 2, 2, 5, 'S')}<g font-family="Jua,sans-serif" text-anchor="middle"><text x="55" y="10.8" font-size="5.4" fill="#fff">${o.month}월</text><text x="55" y="26" font-size="15" fill="#2b1b18">${o.day}</text><text x="55" y="33" font-size="${small}" fill="#c0262f">${esc(o.note || o.dow)}</text></g>
-${r(76, 5, 7, 27, '#ffffff') + r(75, 29, 9, 8, '#ffffff') + r(77, 30, 5, 5, 'r') + r(78.5, 30 - lvl, 2, lvl, 'r') + steps(5, i => r(81.5, 8 + i * 4, 1.5, .7, 'S'))}
-${r(90, 27, 27, 2, 'n') + r(92, 29, 2, 3, 'N') + r(113, 29, 2, 3, 'N') + r(92, 15, 4, 12, 'b') + r(96, 13, 3, 14, 'y') + r(99, 16, 4, 11, 'P') + r(106, 21, 8, 6, 'w') + r(107, 13, 2, 8, 'G') + r(111, 11, 2, 10, 'G') + r(104, 14, 4, 3, 'g') + r(112, 9, 4, 4, 'g') + r(108, 17, 4, 3, 'g')}</svg>`;
+    const lampOn = o.phase !== 'day' || o.sky !== 'clear', tube = 'stroke="#aeb5b9" stroke-width="4"';
+    const spines = ['#2f4a5e', '#e7e4dc', '#c65f27', '#e7e4dc', '#7d8a68', '#2c2f31', '#d7a93a', '#e7e4dc', '#2f4a5e', '#a63f3a', '#2c2f31', '#7d8a68'];
+    return `<svg viewBox="0 0 436 190" aria-hidden="true">${PROP[o.prop] || ''}
+${box(126, 124, 100, 70, 'var(--cab)') + box(206, 124, 20, 70, '#000', 0, 'opacity=".1"') + dot(176, 146, 3.4, '#e9edef')}${box(226, 124, 100, 70, '#24282a') + spines.map((c, i) => box(231 + i * 7.4, 138 + i * 5 % 4, 6.4, 60, c)).join('')}${box(326, 124, 100, 70, 'var(--cab)') + box(406, 124, 20, 70, '#000', 0, 'opacity=".1"') + dot(376, 146, 3.4, '#e9edef')}
+<path d="M124 190V122H428V190M226 122V190M326 122V190" fill="none" ${tube}/><path d="M124 120.6H428" stroke="#e8ecee" stroke-width="1.4"/>
+${lampOn ? `<defs><radialGradient id="glow"><stop stop-color="#ffd890" stop-opacity=".55"/><stop offset="1" stop-color="#ffd890" stop-opacity="0"/></radialGradient></defs>${dot(166, 78, 74, 'url(#glow)')}` : ''}${oval(166, 118, 17, 3.4, '#cfd4d6') + shape('M163 82h6l2 35h-10z', '#dde1e3') + shape('M166 82h3l2 35h-5z', '#aeb5b9')}${shape('M132 84C132 60 146 46 166 46S200 60 200 84Q166 92 132 84z', lampOn ? '#ffe9ba' : '#f3f4f3') + shape('M172 46.500C190 49 200 63 200 84Q188 87 176 87.500C182 72 181 58 172 46.500z', lampOn ? '#ffd890' : '#d5d9da')}
+${box(210, 56, 142, 63, '#1d2123', 6) + box(215, 61, 132, 53, '#eceeea', 3)}<g font-family="'IBM Plex Sans KR',sans-serif" fill="#1d2123"><text x="223" y="87" font-size="24" font-weight="700">${o.month}.${o.day}</text><text x="340" y="86" font-size="13.500" text-anchor="end">${o.known ? '' : '약 '}${Math.round(o.temp)}°</text><text x="223" y="106" font-size="13.500" font-weight="500">${esc(o.note || o.dow)}</text></g>
+<g transform="translate(388 88)">${STEM[o.season]}</g>${'<g transform="translate(4 0)">' + shape('M376 84h16q-2 8 6 17c5 9 0 18-6 19h-16c-6-1-11-10-6-19q8-9 6-17z', 'var(--object)') + shape('M386 84h6q-2 8 6 17c5 9 0 18-6 19h-8q8-16 2-36z', '#000', 'opacity=".12"') + '</g>'}</svg>`;
   }
-  // 벽에 거는 줄 장식(가로로 반복)
-  const GARLAND = { xmas: ['r', 'y', 'b', 'g'], party: ['P', 'y', 'a', 'v'], spooky: ['q', 'V', 'q', 'k'], lantern: ['r', 'y', 'r', 'g'], love: ['r', 'p', 'r', 'P'] };
+  // 천장에 거는 줄 조명(가로로 반복). 명절에는 청사초롱
+  const GARLAND = { xmas: ['#ffcf7a', '#d8433a', '#ffcf7a', '#3c8a63'], party: ['#ffcf7a', '#f08a5d', '#6aa9c9', '#e6789b'], spooky: ['#f08a35', '#7a5ba6', '#f08a35', '#4a4150'], lantern: [], love: ['#e6789b', '#ffd3dc', '#d8485f', '#ffd3dc'] };
   function garland(kind) {
     const c = GARLAND[kind]; if (!c) return '';
-    const flag = kind === 'party' || kind === 'spooky', one = (i, k) => flag ? steps(4, j => r(i * 12 + 2 + j, 3 + (i % 2) + j, 8 - j * 2, 1, k)) : kind === 'lantern' ? r(i * 12 + 3, 4, 6, 5, k) + r(i * 12 + 4, 3, 4, 7, k) + r(i * 12 + 5, 10, 2, 2, 'y') : `<g class="fx-lamp" style="animation-delay:${i * -.4}s">${r(i * 12 + 4, 4, 3, 4, k)}</g>` + r(i * 12 + 4, 2, 3, 2, 'G');
-    return `<svg width="100%" height="48" aria-hidden="true" shape-rendering="crispEdges"><defs><pattern id="garp" width="48" height="12" patternUnits="userSpaceOnUse" patternTransform="scale(4)">${r(0, 2, 48, 1, 'var(--string)')}${c.map((k, i) => one(i, k)).join('')}</pattern></defs><rect width="100%" height="48" fill="url(#garp)"/></svg>`;
+    const bulb = (x, y, k) => box(x - 2, y, 4, 4, 'var(--string)', 1) + dot(x, y + 9, 5.4, k) + dot(x - 1.700, y + 7.400, 1.600, '#fff', 'opacity=".7"');
+    const lantern = x => wire(`M${x} 13v4M${x} 39v7`, 'var(--string)', 1.500) + `<g>${shape(`M${x - 9} 28V22q0-5 5-5h8q5 0 5 5v6z`, '#cf3b34') + shape(`M${x - 9} 28v6q0 5 5 5h8q5 0 5-5v-6z`, '#2f5aa0') + shape(`M${x + 3} 17h1q5 0 5 5v12q0 5-5 5h-1z`, '#000', 'opacity=".15"') + oval(x - 3, 28, 2.200, 7, '#fff', 'opacity=".35"')}</g>`;
+    return `<svg width="100%" height="48" aria-hidden="true"><defs><pattern id="garp" width="128" height="48" patternUnits="userSpaceOnUse">${wire('M0 4Q64 22 128 4', 'var(--string)', 1.500)}${kind === 'lantern' ? lantern(64) : [[16, 8], [48, 12], [80, 12], [112, 8]].map(([x, y], i) => bulb(x, y, c[i])).join('')}</pattern></defs><rect width="100%" height="48" fill="url(#garp)"/></svg>`;
   }
 
   // ---------- 날짜 ----------
@@ -218,7 +249,7 @@ ${r(90, 27, 27, 2, 'n') + r(92, 29, 2, 3, 'N') + r(113, 29, 2, 3, 'N') + r(92, 1
     cold: [['calm', '{t}도래. 목도리 하고 오길 잘했어.'], ['hum', '이런 날은 방에서 쇼기지.']],
     rain: [['calm', '빗소리 들으면서 두니까 좋다.'], ['hum', '비 오네. 나갈 때 우산 챙겨.']],
     snow: [['happy', '창밖 봐, 눈 와.'], ['hum', '눈 오는 날은 코코아지.']],
-    idle: [['hum', '흠흠.'], ['calm', '천천히 봐도 돼. 나 어디 안 가.'], ['wink', '막히면 힌트 눌러도 돼. 안 놀릴게.'], ['calm', '둘 데가 안 보이면 왕부터 챙겨.'], ['hum', '이 탁자보 마음에 든다.']],
+    idle: [['hum', '흠흠.'], ['calm', '천천히 봐도 돼. 나 어디 안 가.'], ['wink', '막히면 힌트 눌러도 돼. 안 놀릴게.'], ['calm', '둘 데가 안 보이면 왕부터 챙겨.'], ['hum', '이 방 마음에 든다.']],
     late: [['sleepy', '벌써 이 시간이야. 이 판만 두고 자자.'], ['sleepy', '하암… 졸린데 지기는 싫어.']],
     back: [['happy', '돌아왔구나.'], ['calm', '어디까지 했더라.']]
   };

@@ -172,10 +172,23 @@ class RealMac(unittest.TestCase):
         last = data["samples"][-1]
         self.assertEqual(len(data["info"]["cores"]), os.cpu_count())
         self.assertEqual(len(last["cores"]), os.cpu_count())
-        self.assertIsNotNone(last["thermal"])
         self.assertIn(last["memory"]["pressure"], (0, 1, 2))
         parts = sum(last["memory"][k] for k in ("app", "wired", "compressed", "cache", "free"))
         self.assertAlmostEqual(parts / data["info"]["memory"], 1, delta=0.05)
+
+    def check_device(self, name, value):
+        """값이 비었을 때 가상 머신이면 '제외', 실제 Mac이면 실패로 다룬다."""
+        if value is None and monitor.sysctl("kern.hv_vmm_present").get("kern.hv_vmm_present") == "1":
+            self.skipTest(f"가상 머신이라 {name} 값이 없음")
+        self.assertIsNotNone(value, name)
+
+    def test_thermal_pressure(self):
+        self.check_device("발열 압박", self.samples()["samples"][-1]["thermal"])
+
+    def test_gpu_use(self):
+        use = self.samples()["samples"][-1]["gpu"]["use"]
+        self.check_device("GPU 사용률", use)
+        self.assertTrue(0 <= use <= 1, use)
 
     def test_every_core_rises_under_load(self):
         busy = [subprocess.Popen(["/usr/bin/yes"], stdout=subprocess.DEVNULL) for _ in range(os.cpu_count())]

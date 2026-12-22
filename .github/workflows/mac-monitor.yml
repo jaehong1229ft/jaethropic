@@ -1,0 +1,40 @@
+# mac-monitor/가 바뀌면 macOS에서 시험한다.
+# 러너는 가상 머신이라 클럭, 전력, 배터리처럼 잴 수 없는 값이 있다. 실제 Mac 점검을 대신하지 않는다.
+name: Mac 모니터 시험
+
+on:
+  pull_request:
+    paths: ["mac-monitor/**"]
+  push:
+    branches: [main]
+    paths: ["mac-monitor/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false          # 한 버전이 실패해도 다른 버전은 끝까지 돌린다
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # 사용자가 쓰는 것과 같은, Apple이 주는 python3로 돌린다.
+      - name: 시험
+        run: /usr/bin/python3 -m unittest discover -v -s mac-monitor/tests
+
+      # 통과·실패를 가르지 않는다. 이 러너에서 무엇이 '읽지 못함'인지 기록으로 남긴다.
+      - name: 러너에서 읽힌 값
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          /usr/bin/python3 --version
+          /usr/sbin/sysctl kern.hv_vmm_present
+          /usr/bin/python3 mac-monitor/monitor.py --check

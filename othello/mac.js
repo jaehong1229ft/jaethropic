@@ -60,6 +60,7 @@ xcode-select -p >/dev/null 2>&1 && echo /usr/bin/python3; true`);
     const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(`${f} ${r.status}`); return r.text(); };
     await D.fs.writeFile(`${dir}/ane.py`, await get('ane.py'), 'utf8');
     await D.fs.writeFile(`${dir}/net.json`, await get('net.json'), 'utf8');
+    await D.fs.writeFile(`${dir}/shogi-net.json`, await get('shogi-net.json'), 'utf8');
     set('busy', '신경망 올리는 중');
     await new Promise((ok, no) => {
       proc?.kill().catch(() => {});
@@ -81,13 +82,13 @@ xcode-select -p >/dev/null 2>&1 && echo /usr/bin/python3; true`);
     });
   }
 
-  // boards: 'X'(둘 차례의 돌) 'O' '.' 64글자 문자열들 → [{p: 64칸 점수, v: 형세}]
-  async function evaluate(boards) {
+  // list: [{x: 판을 적은 글자, at: 점수가 필요한 수 번호들}] → [{p: at 순서의 점수, v: 형세}]
+  async function evaluate(list) {
     if (!proc) throw Error('뉴럴엔진 도우미가 꺼져 있습니다.');
     const id = ++seq, got = new Promise((ok, no) => { waits.set(id, { ok, no }); setTimeout(() => { if (waits.delete(id)) no(Error('뉴럴엔진이 20초 동안 답하지 않았습니다.')); }, 20000); });
-    proc.stdin.write(JSON.stringify({ id, boards }) + '\n').catch(e => { waits.get(id)?.no(e); waits.delete(id); });
+    proc.stdin.write(JSON.stringify({ id, boards: list.map(q => q.x), at: list.map(q => q.at) }) + '\n').catch(e => { waits.get(id)?.no(e); waits.delete(id); });
     const f = new Float32Array(Uint8Array.from(atob(await got), c => c.charCodeAt(0)).buffer);
-    return boards.map((_, i) => ({ p: f.slice(i * 65, i * 65 + 64), v: f[i * 65 + 64] }));
+    let k = 0; return list.map(({ at }) => { const p = f.slice(k, k += at.length); return { p, v: f[k++] }; });
   }
   async function remove() {
     const p = proc; proc = null; await p?.kill().catch(() => {});

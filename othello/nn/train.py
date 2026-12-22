@@ -41,7 +41,7 @@ def fused(net):
 def save(net, path):
     L = fused(net)
     raw = b''.join(w.astype('<f2').tobytes() + b.astype('<f2').tobytes() for w, b in L)
-    json.dump({'layers': [[w.shape[1], w.shape[0], w.shape[2]] for w, _ in L], 'blocks': BLOCKS, 'f16': base64.b64encode(raw).decode()}, open(path, 'w'))
+    json.dump({'layers': [[w.shape[1], w.shape[0], w.shape[2]] for w, _ in L], 'blocks': len(net.body), 'f16': base64.b64encode(raw).decode()}, open(path, 'w'))
 
 if __name__ == '__main__':
     torch.manual_seed(1); torch.set_num_threads(4)

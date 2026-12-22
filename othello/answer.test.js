@@ -16,6 +16,14 @@ assert.equal(A.move('수: d3\n말: 네 "귀"가 비었어.', list).comment, '네
 let a = A.move('수: d3\n표정: focus\n말: "네 a1은 아직 멀었어."', list); assert.deepEqual([a.face, a.comment], ['focus', '네 a1은 아직 멀었어.']);
 a = A.move('{"move":"d3","face":"sad","comment":"\\"귀\\"를 줬네"}', list); assert.deepEqual([a.face, a.comment], ['sad', '"귀"를 줬네']);
 assert.equal(A.move('수: d3', list).comment, ''); assert.equal(A.move('수: a1', list).named, true);
+// 쇼기
+const cand = ['7g7f', 'P*5e', '8h2b+', '2g2f'], names = ['76보(77)', '55보타', '22각승격(88)', '26보(27)'], usi = t => A.pick(t, cand, names).m;
+for (const [want, text] of [
+  ['7g7f', '수: 7g7f\n표정: focus\n말: 각길을 열게.'], ['P*5e', '**수:** P*5e\n표정: happy\n말: 2g2f는 네 거야.'], ['P*5e', '수: `p*5e`'], ['P*5e', '**수: P*5e**'], ['8h2b+', '수: 8h2b+'], ['8h2b+', '수: 8h2b\n말: 각 바꾸자.'],
+  ['2g2f', '{"move":"2g2f","face":"calm"}'], ['7g7f', '76에 두는 게 좋겠다.\n7g7f'], ['7g7f', '수: 76보'], ['8h2b+', '수: 22각승격(88)'], ['2g2f', '수: 7g7f\n아니다.\n수: 2g2f'], ['7g7f', '나는 7g7f로 갈래.'],
+  [null, '7g7f도 2g2f도 좋네.'], [null, '수: 5i5h\n말: 7g7f도 생각했어.'], [null, ''], [null, '수: 어렵다'], [null, '수: 9'],
+]) assert.equal(usi(text), want, text);
+assert.equal(A.pick('수: 5i5h', cand).named, true); a = A.pick('수: P*5e\n표정: Proud\n말: 보 하나 놓을게.', cand); assert.deepEqual([a.face, a.comment], ['proud', '보 하나 놓을게.']);
 assert.deepEqual(A.json('찾아보니 {중복} 이렇다.\n{"found":true,"temp":3}\n다시: {"found":true,"temp":4} 끝.'), { found: true, temp: 4 });
 assert.equal(A.json('{"found":true,"te'), null); assert.equal(A.json('없음'), null);
 console.log('answer.js 통과');

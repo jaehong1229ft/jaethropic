@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Claude와 오셀로</title>
-<meta name="claude:search" content="Othello (Reversi, 오셀로, 리버시) board game at a dining table against Clawd, a coral pixel character. The person lays matte slate and shell stones on a thick glass board; Clawd answers with a move, a remark and a facial expression, sips tea and dresses for the season. Opponents: Claude, an on-device neural network, or a search program at three strengths, with undo, hints and a move record. The window shows a university campus whose main hall lights up at dusk, in the weather and daylight of the neighborhood the person enters.">
+<meta name="claude:search" content="Othello (Reversi, 오셀로) and shogi (Japanese chess, 쇼기, 일본 장기, 将棋) at a dining table against Clawd, a coral pixel character; a switch in the header changes the game. Clawd answers each move with a remark and a facial expression, sips tea and dresses for the season. Opponents: Claude, an on-device neural network, or a search program at several strengths, with undo, hints, handicaps and a move record. The window shows a university campus whose main hall lights up at dusk, in the weather and daylight of the neighborhood the person enters.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
@@ -12,7 +12,7 @@
 :root{color-scheme:light dark;--s:3px;--top:132px;--cx:68%;--tx:32%;
   --wall:light-dark(#e9e9ea,#1d1d20);--mark:light-dark(#141416,#09090a);--void:light-dark(#fbfbfb,#2b2b2f);
   --ink:light-dark(#161618,#f1f1ef);--soft:light-dark(#5c5c62,#b2b2b6);--card:light-dark(#fff,#262629);--rule:light-dark(#dcdcde,#424247);
-  --linen:light-dark(#f6f6f5,#4a4a4e);--fold:light-dark(#dededd,#37373b);--brass:#b59a62;--hot:#da7758}
+  --cell:#2b2826;--field:#201e1d;--linen:light-dark(#f6f6f5,#4a4a4e);--fold:light-dark(#dededd,#37373b);--brass:#b59a62;--hot:#da7758}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -112,7 +112,7 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #board>span{display:grid;place-items:center;height:4.6cqw;line-height:1}#board>span.v{height:auto}
 .c{appearance:none;border:0;padding:0;background:none;aspect-ratio:1;position:relative;display:grid;place-items:center;cursor:default;perspective:60cqw;
   box-shadow:inset 0 0 0 .5px rgb(14 16 18/.7),inset 1px 1.5px 0 .5px rgb(255 255 255/.2)}
-.star::after{content:"";position:absolute;left:-.55cqw;top:-.55cqw;width:1.1cqw;height:1.1cqw;border-radius:50%;background:#101214;z-index:1}
+.c.star::after{content:"";position:absolute;left:-.55cqw;top:-.55cqw;width:1.1cqw;height:1.1cqw;border-radius:50%;background:#101214;z-index:1}
 
 /* 돌: 무광 오석과 조개. 반사광 없이 재질과 두께로만 보입니다. 실제 오셀로 돌처럼 옆면에 반대색이 보입니다. */
 .d{width:80%;height:80%;position:relative;top:calc(var(--t)*-.45);transform-style:preserve-3d;transition:transform .55s cubic-bezier(.45,0,.2,1) var(--w,0s);visibility:hidden}
@@ -124,7 +124,7 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 .can{cursor:pointer}
 .can::before{content:"";width:17%;height:17%;border-radius:50%;background:rgb(12 14 16/.6);position:absolute;transition:.16s}
 .can:hover::before,.can:focus-visible::before{width:74%;height:74%;background:rgb(12 14 16/.3)}
-.tip::before{width:40%;height:40%;background:none;border:.7cqw solid var(--hot)}
+.c.tip::before{width:40%;height:40%;background:none;border:.7cqw solid var(--hot)}
 .last .d::after{content:"";position:absolute;inset:41%;border-radius:50%;background:var(--hot)}
 .last.bk .d::after{transform:translateZ(1px)}.last.wh .d::after{transform:rotateX(180deg) translateZ(1px)}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px;z-index:2}
@@ -139,15 +139,15 @@ button.b,select,input[type=text]{font-family:inherit;font-weight:500;font-size:1
 button.b{border:1px solid var(--rule);background:none;color:var(--ink);cursor:pointer;transition:background .15s}
 button.b:hover{background:rgb(128 128 128/.16)}button.b:disabled{opacity:.38;cursor:default;background:none}
 button.hot{background:var(--ink);border-color:var(--ink);color:var(--card)}button.hot:hover{background:var(--ink);opacity:.88}
-select,input[type=text]{width:100%;border:1px solid var(--rule);background:light-dark(#fff,#201e1d);color:var(--ink)}
+select,input[type=text]{width:100%;border:1px solid var(--rule);background:light-dark(#fff,var(--field));color:var(--ink)}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 details{border-top:1px solid var(--rule)}details+details{margin-top:-18px}
 summary{min-height:48px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:600}summary::-webkit-details-marker{display:none}
 summary span{margin-left:auto;font-weight:400;color:var(--soft);font-size:15px}summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 2px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}[open]>summary::after{transform:rotate(225deg);margin-top:4px}
 details>div,details>fieldset{padding-bottom:16px}
 fieldset{border:0;margin:0;padding:0}
-.opts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.opts label{grid-column:span 2;background:#2b2826;position:relative;display:grid;place-items:center;text-align:center;min-height:44px;cursor:pointer;font-weight:500;font-size:15px;line-height:1.2}.opts.two label:nth-child(-n+2){grid-column:span 3}
+.opts{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.opts label{background:var(--cell);position:relative;display:grid;place-items:center;text-align:center;min-height:44px;cursor:pointer;font-weight:500;font-size:15px;line-height:1.2}
 .opts input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
 .opts label:has(:checked){background:#f1f0ee;color:#1a1817}.opts label:has(:focus-visible){outline:2px solid var(--hot);outline-offset:-2px}
 .note{margin:8px 0 0;font-size:14px;color:var(--soft)}.note a{color:inherit}
@@ -157,7 +157,55 @@ label.f{font-size:14px;display:grid;gap:5px;color:var(--soft)}
 #log li{display:grid;grid-template-columns:1.8em 12px 2.4em minmax(0,1fr);gap:9px;padding:7px 0;border-top:1px solid var(--rule);font-size:15px;line-height:1.45;align-items:baseline}#log li:first-child{border:0}
 #log u{width:12px;height:12px;border-radius:50%;background:#f1f1ef;margin-top:4px;align-self:start}#log .k{background:#111113;box-shadow:0 0 0 1px #8b8784}
 #log b{font-weight:600}#log em{font-style:normal;color:var(--soft);font-variant-numeric:tabular-nums}
+#log i{font-style:normal;font-size:13px}.koma #log li{grid-template-columns:1.8em 1.1em minmax(0,1fr);gap:0 9px}.koma #log li span{grid-column:3}#log span:empty{display:none}
 #log:empty::before{content:"첫 수를 두면 여기에 쌓입니다.";color:var(--soft);font-size:15px}
+
+/* 놀이 고르기 */
+.mode{display:flex;border:1px solid var(--rule);border-radius:9px;padding:2px;background:var(--card)}
+.mode label{position:relative;display:grid;place-items:center;min-height:38px;padding:0 13px;border-radius:7px;font-weight:600;font-size:15px;cursor:pointer}
+.mode input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
+.mode label:has(:checked){background:var(--ink);color:var(--card)}.mode label:has(:focus-visible){outline:2px solid var(--hot);outline-offset:2px}
+#room:not(.koma) .sho,.koma .oth{display:none!important}
+
+/* 쇼기: 무광 남색 탁자 위의 참나무 판. 사진과 같은 색이라 테마가 바뀌어도 그대로 둡니다. */
+.koma{--oak:#e0c49b;--line:#5a3f22;--mk:#4a3218;--tint:#2b4a70;--pri:#bb4a27;--cell:#25405e;--field:#172b42}
+.koma #table{background:#1e354f;box-shadow:inset 0 3px 0 #475a70,0 -10px 22px -6px rgb(0 0 0/.4);--soft:#b8c3ce}
+.koma #score{grid-template-columns:minmax(0,1fr)}.koma #mesay{text-align:left;font-size:15px;color:var(--ink);min-height:2.8em}
+#sho{container-type:inline-size;font-family:"IBM Plex Sans KR",Pretendard,"Apple SD Gothic Neo",sans-serif}
+#shob{--pad:clamp(14px,3.6cqw,20px);display:grid;gap:clamp(7px,1.8cqw,10px);width:min(100%,560px);margin:auto}
+.seat{display:flex;align-items:center;gap:8px}.who{flex:none;width:58px;line-height:1.3;font-size:14px;color:#fff}.who b{display:block;font-size:16px;font-weight:600}
+.dai,.ban,.ask button{background:var(--oak) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.19 .0022' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .2 0 0 0 0 .06 1.1 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23g)'/%3E%3C/svg%3E")}
+.dai{flex:1;display:flex;flex-wrap:wrap;gap:2px;min-height:50px;padding:4px 6px;border-radius:5px;box-shadow:0 2px 0 rgb(0 0 0/.35)}
+.dai button{position:relative;width:36px;height:42px;padding:0;border:0;background:none;border-radius:4px}
+.dai i{position:absolute;right:-1px;bottom:-1px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:var(--pri);color:#fff;font:600 13px/19px "IBM Plex Sans KR",Pretendard,sans-serif;text-align:center}
+.dai .none{align-self:center;color:#3f2a12;font-size:14px;padding-left:4px}
+.ban{padding:var(--pad);border-radius:5px;box-shadow:inset 0 1px 0 rgb(255 255 255/.4),0 5px 0 #897152,0 16px 22px rgb(0 0 0/.34);margin-bottom:7px;touch-action:manipulation}
+#face{position:relative}#sgrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:1.5px solid var(--line);position:relative}
+#sgrid>button{appearance:none;aspect-ratio:1/1.05;padding:0;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:none;position:relative;cursor:default}
+#sgrid>button:nth-child(9n){border-right:0}#sgrid>button:nth-child(n+73){border-bottom:0}
+#sgrid>.mine,#sgrid>.to,.dai .mine{cursor:pointer}
+#sgrid>.star::before{content:"";position:absolute;right:-3.5px;bottom:-3.5px;width:6px;height:6px;border-radius:50%;background:var(--line);z-index:1}
+#sgrid>.last{background:rgb(255 255 255/.5)}#sgrid>.from{background:rgb(255 255 255/.24)}#sgrid>.check{background:rgb(208 48 34/.62)}
+#sgrid>.sel,.dai .sel{background:rgb(255 255 255/.62);box-shadow:inset 0 0 0 2.5px var(--tint)}
+#sgrid>.tipped,.dai .tipped{box-shadow:inset 0 0 0 3px #0c7a50}
+#sgrid>.to::after{content:"";position:absolute;inset:38%;border-radius:50%;background:var(--tint)}#sgrid>.to.cap::after{inset:0;background:none;border:3px solid var(--tint);border-radius:0}
+#sgrid>button:focus-visible{outline-offset:-3px}
+#files,#ranks{position:absolute;display:grid;color:var(--mk);font:600 13px/1 "IBM Plex Sans JP","IBM Plex Sans KR",Pretendard,sans-serif;pointer-events:none}
+#files{inset:auto 0 100%;height:var(--pad);align-items:center;grid-template-columns:repeat(9,1fr);text-align:center}
+#ranks{inset:0 auto 0 100%;width:var(--pad);grid-template-rows:repeat(9,1fr);align-items:center;text-align:center}
+.k{display:block;width:100%;height:100%;pointer-events:none;overflow:visible;--f:#f6f6f3;--l:#fff;--e:#b9b8b1;--t:#1b1f21;--p:#c22f1e}
+.k.u{--f:#33393d;--l:#5b6469;--e:#15181a;--t:#f4f5f2;--p:#ff8f73}
+.k text{font:400 69px "Yuji Boku","Kaiti TC","KaiTi","BiauKai",serif;text-anchor:middle;fill:var(--t);stroke:var(--t);stroke-width:2px}
+.k text.h{font:400 61px "Song Myung","AppleMyungjo","Batang",serif}.k text.h2{font:400 41px "Song Myung","AppleMyungjo","Batang",serif}.k text.j{font:400 46px "Yuji Boku","Kaiti TC","KaiTi","BiauKai",serif;stroke-width:1.5px}
+.k .pro{fill:var(--p);stroke:var(--p)}
+.ask{position:absolute;z-index:5;display:flex;gap:4px;padding:5px;background:var(--tint);border-radius:8px;translate:-50% 0;box-shadow:0 10px 24px rgb(0 0 0/.4)}
+.ask button{width:74px;height:92px;padding:4px 4px 0;border:0;color:#1b1f21;font:500 14px/1.2 Pretendard,sans-serif;border-radius:5px;cursor:pointer}.ask svg{height:58px}
+.rules{margin:0;padding:0 0 4px;display:grid;gap:10px;font-size:15px}.rules dt{font-weight:600}.rules dd{margin:2px 0 0;color:var(--soft);line-height:1.5}
+@container(min-width:640px){
+  #shob{--pad:18px;grid-template-columns:98px minmax(0,1fr) 98px;gap:10px;width:min(100%,(100vh - var(--s)*52 - var(--top) - 84px)*.95 + 216px);min-width:min(100%,640px)}
+  #shob>.seat{flex-direction:column;align-items:stretch;grid-row:1;gap:6px}#shob>.foe{align-self:start}#shob>.own{grid-column:3;align-self:end;margin-bottom:12px;flex-direction:column-reverse}
+  #shob .who{width:auto}#shob .dai{flex:none;min-height:112px;align-content:flex-start;padding:7px}#shob .dai button{width:40px;height:46px}#shob>.ban{grid-column:2;grid-row:1}
+}
 
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:22px;width:min(400px,calc(100% - 32px));box-shadow:0 30px 80px rgb(0 0 0/.5)}
 dialog::backdrop{background:rgb(0 0 0/.45)}
@@ -170,8 +218,9 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
   #say{left:calc(var(--cx) + var(--s)*31);translate:none;width:330px;top:16px}
   #say::before{content:"";position:absolute;left:-10px;bottom:26px;border:solid transparent;border-width:7px 11px 7px 0;border-right-color:var(--card)}
 }
-@media(min-width:900px) and (min-height:740px){:root{--s:5px}}
-@media(max-width:599px){#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
+@media(min-width:900px) and (min-height:740px){:root{--s:5px}.koma{--s:4px}}
+@media(min-width:900px) and (max-width:1079px){#shob{width:min(100%,560px,max(400px,(100vh - 450px)*.95))}}
+@media(max-width:599px){.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air{display:none}}
 </style>
 </head>
@@ -186,7 +235,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
       <ellipse class="glow" cx="1300" cy="345" rx="250" ry="130" fill="url(#gl)"/>
       <path d="M1300 0V262" stroke="#b59a62" stroke-width="2"/><path d="M1238 318a62 58 0 0 1 124 0z" fill="#111113"/><rect x="1238" y="317" width="124" height="4" fill="#b59a62"/>
     </svg>
-    <claude-header><h1>Claude와 오셀로</h1></claude-header>
+    <claude-header><h1>Claude와 보드게임</h1><div class="mode" role="radiogroup" aria-label="놀이"><label><input type="radio" name="game" value="othello" checked>오셀로</label><label><input type="radio" name="game" value="shogi">쇼기</label></div></claude-header>
     <div class="cols"><div id="seat">
       <div id="win" aria-hidden="true">
         <div id="orb"></div>
@@ -202,22 +251,42 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
   <main id="table"><div class="cols">
     <div id="play">
       <div id="front"></div>
-      <div id="tilt"><div id="lean"><div id="board" role="group" aria-label="오셀로 판. 방향키로 칸을 옮기고 Enter로 둡니다."></div></div></div>
+      <div id="sho" class="sho"><div id="shob">
+        <div class="seat foe"><div class="who" id="seat1"></div><div class="dai" id="dai1"></div></div>
+        <div class="ban"><div id="face"><div id="files" aria-hidden="true"></div><div id="ranks" aria-hidden="true"></div><div id="sgrid" role="group" aria-label="쇼기 판. 방향키로 칸을 옮기고 Enter로 고릅니다."></div></div></div>
+        <div class="seat own"><div class="who" id="seat0"></div><div class="dai" id="dai0"></div></div>
+      </div></div>
+      <div id="tilt" class="oth"><div id="lean"><div id="board" role="group" aria-label="오셀로 판. 방향키로 칸을 옮기고 Enter로 둡니다."></div></div></div>
     </div>
     <div id="side">
       <section id="score" aria-label="점수">
-        <div class="p" id="mep"><span class="d"><i></i><i></i></span><b id="mescore">2</b><span>나</span></div>
+        <div class="p oth" id="mep"><span class="d"><i></i><i></i></span><b id="mescore">2</b><span>나</span></div>
         <p id="mesay" aria-live="polite"></p>
-        <div class="p" id="oppp"><span>Clawd</span><b id="oppscore">2</b><span class="d"><i></i><i></i></span></div>
+        <div class="p oth" id="oppp"><span>Clawd</span><b id="oppscore">2</b><span class="d"><i></i><i></i></span></div>
       </section>
       <div class="row">
         <button class="b" id="undo">무르기</button>
         <button class="b" id="hint">힌트</button>
-        <button class="b" id="newb">흑으로 새 판</button>
-        <button class="b" id="neww">백으로 새 판</button>
+        <button class="b" id="newb"></button>
+        <button class="b" id="neww"></button>
+        <button class="b" id="declare" hidden>입옥 선언으로 이기기</button>
       </div>
       <details id="dbrain"><summary>Clawd의 두뇌<span id="brain"></span></summary>
         <fieldset aria-label="Clawd의 두뇌"><div class="opts" id="opts"></div><p class="note" id="optnote"></p><div id="ane" aria-live="polite"></div></fieldset></details>
+      <details id="dsho" class="sho"><summary>쇼기판<span id="shoset"></span></summary>
+        <div><div class="row">
+          <label class="f">기물 글자<select id="letters"><option value="">한자</option><option value="1">한글</option></select></label>
+          <label class="f">기물 떼기<select id="hc"></select></label>
+        </div><p class="note">떼기는 다음 새 판부터 적용됩니다. 하수로 두면 Clawd가 기물을 빼고 먼저 두고, 상수로 두면 내가 빼고 먼저 둡니다.</p></div></details>
+      <details class="sho"><summary>쇼기 규칙</summary>
+        <dl class="rules">
+          <div><dt>이기는 법</dt><dd>상대 왕을 어떻게 해도 잡히는 상태(외통)로 만들면 이깁니다. 기물을 고르면 갈 수 있는 칸과 움직이는 법이 나옵니다.</dd></div>
+          <div><dt>손기물</dt><dd>잡은 기물은 내 것이 됩니다. 내 차례에 기물을 움직이는 대신 빈칸에 놓을 수 있습니다.</dd></div>
+          <div><dt>승격</dt><dd>상대 쪽 세 줄에 들어가거나, 그 안에서 움직이거나, 거기서 나올 때 뒤집어 강하게 만들 수 있습니다. 왕과 금장은 승격하지 않습니다.</dd></div>
+          <div><dt>놓을 때 금지</dt><dd>승격하지 않은 내 보가 있는 세로줄에는 보를 또 놓을 수 없습니다(이보). 보를 놓는 수로 외통을 만들 수도 없습니다. 더 나아갈 칸이 없는 자리에도 놓을 수 없습니다.</dd></div>
+          <div><dt>비김</dt><dd>같은 국면이 네 번 나오면 비깁니다(천일수). 그동안 한쪽이 장군만 불렀다면 그쪽이 집니다. 500수에 이르러도 비깁니다.</dd></div>
+          <div><dt>입옥 선언</dt><dd>왕이 상대 쪽 세 줄에 들어가 점수 조건을 채우면 외통 없이 이길 수 있습니다. 조건이 되면 단추가 나타납니다.</dd></div>
+        </dl></details>
       <details id="dcloset"><summary>옷장<span id="wearing"></span></summary>
         <div class="row">
           <label class="f">옷차림<select id="pick"></select></label>
@@ -243,21 +312,16 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 <script src="clawd.js"></script>
 <script src="view.js"></script>
 <script src="answer.js"></script>
-<script src="net.js"></script>
+<script src="shogi.js"></script>
+<script src="shogi-ui.js"></script>
 <script src="mac.js"></script>
 <script>
 {
-const O = Othello, $ = id => document.getElementById(id), KEY = 'othello-v1', CKEY = 'clawd-v1';
+const O = Othello, $ = id => document.getElementById(id), CKEY = 'clawd-v1';
 // 맥 앱 버전은 같은 파일에 권한 태그 하나만 더 있습니다(build_mac.sh). 그 태그가 있으면 뉴럴엔진 상대가 켜집니다.
 const MAC = !!$('claude-artifacts-manifest'), MACURL = 'https://claude.ai/artifact/HrZZbraNqpfNtj9qrbkkuA';
-const OPP = {
-  claude: ['Claude', "Claude가 직접 수와 표정을 고릅니다. 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다. 답이 늦거나 읽을 수 없을 때 '이번 수만 컴퓨터가 두기'를 누르면 그 한 수만 '컴퓨터 강'이 두고, 다음 수부터는 다시 Claude가 둡니다."],
-  ...(MAC && { ane: ['뉴럴엔진', '맥의 뉴럴엔진이 신경망을 계산하며 2초 동안 수를 읽습니다. 인터넷도 Claude 사용량도 쓰지 않습니다.'] }),
-  net: ['신경망', '오셀로만 따로 학습한 작은 신경망이 이 기기의 CPU에서 2.5초 동안 수를 읽습니다. 인터넷도 Claude 사용량도 쓰지 않습니다.'],
-  easy: ['컴퓨터 약', '한 수 앞만 보고 일부러 실수를 섞습니다. Claude 사용량을 쓰지 않습니다.'],
-  mid: ['컴퓨터 중', '세 수 앞까지 봅니다. Claude 사용량을 쓰지 않습니다.'],
-  hard: ['컴퓨터 강', '1.5초 동안 볼 수 있는 데까지 깊게 봅니다. Claude 사용량을 쓰지 않습니다.'],
-};
+const FREE = ' 인터넷도 Claude 사용량도 쓰지 않습니다.', SLOW = " 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다. 답이 늦거나 읽을 수 없을 때 '이번 수만 컴퓨터가 두기'를 누르면 그 한 수만 ";
+const ANE = MAC && { ane: ['뉴럴엔진', '맥의 뉴럴엔진이 신경망을 계산하며 2초 동안 수를 읽습니다.' + FREE] };
 const color = s => (s === 1 ? '흑' : '백'), any = a => a[Math.floor(Math.random() * a.length)];
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -266,7 +330,7 @@ const sampler = window.claude?.use ? window.claude.use('sample').catch(() => nul
 // ======== Clawd와 방 ========
 const SKY = { clear: '맑음', cloud: '흐림', rain: '비', snow: '눈' };
 const MOOD = { hot: { temp: 32, sky: 'clear' }, cold: { temp: -5, sky: 'cloud' }, rain: { temp: 17, sky: 'rain' }, snow: { temp: -2, sky: 'snow' } };
-const C = { place: '', auto: true, w: null, pick: '', mood: '', time: '', ...load(CKEY) };
+const C = { place: '', auto: true, w: null, pick: '', mood: '', time: '', game: 'othello', hc: 0, hangul: '', ...load(CKEY) };
 if (C.w && !C.w.place) { C.place ||= C.w.city || ''; C.w = null; } // 이전 버전에서 고른 지역을 이어받음
 delete C.city;
 const room = $('room'), KEEP = 3 * 36e5, STEPS = ['sip', 'glance', 'cheer', 'play', 'shiver', 'enter'];
@@ -331,7 +395,7 @@ const ACTS = {
 (function idle() {
   setTimeout(() => {
     if (!document.hidden && look && !room.classList.contains('play')) {
-      const g = S && replay(S.log);
+      const g = S && G.replay(S);
       if (g && !g.over && g.side === S.me && Date.now() - touched > 9e4) { face('sleep', 9000); emo('zzz', 6000); }
       else ACTS[any(['sip', 'sip', 'glance', 'hum', 'weather'])]();
     }
@@ -395,278 +459,106 @@ const refresh = () => { if (!MAC && C.place && C.auto && !C.mood && !measured() 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { dress(); refresh(); } });
 
 // ======== 오셀로 ========
-// 상태는 "둔 수의 목록"뿐입니다. 판은 매번 처음부터 다시 두어 계산하므로 무르기는 목록을 자르기만 하면 됩니다.
-// log 항목: {m: 칸 번호(패스는 -1), by: 'me'|'claude'|'engine'(컴퓨터와 신경망), note: 설명}
-var S = null;
-let prev = null, job = 0, ctl = null, say = '', tip = -1, clock = 0;
-const fresh = me => ({ me, opp: S?.opp || (MAC ? 'ane' : 'claude'), log: [] });
-
-function replay(log) {
-  let b = O.start(), side = 1;
-  for (const { m } of log) {
-    if (m < 0 ? O.moves(b, side).length : !O.flips(b, side, m).length) throw Error('잘못된 기보');
-    if (m >= 0) b = O.play(b, side, m);
-    side = -side;
+// 놀이(오셀로, shogi-ui.js의 쇼기)는 같은 이름의 함수를 갖습니다: 판 계산(replay), 그리기(draw), 상대가 둘 수 고르기(engine, net, prompt·read).
+// 차례 진행, 무르기, 저장, 방과 표정은 아래 "판 진행"이 두 놀이를 똑같이 다룹니다.
+function OthelloMode({ put, state, busy, helper, react }) {
+  let shown = null, tip = -1;
+  const cells = [], calc = helper('engine.js', ({ board, side, level }) => ({ sq: O.best(board, side, level) }));
+  const mood = f => (f.corner ? 'proud' : f.gives.length ? 'worry' : f.reply < 4 ? 'happy' : 'calm');
+  {
+    const bd = $('board');
+    const lab = (t, v) => { const s = document.createElement('span'); s.textContent = t; s.ariaHidden = 'true'; if (v) s.className = 'v'; bd.append(s); };
+    ['', ...'abcdefgh', ''].forEach(t => lab(t));
+    for (let sq = 0; sq < 64; sq++) {
+      if (sq % 8 === 0) lab(sq / 8 + 1, true);
+      const c = document.createElement('button');
+      c.innerHTML = '<span class="d"><i></i><i></i></span>';
+      c.onclick = () => tap(sq);
+      c.onkeydown = e => {
+        const d = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: sq % 8 ? -1 : 0, ArrowRight: sq % 8 < 7 ? 1 : 0 }[e.key];
+        if (d === undefined) return;
+        e.preventDefault();
+        cells[sq + d]?.focus();
+      };
+      cells.push(c); bd.append(c);
+      if (sq % 8 === 7) lab('', true);
+    }
   }
-  const list = O.moves(b, side);
-  return { b, side, list, over: !list.length && !O.moves(b, -side).length };
-}
-
-const cells = [];
-{
-  const bd = $('board');
-  const lab = (t, v) => { const s = document.createElement('span'); s.textContent = t; s.ariaHidden = 'true'; if (v) s.className = 'v'; bd.append(s); };
-  ['', ...'abcdefgh', ''].forEach(t => lab(t));
-  for (let sq = 0; sq < 64; sq++) {
-    if (sq % 8 === 0) lab(sq / 8 + 1, true);
-    const c = document.createElement('button');
-    c.innerHTML = '<span class="d"><i></i><i></i></span>';
-    c.onclick = () => tap(sq);
-    c.onkeydown = e => {
-      const d = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: sq % 8 ? -1 : 0, ArrowRight: sq % 8 < 7 ? 1 : 0 }[e.key];
-      if (d === undefined) return;
-      e.preventDefault();
-      cells[sq + d]?.focus();
-    };
-    cells.push(c); bd.append(c);
-    if (sq % 8 === 7) lab('', true);
+  function replay({ log }) {
+    let b = O.start(), side = 1;
+    for (const { m } of log) {
+      if (m < 0 ? O.moves(b, side).length : !O.flips(b, side, m).length) throw Error('잘못된 기보');
+      if (m >= 0) b = O.play(b, side, m);
+      side = -side;
+    }
+    const list = O.moves(b, side);
+    return { b, side, list, over: !list.length && !O.moves(b, -side).length };
   }
-}
-$('opts').className = MAC ? 'opts' : 'opts two';
-$('opts').innerHTML = Object.entries(OPP).map(([k, [n]]) => `<label><input type="radio" name="opp" id="opp-${k}" value="${k}">${n}</label>`).join('');
-
-let shown = null;
-function draw() {
-  const g = replay(S.log), last = S.log.at(-1)?.m ?? -1, c = O.count(g.b), mine = g.side === S.me && !g.over;
-  const n = { [S.me]: S.me === 1 ? c.black : c.white, [-S.me]: S.me === 1 ? c.white : c.black };
-  cells.forEach((el, sq) => {
-    const v = g.b[sq], can = mine && g.list.includes(sq), was = shown?.[sq] ?? v;
-    const dist = last < 0 ? 0 : Math.max(Math.abs((sq >> 3) - (last >> 3)), Math.abs((sq & 7) - (last & 7)));
-    el.style.setProperty('--w', was === -v && v ? dist * 0.06 + 's' : '0s');
-    el.className = 'c' + (v ? (v === 1 ? ' bk' : ' wh') : '') + (can ? ' can' : '') + (v && !was ? ' new' : '') +
-      (sq === last ? ' last' : '') + (sq === tip && can ? ' tip' : '') + ([18, 22, 50, 54].includes(sq) ? ' star' : '');
-    el.ariaLabel = `${O.name(sq)} ${v ? color(v) : can ? '둘 수 있음' : '빈칸'}${sq === last ? ', 마지막 수' : ''}`;
-    el.ariaDisabled = String(!can);
-    el.tabIndex = can || (!g.list.length || !mine) && sq === 27 ? 0 : -1;
-  });
-  shown = g.b;
-  const lead = n[S.me] - n[-S.me];
-  $('mep').className = 'p ' + (S.me === 1 ? 'bk' : 'wh');
-  $('oppp').className = 'p ' + (S.me === 1 ? 'wh' : 'bk');
-  $('oppscore').textContent = n[-S.me];
-  $('mescore').textContent = n[S.me];
-  $('oppsay').textContent = say;
-  $('mesay').textContent = g.over ? (lead > 0 ? `${lead}개 차로 이겼습니다` : lead < 0 ? `${-lead}개 차로 졌습니다` : '비겼습니다')
-    : !mine ? 'Clawd 차례' : g.list.length ? `내 차례, 둘 곳 ${g.list.length}개` : '둘 곳이 없어 패스';
-  const moved = S.log.some(x => x.by === 'me' && x.m >= 0);
-  $('undo').textContent = !moved && prev ? '이전 판 복구' : '무르기';
-  $('undo').disabled = !moved && !prev;
-  $('hint').disabled = !mine || !g.list.length;
-  $('opp-' + S.opp).checked = true;
-  $('brain').textContent = OPP[S.opp][0];
-  $('optnote').textContent = OPP[S.opp][1];
-  anePanel();
-  $('log').replaceChildren(...S.log.map((x, i) => {
-    const li = document.createElement('li'), k = i % 2 ? '' : 'k';
-    li.innerHTML = `<em>${i + 1}</em><u class="${k}"></u><b></b><span></span>`;
-    li.children[1].ariaLabel = k ? '흑' : '백';
-    li.children[2].textContent = O.name(x.m);
-    li.children[3].textContent = x.note || '';
-    return li;
-  }));
-  $('log').scrollTop = 1e6;
-  return { ...g, lead };
-}
-function acts(...list) {
-  delete $('acts').dataset.ask;
-  $('acts').replaceChildren(...list.map(([t, f], i) => {
-    const b = document.createElement('button');
-    b.className = 'b' + (i ? '' : ' hot'); b.textContent = t; b.onclick = f;
-    return b;
-  }));
-}
-const save = () => store(KEY, S);
-function cancel() { job++; ctl?.abort(); ctl = null; clearInterval(clock); acts(); tip = -1; }
-
-function put(m, by, note = '') {
-  S.log.push({ m, by, note });
-  cancel(); save(); step();
-}
-
-// auto=false: 저장된 판을 다시 열었을 때. 사용자가 누르기 전에는 Claude를 부르지 않습니다.
-function step(auto = true) {
-  const g = draw(), id = job;
-  if (g.over) {
-    const n = Math.abs(g.lead);
-    say = g.lead > 0 ? `졌다. ${n}개 차네. 한 판 더 해.` : g.lead < 0 ? `${n}개 차로 내가 이겼어. 한 판 더?` : '비겼네. 이건 한 판 더 해야지.';
-    $('oppsay').textContent = say;
-    face(g.lead > 0 ? 'sad' : g.lead < 0 ? 'happy' : 'calm');
-    if (g.lead < 0) act('cheer', 900);
-    acts([`${color(S.me)}으로 한 판 더`, () => reset(S.me)]);
-    return;
+  const lead = S => { const c = O.count(replay(S).b); return (c.black - c.white) * S.me; };
+  function tap(sq) {
+    const S = state(), g = replay(S);
+    if (busy() || g.side !== S.me || !g.list.includes(sq)) return;
+    const n = O.flips(g.b, g.side, sq).length;
+    put(sq, 'me', `${n}개 뒤집음`);
+    if (O.isCorner(sq)) react('shock', '귀를…!'); else if (n >= 6) react('worry');
   }
-  if (!g.list.length) {
-    if (g.side !== S.me) { say = '둘 데가 없네. 패스할게.'; face('worry'); draw(); }
-    setTimeout(() => id === job && put(-1, g.side === S.me ? 'me' : S.opp === 'claude' ? 'claude' : 'engine', '둘 곳 없음'), 1400);
-    return;
-  }
-  if (g.side === S.me) return;
-  if (S.opp === 'net' || S.opp === 'ane') return netTurn(g, S.opp === 'ane');
-  if (S.opp !== 'claude') return engineTurn(g, S.opp);
-  if (auto) return claudeTurn(g);
-  say = '내 차례에서 멈춰 있었어.'; draw();
-  acts(['이어서 두기', () => claudeTurn(replay(S.log))]);
-}
-
-function tap(sq) {
-  const g = replay(S.log);
-  if (g.side !== S.me || !g.list.includes(sq)) return;
-  const n = O.flips(g.b, g.side, sq).length;
-  base = 'think';
-  put(sq, 'me', `${n}개 뒤집음`);
-  if (O.isCorner(sq)) { face('shock', 1500); emo('귀를…!'); }
-  else if (n >= 6) face('worry', 1300);
-}
-
-function reset(me) {
-  if (S.log.length) prev = S;
-  cancel(); shown = null; S = fresh(me);
-  face('calm');
-  say = me === 1 ? '흑이 먼저야. 둬 봐.' : '내가 먼저 둘게.';
-  save(); step();
-}
-
-function undo() {
-  const i = S.log.findLastIndex(x => x.by === 'me' && x.m >= 0);
-  if (i < 0 && !prev) return;
-  cancel(); face('calm');
-  if (i < 0) { S = prev; prev = null; say = '아까 그 판으로 돌아왔어.'; }
-  else { say = `${O.name(S.log[i].m)}는 없던 걸로 할게.`; S.log.length = i; }
-  shown = null; save(); step(false);
-}
-
-// Clawd가 돌을 던지는 동작을 한 뒤 판에 놓습니다.
-async function throwStone(id, side, f) {
-  $('front').querySelector('.stone').innerHTML = Clawd.stone(side);
-  face(f); act('play', 520);
-  await new Promise(r => setTimeout(r, 430));
-  return id === job;
-}
-
-// ---- 컴퓨터 상대 engine.js (Web Worker, 안 되면 화면 스레드에서 계산) ----
-let worker = null, seq = 0;
-const waits = new Map();
-try {
-  worker = new Worker('engine.js');
-  worker.onmessage = ({ data }) => { waits.get(data.id)?.ok(data.sq); waits.delete(data.id); };
-  worker.onerror = () => { worker = null; for (const w of waits.values()) w.retry(); waits.clear(); };
-} catch { worker = null; }
-function think(b, side, level) {
-  return new Promise(ok => {
-    const here = () => setTimeout(() => ok(O.best(b, side, level)), 30);
-    if (!worker) return here();
-    waits.set(++seq, { ok, retry: here });
-    worker.postMessage({ id: seq, board: b, side, level });
-  });
-}
-const mood = f => (f.corner ? 'proud' : f.gives.length ? 'worry' : f.reply < 4 ? 'happy' : 'calm');
-async function engineTurn(g, level) {
-  cancel();
-  const id = job;
-  say = '음, 계산 중이야.'; base = 'think'; paint('think'); draw();
-  const [sq] = await Promise.all([think(g.b, g.side, level), new Promise(r => setTimeout(r, 750))]);
-  if (id !== job) return;
-  const f = O.facts(g.b, g.side, sq);
-  if (!await throwStone(id, g.side, mood(f))) return;
-  say = `${O.name(sq)}에 뒀어. ${f.flips}개 뒤집었고, 네가 둘 곳은 ${f.reply}개야.`;
-  put(sq, 'engine', (level === S.opp ? '' : '컴퓨터가 대신 둠, ') + `${f.flips}개 뒤집음`);
-}
-
-// ---- 신경망 상대 net.js (far = 맥의 뉴럴엔진이 신경망을 계산) ----
-let brain = null, nseq = 0;
-const nwaits = new Map();
-function netWorker() {
-  if (brain) return brain;
-  brain = new Worker('net.js');
-  brain.onmessage = async ({ data: d }) => {
-    if (d.ask) { const w = brain; return Mac.evaluate(d.boards).then(result => w?.postMessage({ answer: d.ask, result }), e => w?.postMessage({ answer: d.ask, error: String(e?.message || e) })); }
-    const w = nwaits.get(d.id); nwaits.delete(d.id); d.error ? w?.no(Error(d.error)) : w?.ok(d);
-  };
-  brain.onerror = () => { brain = null; for (const w of nwaits.values()) w.no(Error('계산 프로그램을 띄우지 못했습니다.')); nwaits.clear(); };
-  return brain;
-}
-function netThink(b, side, far) {
-  return new Promise((ok, no) => { nwaits.set(++nseq, { ok, no }); netWorker().postMessage({ id: nseq, board: b, side, far, ms: far ? 2000 : 2500, open: S.log.length < 10 }); });
-}
-async function netTurn(g, far) {
-  cancel();
-  const id = job, stuck = (t, f, again) => { say = t; face('worry'); draw(); acts([again, f], [INSTEAD, () => engineTurn(g, 'hard')]); };
-  if (far && Mac.state.phase !== 'ready') {
-    wake = () => { if (id === job) netTurn(g, true); }; // 준비가 끝나면 이어서 둡니다
-    if (Mac.state.phase !== 'busy') return stuck('뉴럴엔진을 먼저 깨워야 해.', () => { $('dbrain').open = true; $('ane').scrollIntoView({ block: 'center' }); }, '뉴럴엔진 준비하기');
-    say = '뉴럴엔진 깨우는 중이야.'; base = 'think'; paint('think'); draw(); return;
-  }
-  say = '음, 읽는 중이야.'; base = 'think'; paint('think'); draw();
-  let r;
-  try { [r] = await Promise.all([netThink(g.b, g.side, far), new Promise(r => setTimeout(r, 750))]); }
-  catch (e) { if (id === job) stuck(`${far ? '뉴럴엔진' : '신경망'} 계산이 실패했습니다. ${String(e?.message || e).slice(0, 160)}`, () => netTurn(g, far), '다시 계산하기'); return; }
-  if (id !== job) return;
-  const f = O.facts(g.b, g.side, r.sq), n = Math.round(Math.abs(r.lead));
-  if (!await throwStone(id, g.side, r.lead > 5 ? 'proud' : r.lead < -5 ? 'worry' : mood(f))) return;
-  say = `${O.name(r.sq)}에 뒀어. ` + (n < 2 ? '지금은 거의 비슷해 보여.' : `이대로 가면 ${r.lead > 0 ? '내가' : '네가'} ${n}개쯤 앞설 것 같아.`);
-  put(r.sq, 'engine', `${far ? '뉴럴엔진' : '신경망'}, 국면 ${r.sims.toLocaleString()}개 읽음`);
-}
-let wake = null;
-function anePanel() {
-  const box = $('ane'), M = Mac.state, p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
-  const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'b' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; return e; };
-  if (S.opp === 'net' && !MAC && MACURL) {
-    const e = p('맥의 뉴럴엔진으로 두려면 따로 만든 '), a = document.createElement('a'); a.href = MACURL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '맥 앱 버전'; a.style.color = 'inherit';
-    e.append(a, '을 여세요. 브라우저에서는 뉴럴엔진을 쓸 수 없습니다.'); return box.replaceChildren(e);
-  }
-  if (S.opp !== 'ane') return box.replaceChildren();
-  const i = M.info, home = '~/Library/Application Support/Clawd Othello';
-  box.replaceChildren(...{
-    off: () => [p(`처음 한 번, 이 앱이 맥에 있는 파이썬으로 전용 폴더(${home})를 만들고 애플의 Core ML 도구(coremltools 9.0, 약 150MB)를 인터넷에서 받습니다. 내 문서나 다른 파일은 건드리지 않습니다. 시작하면 파일과 프로그램을 쓸 권한을 묻는 창이 뜹니다.`), b('설치하고 시작', Mac.start, true)],
-    busy: () => [p(M.text)],
-    ready: () => [p((i.plan ? `Core ML 배치: 연산 ${i.plan.ops}개 중 ${i.plan.ne}개가 뉴럴엔진. ` : '이 macOS는 연산이 어느 장치에서 도는지 알려 주지 않습니다(14.4부터 가능). ') + `판 ${i.batch}개를 한 번에 ${i.ms}ms에 계산합니다.`), b('설치한 것 휴지통으로', Mac.remove)],
-    fail: () => [p(M.text), b('다시 시도', Mac.start, true)],
-    nopython: () => [p('파이썬 3.9~3.13(애플 실리콘용)을 찾지 못했습니다. python.org에서 3.13을 설치한 뒤 다시 눌러 주세요.'), b('다시 찾기', Mac.start, true)],
-    unsupported: () => [p(M.text)],
-    install: () => (M.text ? [p(M.text === 'installed' ? '이미 설치한 앱에서 여세요. 이 화면에서는 뉴럴엔진을 쓸 수 없습니다.' : '뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다.'), b(M.text === 'installed' ? '앱 열기' : '앱으로 설치', Mac.install, true)] : [p('뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다. 맥의 Claude 데스크톱 앱에서 이 페이지를 열고 메뉴의 앱으로 설치(Install as app)를 누르세요.')]),
-  }[M.phase]());
-}
-
-// ---- Claude ----
-var WHY = {
-  not_granted: 'Claude 사용이 허용되지 않았습니다.',
-  sampling_disabled: '이 계정에서는 Claude를 부를 수 없습니다.',
-  rate_limited: 'Claude 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.',
-  session_expired: 'Claude에 다시 로그인해야 합니다.',
-  unread: '답은 왔지만 어느 자리에 두겠다는 것인지 찾지 못했습니다.',
-  cut: '답이 길이 제한에 걸려 자리를 말하기 전에 끊겼습니다.',
-  illegal: '둘 수 없는 자리를 골랐습니다.',
-  refused: 'Claude가 이 요청에 답하지 않았습니다. 다시 물어도 같을 수 있습니다.',
-  empty_completion: 'Claude가 빈 답을 보냈습니다.',
-  upstream_error: 'Claude 연결이 중간에 끊겼습니다.',
-  nojson: '날씨 답을 알아볼 수 없습니다. 다시 눌러 주세요.',
-  none: '이 화면에서는 Claude를 부를 수 없습니다. claude.ai에서 열어야 합니다.',
-  nosearch: '이 화면에서는 웹 검색을 쓸 수 없습니다.',
-  nofind: '오늘 날씨를 찾지 못했습니다.',
-};
-const MOODS = ['calm', 'focus', 'happy', 'proud', 'worry', 'shock', 'sad'];
-
-function prompt(g) {
-  const dot = v => (v === 1 ? 'X' : v === -1 ? 'O' : '.');
-  const rows = Array.from({ length: 8 }, (_, r) => `${r + 1} ${[...g.b.slice(r * 8, r * 8 + 8)].map(dot).join(' ')}`);
-  const c = O.count(g.b), my = `${color(g.side)}(${dot(g.side)})`, w = weather(), now = new Date();
-  const table = g.list.map(sq => {
-    const f = O.facts(g.b, g.side, sq);
-    return `${O.name(sq)} | 뒤집는 수 ${f.flips} | 둔 뒤 상대가 둘 수 있는 곳 ${f.reply}${f.reply ? '' : '(상대 패스)'} | 둔 뒤 내 이동성 ${f.mine}` +
-      (f.corner ? ' | 귀' : '') + (f.zone ? ` | 빈 귀 옆 ${f.zone}칸` : '') + (f.gives.length ? ` | 상대가 바로 귀를 둘 수 있음: ${f.gives.map(O.name).join(', ')}` : '');
-  });
-  const said = S.log.filter(x => x.by === 'claude' && x.note && x.m >= 0).slice(-3).map(x => `- ${x.note}`);
-  return `당신은 Clawd입니다. 산호색 픽셀 캐릭터이고, 친구 집에 놀러 와 식탁에 마주 앉아 오셀로를 두고 있습니다. 당신은 ${my}이고 당신 차례입니다. 이기는 것이 목표이며 봐주지 않습니다.
+  return {
+    key: 'othello-v1', sides: [1, -1], replay,
+    OPP: {
+      claude: ['Claude', "Claude가 직접 수와 표정을 고릅니다." + SLOW + "'컴퓨터 강'이 두고, 다음 수부터는 다시 Claude가 둡니다."],
+      ...ANE,
+      net: ['신경망', '오셀로만 따로 학습한 작은 신경망이 이 기기의 CPU에서 2.5초 동안 수를 읽습니다.' + FREE],
+      easy: ['컴퓨터 약', '한 수 앞만 보고 일부러 실수를 섞습니다. Claude 사용량을 쓰지 않습니다.'],
+      mid: ['컴퓨터 중', '세 수 앞까지 봅니다. Claude 사용량을 쓰지 않습니다.'],
+      hard: ['컴퓨터 강', '1.5초 동안 볼 수 있는 데까지 깊게 봅니다. Claude 사용량을 쓰지 않습니다.'],
+    },
+    illegal: '둘 수 없는 자리를 골랐습니다.',
+    starts: () => ['흑으로 새 판', '백으로 새 판'],
+    hello: S => (S.me === 1 ? '흑이 먼저야. 둬 봐.' : '내가 먼저 둘게.'),
+    fresh: (me, opp) => ({ me, opp, log: [] }),
+    valid(d) { try { if (d.me !== 1 && d.me !== -1) return null; const S = { me: d.me, opp: d.opp, log: d.log.map(x => ({ m: x.m, by: x.by, note: String(x.note || '') })) }; replay(S); return S; } catch { return null; } },
+    clear() { tip = -1; }, wipe() { shown = null; },
+    label: (S, i) => O.name(S.log[i].m), mark: i => [i % 2 ? '백' : '흑', `<u class="${i % 2 ? '' : 'k'}"></u>`],
+    stone: S => Clawd.stone(-S.me),
+    start: S => { const g = replay(S); return [g.b, g.side]; },
+    draw(S) {
+      const g = replay(S), last = S.log.at(-1)?.m ?? -1, c = O.count(g.b), mine = g.side === S.me && !g.over, n = { 1: c.black, [-1]: c.white };
+      cells.forEach((el, sq) => {
+        const v = g.b[sq], can = mine && g.list.includes(sq), was = shown?.[sq] ?? v;
+        const dist = last < 0 ? 0 : Math.max(Math.abs((sq >> 3) - (last >> 3)), Math.abs((sq & 7) - (last & 7)));
+        el.style.setProperty('--w', was === -v && v ? dist * 0.06 + 's' : '0s');
+        el.className = 'c' + (v ? (v === 1 ? ' bk' : ' wh') : '') + (can ? ' can' : '') + (v && !was ? ' new' : '') +
+          (sq === last ? ' last' : '') + (sq === tip && can ? ' tip' : '') + ([18, 22, 50, 54].includes(sq) ? ' star' : '');
+        el.ariaLabel = `${O.name(sq)} ${v ? color(v) : can ? '둘 수 있음' : '빈칸'}${sq === last ? ', 마지막 수' : ''}`;
+        el.ariaDisabled = String(!can);
+        el.tabIndex = can || (!g.list.length || !mine) && sq === 27 ? 0 : -1;
+      });
+      shown = g.b;
+      for (const [box, num, side] of [['mep', 'mescore', S.me], ['oppp', 'oppscore', -S.me]]) { $(box).className = `p oth ${side === 1 ? 'bk' : 'wh'}`; $(num).textContent = n[side]; }
+      const d = lead(S);
+      return g.over ? (d > 0 ? `${d}개 차로 이겼습니다` : d < 0 ? `${-d}개 차로 졌습니다` : '비겼습니다') : !mine ? 'Clawd 차례' : g.list.length ? `내 차례, 둘 곳 ${g.list.length}개` : '둘 곳이 없어 패스';
+    },
+    end(S) { const d = lead(S); return { win: Math.sign(d), say: d > 0 ? `졌다. ${d}개 차네. 한 판 더 해.` : d < 0 ? `${-d}개 차로 내가 이겼어. 한 판 더?` : '비겼네. 이건 한 판 더 해야지.' }; },
+    async engine(S, level) {
+      const g = replay(S), { sq } = await calc({ board: g.b, side: g.side, level }), f = O.facts(g.b, g.side, sq);
+      return { m: sq, face: mood(f), say: `${O.name(sq)}에 뒀어. ${f.flips}개 뒤집었고, 네가 둘 곳은 ${f.reply}개야.`, note: `${f.flips}개 뒤집음` };
+    },
+    net(S, r, name) { // r.q: 신경망이 본 Clawd의 형세. 학습할 때 tanh(돌 차이 / 10)으로 가르쳤으므로 거꾸로 풀면 돌 차이
+      const g = replay(S), v = Math.atanh(r.q) * 10, n = Math.round(Math.abs(v));
+      return { m: r.m, face: v > 5 ? 'proud' : v < -5 ? 'worry' : mood(O.facts(g.b, g.side, r.m)), note: `${name}, 국면 ${r.sims.toLocaleString()}개 읽음`,
+        say: `${O.name(r.m)}에 뒀어. ` + (n < 2 ? '지금은 거의 비슷해 보여.' : `이대로 가면 ${v > 0 ? '내가' : '네가'} ${n}개쯤 앞설 것 같아.`) };
+    },
+    async hint(S) { const g = replay(S), { sq } = await calc({ board: g.b, side: g.side, level: 'hard' }); return () => { tip = sq; }; },
+    cands: S => replay(S).list,
+    prompt(S, list, scene) {
+      const g = replay(S), dot = v => (v === 1 ? 'X' : v === -1 ? 'O' : '.'), c = O.count(g.b);
+      const rows = Array.from({ length: 8 }, (_, r) => `${r + 1} ${[...g.b.slice(r * 8, r * 8 + 8)].map(dot).join(' ')}`);
+      const table = list.map(sq => {
+        const f = O.facts(g.b, g.side, sq);
+        return `${O.name(sq)} | 뒤집는 수 ${f.flips} | 둔 뒤 상대가 둘 수 있는 곳 ${f.reply}${f.reply ? '' : '(상대 패스)'} | 둔 뒤 내 이동성 ${f.mine}` +
+          (f.corner ? ' | 귀' : '') + (f.zone ? ` | 빈 귀 옆 ${f.zone}칸` : '') + (f.gives.length ? ` | 상대가 바로 귀를 둘 수 있음: ${f.gives.map(O.name).join(', ')}` : '');
+      });
+      return `당신은 Clawd입니다. 산호색 픽셀 캐릭터이고, 친구 집에 놀러 와 식탁에 마주 앉아 오셀로를 두고 있습니다. 당신은 ${color(g.side)}(${dot(g.side)})이고 당신 차례입니다. 이기는 것이 목표이며 봐주지 않습니다.
 
 현재 판 (X=흑, O=백, .=빈칸, 가로 a~h, 세로 1~8)
   a b c d e f g h
@@ -680,15 +572,241 @@ ${table.join('\n')}
 
 이 표의 자리 중 하나를 고르세요. 초반과 중반에는 돌 수보다 귀와 이동성이 중요하고, 종반에는 최종 돌 수가 중요합니다.
 
-지금 상황: ${now.getMonth() + 1}월 ${now.getDate()}일, 집 안 식탁. 창밖은 ${{ day: '낮', dusk: '해 질 녘이나 동틀 녘', night: '밤' }[look.phase]}. 옷차림 주제는 ${look.name}. 당신은 ${look.note}. ${w ? `창밖 날씨는 ${w.temp}도, ${SKY[w.sky]}.` : '실제 날씨는 모름(날씨를 단정하지 말 것).'}
-${said.length ? `당신이 최근에 한 말 (되풀이하지 말 것)\n${said.join('\n')}\n` : ''}
-말은 친한 친구에게 하는 한국어 반말로 1~2문장, 60자 이내입니다. 이 자리를 고른 이유나 상대의 직전 수에 있던 약점을 좌표를 들어 말하세요. 네 번에 한 번쯤은 옷차림, 마시는 것, 날씨 이야기를 짧게 곁들여도 됩니다. 판에 대한 말은 위의 판과 표로 확인되는 것만 하고, 근거 없는 칭찬과 이모지는 쓰지 않습니다.
-표정은 지금 형세에 솔직하게 ${MOODS.join(', ')} 중 하나입니다.
+${scene}
 
 계산 과정은 쓰지 말고, 아래 세 줄만 이 순서로 답하세요.
-수: ${O.name(g.list[0])}
+수: ${O.name(list[0])}
 표정: focus
 말: ...`;
+    },
+    read(S, text, list) {
+      const a = Answer.move(text, list), g = replay(S);
+      return { ...a, m: a.sq < 0 ? null : a.sq, plain: a.sq < 0 ? '' : mood(O.facts(g.b, g.side, a.sq)), say: a.comment || `${O.name(a.sq)}에 둘게.` };
+    },
+  };
+}
+
+// ======== 판 진행 ========
+// 상태는 "둔 수의 목록"뿐입니다. 판은 매번 처음부터 다시 두어 계산하므로 무르기는 목록을 자르기만 하면 됩니다.
+// log 항목: {m: 수(오셀로는 칸 번호, 패스는 -1. 쇼기는 7g7f 같은 표기), by: 'me'|'claude'|'engine'(컴퓨터와 신경망), note: 설명}
+var S = null, G = null; // 지금 놀이의 상태와 규칙
+const modes = {}, games = {}, prevs = {}; // 놀이마다 따로: 규칙, 두던 판, 바로 전 판
+let job = 0, ctl = null, say = '', clock = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// 계산을 Web Worker에 맡깁니다. Worker를 띄울 수 없으면 화면 스레드에서 here로 계산합니다.
+function helper(file, here) {
+  let w = null, n = 0; const waits = new Map(), local = m => new Promise(ok => setTimeout(() => ok(here(m)), 30));
+  return m => {
+    if (w === null) try {
+      w = new Worker(file);
+      w.onmessage = ({ data }) => { waits.get(data.id)?.ok(data); waits.delete(data.id); };
+      w.onerror = () => { w = false; for (const x of waits.values()) local(x.m).then(x.ok); waits.clear(); };
+    } catch { w = false; }
+    return w ? new Promise(ok => { waits.set(++n, { ok, m }); w.postMessage({ id: n, ...m }); }) : local(m);
+  };
+}
+function mode(game) {
+  const ctx = { $, put, helper, draw, state: () => games[game], busy: () => G !== modes[game], react: (f, t) => { face(f, 1500); if (t) emo(t); }, ANE, FREE, SLOW, C, keep: () => store(CKEY, C) };
+  return modes[game] ||= game === 'shogi' ? ShogiMode(ctx) : OthelloMode(ctx);
+}
+const fresh = me => G.fresh(me, S?.opp || games.othello?.opp || (MAC ? 'ane' : 'claude'));
+
+function draw() {
+  const line = G.draw(S), g = G.replay(S), mine = g.side === S.me && !g.over;
+  $('oppsay').textContent = say; $('mesay').textContent = line;
+  const moved = S.log.some(x => x.by === 'me' && x.m !== -1);
+  $('undo').textContent = !moved && prevs[C.game] ? '이전 판 복구' : '무르기';
+  $('undo').disabled = !moved && !prevs[C.game];
+  $('hint').disabled = !mine || !g.list.length;
+  $('declare').hidden = !(mine && G.declare?.(S));
+  [$('newb').textContent, $('neww').textContent] = G.starts();
+  $('opp-' + S.opp).checked = true;
+  [$('brain').textContent, $('optnote').textContent] = G.OPP[S.opp];
+  anePanel();
+  $('log').replaceChildren(...S.log.map((x, i) => {
+    const li = document.createElement('li'), [who, mark] = G.mark(i);
+    li.innerHTML = `<em>${i + 1}</em>${mark}<b></b><span></span>`;
+    li.children[1].ariaLabel = who;
+    li.children[2].textContent = G.label(S, i);
+    li.children[3].textContent = x.note || '';
+    return li;
+  }));
+  $('log').scrollTop = 1e6;
+  return g;
+}
+function acts(...list) {
+  delete $('acts').dataset.ask;
+  $('acts').replaceChildren(...list.map(([t, f], i) => {
+    const b = document.createElement('button');
+    b.className = 'b' + (i ? '' : ' hot'); b.textContent = t; b.onclick = f;
+    return b;
+  }));
+}
+const save = () => { games[C.game] = S; store(G.key, S); };
+function cancel() { job++; ctl?.abort(); ctl = null; clearInterval(clock); acts(); G?.clear(); }
+
+function put(m, by, note = '') {
+  if (by === 'me') base = 'think';
+  S.log.push({ m, by, note });
+  cancel(); save(); step();
+}
+
+// auto=false: 저장된 판을 다시 열었을 때. 사용자가 누르기 전에는 Claude를 부르지 않습니다.
+function step(auto = true) {
+  const g = draw(), id = job;
+  if (g.over) {
+    const e = G.end(S);
+    say = $('oppsay').textContent = e.say;
+    face(e.win > 0 ? 'sad' : e.win < 0 ? 'happy' : 'calm');
+    if (e.win < 0) act('cheer', 900);
+    acts(['한 판 더', () => reset(S.me)]);
+    return;
+  }
+  if (!g.list.length) {
+    if (g.side !== S.me) { say = '둘 데가 없네. 패스할게.'; face('worry'); draw(); }
+    setTimeout(() => id === job && put(-1, g.side === S.me ? 'me' : S.opp === 'claude' ? 'claude' : 'engine', '둘 곳 없음'), 1400);
+    return;
+  }
+  if (g.side === S.me) return;
+  if (G.declare?.(S)) return engineTurn(S.opp);
+  if (S.opp === 'net' || S.opp === 'ane') return netTurn(S.opp === 'ane');
+  if (S.opp !== 'claude') return engineTurn(S.opp);
+  if (auto) return claudeTurn();
+  say = '내 차례에서 멈춰 있었어.'; draw();
+  acts(['이어서 두기', () => claudeTurn()]);
+}
+
+function reset(me) {
+  if (S.log.length) prevs[C.game] = S;
+  cancel(); G.wipe(); S = fresh(me);
+  face('calm');
+  say = G.hello(S);
+  save(); step();
+}
+
+function undo() {
+  const i = S.log.findLastIndex(x => x.by === 'me' && x.m !== -1), prev = prevs[C.game];
+  if (i < 0 && !prev) return;
+  cancel(); face('calm');
+  if (i < 0) { S = prev; delete prevs[C.game]; say = '아까 그 판으로 돌아왔어.'; }
+  else { say = `${G.label(S, i)}, 없던 걸로 할게.`; S.log.length = i; }
+  G.wipe(); save(); step(false);
+}
+
+// 오셀로와 쇼기를 오갑니다. 두던 판은 놀이마다 따로 남습니다.
+function show(game, d) {
+  cancel(); clearTimeout(faceT);
+  C.game = game; G = mode(game); G.wipe();
+  room.classList.toggle('koma', game === 'shogi');
+  S = null; S = games[game] || G.valid(d) || G.valid(load(G.key)) || fresh(G.sides[0]);
+  if (!G.OPP[S.opp]) S.opp = MAC ? 'ane' : 'claude';
+  games[game] = S;
+  document.querySelector(`[name=game][value=${game}]`).checked = true;
+  const keys = Object.keys(G.OPP), brains = keys.filter(k => ['claude', 'ane', 'net'].includes(k)).length;
+  $('opts').innerHTML = keys.map((k, i) => `<label style="grid-column:span ${12 / (i < brains ? brains : keys.length - brains)}"><input type="radio" name="opp" id="opp-${k}" value="${k}">${keys.length - brains > 3 ? G.OPP[k][0].replace('컴퓨터 ', '') : G.OPP[k][0]}</label>`).join('');
+  face('calm');
+  say = S.log.length ? S.log.findLast(x => x.by !== 'me')?.note || '두던 판이야.' : G.hello(S);
+}
+for (const e of document.querySelectorAll('[name=game]')) e.onchange = () => {
+  show(e.value); store(CKEY, C); act('cheer', 700); face('happy', 1500);
+  say = `${e.value === 'shogi' ? '쇼기판' : '오셀로판'} 꺼냈어. ${S.log.length ? '두던 판 이어서 하자.' : G.hello(S)}`;
+  step(false);
+};
+
+// Clawd가 손을 뻗어 둔 뒤에 판에 놓습니다. 그사이 판이 바뀌었으면 false
+async function lay(id, m, f) {
+  $('front').querySelector('.stone').innerHTML = G.stone(S, m);
+  face(f); act('play', 520);
+  await wait(430);
+  if (id === job) await G.glide?.(m);
+  return id === job;
+}
+function thinking(t) { cancel(); say = t; base = 'think'; paint('think'); draw(); return job; }
+async function finish(id, r, note = r.note) { if (id === job && await lay(id, r.m, r.face)) { say = r.say; put(r.m, 'engine', note); } }
+
+// ---- 컴퓨터 상대 engine.js, shogi.js ----
+async function engineTurn(level) {
+  const id = thinking('음, 계산 중이야.'), own = level === S.opp;
+  const [r] = await Promise.all([G.engine(S, level), wait(750)]);
+  finish(id, r, (own ? '' : '컴퓨터가 대신 둠, ') + r.note);
+}
+
+// ---- 신경망 상대 net.js (far = 맥의 뉴럴엔진이 신경망을 계산) ----
+let brain = null, nseq = 0;
+const nwaits = new Map();
+function netWorker() {
+  if (brain) return brain;
+  brain = new Worker('net.js');
+  brain.onmessage = async ({ data: d }) => {
+    if (d.ask) { const w = brain; return Mac.evaluate(d.list).then(result => w?.postMessage({ answer: d.ask, result }), e => w?.postMessage({ answer: d.ask, error: String(e?.message || e) })); }
+    const w = nwaits.get(d.id); nwaits.delete(d.id); d.error ? w?.no(Error(d.error)) : w?.ok(d);
+  };
+  brain.onerror = () => { brain = null; for (const w of nwaits.values()) w.no(Error('계산 프로그램을 띄우지 못했습니다.')); nwaits.clear(); };
+  return brain;
+}
+function netThink(far) {
+  return new Promise((ok, no) => { nwaits.set(++nseq, { ok, no }); netWorker().postMessage({ id: nseq, game: C.game, start: G.start(S), far, ms: far ? 2000 : 2500, open: S.log.length < 10 }); });
+}
+async function netTurn(far) {
+  const name = far ? '뉴럴엔진' : '신경망', id = thinking('음, 읽는 중이야.');
+  const stuck = (t, f, again) => { say = t; face('worry'); draw(); acts([again, f], [INSTEAD, () => engineTurn('hard')]); };
+  if (far && Mac.state.phase !== 'ready') {
+    wake = () => { if (id === job) netTurn(true); }; // 준비가 끝나면 이어서 둡니다
+    if (Mac.state.phase !== 'busy') return stuck('뉴럴엔진을 먼저 깨워야 해.', () => { $('dbrain').open = true; $('ane').scrollIntoView({ block: 'center' }); }, '뉴럴엔진 준비하기');
+    say = '뉴럴엔진 깨우는 중이야.'; draw(); return;
+  }
+  let r;
+  try { [r] = await Promise.all([netThink(far), wait(750)]); }
+  catch (e) { if (id === job) stuck(`${name} 계산이 실패했습니다. ${String(e?.message || e).slice(0, 160)}`, () => netTurn(far), '다시 계산하기'); return; }
+  if (id === job) finish(id, G.net(S, r, name));
+}
+let wake = null;
+function anePanel() {
+  const box = $('ane'), M = Mac.state, p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
+  const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'b' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; return e; };
+  if (S.opp === 'net' && !MAC && MACURL) {
+    const e = p('맥의 뉴럴엔진으로 두려면 따로 만든 '), a = document.createElement('a'); a.href = MACURL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '맥 앱 버전'; a.style.color = 'inherit';
+    e.append(a, '을 여세요. 브라우저에서는 뉴럴엔진을 쓸 수 없습니다.'); return box.replaceChildren(e);
+  }
+  if (S.opp !== 'ane') return box.replaceChildren();
+  const i = M.info?.[C.game], home = '~/Library/Application Support/Clawd Othello';
+  box.replaceChildren(...{
+    off: () => [p(`처음 한 번, 이 앱이 맥에 있는 파이썬으로 전용 폴더(${home})를 만들고 애플의 Core ML 도구(coremltools 9.0, 약 150MB)를 인터넷에서 받습니다. 내 문서나 다른 파일은 건드리지 않습니다. 시작하면 파일과 프로그램을 쓸 권한을 묻는 창이 뜹니다.`), b('설치하고 시작', Mac.start, true)],
+    busy: () => [p(M.text)],
+    ready: () => [p((i.plan ? `Core ML 배치: 연산 ${i.plan.ops}개 중 ${i.plan.ne}개가 뉴럴엔진. ` : '이 macOS는 연산이 어느 장치에서 도는지 알려 주지 않습니다(14.4부터 가능). ') + `판 ${M.info.batch}개를 한 번에 ${i.ms}ms에 계산합니다.`), b('설치한 것 휴지통으로', Mac.remove)],
+    fail: () => [p(M.text), b('다시 시도', Mac.start, true)],
+    nopython: () => [p('파이썬 3.9~3.13(애플 실리콘용)을 찾지 못했습니다. python.org에서 3.13을 설치한 뒤 다시 눌러 주세요.'), b('다시 찾기', Mac.start, true)],
+    unsupported: () => [p(M.text)],
+    install: () => (M.text ? [p(M.text === 'installed' ? '이미 설치한 앱에서 여세요. 이 화면에서는 뉴럴엔진을 쓸 수 없습니다.' : '뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다.'), b(M.text === 'installed' ? '앱 열기' : '앱으로 설치', Mac.install, true)] : [p('뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다. 맥의 Claude 데스크톱 앱에서 이 페이지를 열고 메뉴의 앱으로 설치(Install as app)를 누르세요.')]),
+  }[M.phase]());
+}
+
+// ---- Claude ----
+var WHY = {
+  not_granted: 'Claude 사용이 허용되지 않았습니다.',
+  sampling_disabled: '이 계정에서는 Claude를 부를 수 없습니다.',
+  rate_limited: 'Claude 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.',
+  session_expired: 'Claude에 다시 로그인해야 합니다.',
+  unread: '답은 왔지만 어디에 두겠다는 것인지 찾지 못했습니다.',
+  cut: '답이 길이 제한에 걸려 둘 곳을 말하기 전에 끊겼습니다.',
+  refused: 'Claude가 이 요청에 답하지 않았습니다. 다시 물어도 같을 수 있습니다.',
+  empty_completion: 'Claude가 빈 답을 보냈습니다.',
+  upstream_error: 'Claude 연결이 중간에 끊겼습니다.',
+  nojson: '날씨 답을 알아볼 수 없습니다. 다시 눌러 주세요.',
+  none: '이 화면에서는 Claude를 부를 수 없습니다. claude.ai에서 열어야 합니다.',
+  nosearch: '이 화면에서는 웹 검색을 쓸 수 없습니다.',
+  nofind: '오늘 날씨를 찾지 못했습니다.',
+};
+const MOODS = ['calm', 'focus', 'happy', 'proud', 'worry', 'shock', 'sad'];
+
+// 두 놀이가 함께 쓰는 질문의 뒷부분: 방 상황과 말투
+function scene() {
+  const w = weather(), now = new Date(), said = S.log.filter(x => x.by === 'claude' && x.note && x.m !== -1).slice(-3).map(x => `- ${x.note}`);
+  return `지금 상황: ${now.getMonth() + 1}월 ${now.getDate()}일, 집 안 식탁. 창밖은 ${{ day: '낮', dusk: '해 질 녘이나 동틀 녘', night: '밤' }[look.phase]}. 옷차림 주제는 ${look.name}. 당신은 ${look.note}. ${w ? `창밖 날씨는 ${w.temp}도, ${SKY[w.sky]}.` : '실제 날씨는 모름(날씨를 단정하지 말 것).'}
+${said.length ? `당신이 최근에 한 말 (되풀이하지 말 것)\n${said.join('\n')}\n` : ''}
+말은 친한 친구에게 하는 한국어 반말로 1~2문장, 60자 이내입니다. 이 수를 고른 이유나 상대의 직전 수에 있던 약점을 좌표를 들어 말하세요. 네 번에 한 번쯤은 옷차림, 마시는 것, 날씨 이야기를 짧게 곁들여도 됩니다. 판에 대한 말은 위에 적힌 것으로 확인되는 것만 하고, 근거 없는 칭찬과 이모지는 쓰지 않습니다.
+표정은 지금 형세에 솔직하게 ${MOODS.join(', ')} 중 하나입니다.`;
 }
 
 function raw(t) {
@@ -698,78 +816,74 @@ function raw(t) {
 }
 
 const INSTEAD = '이번 수만 컴퓨터가 두기';
-async function claudeTurn(g, retry = false) {
-  cancel();
-  const id = job, t0 = Date.now(), my = ctl = new AbortController();
-  say = '생각 중이야.'; base = 'think'; paint('think'); draw();
-  acts([INSTEAD, () => engineTurn(g, 'hard')]);
+async function claudeTurn(retry = false) {
+  const id = thinking('생각 중이야.'), t0 = Date.now(), my = ctl = new AbortController();
+  acts([INSTEAD, () => engineTurn('hard')]);
   $('acts').firstChild.classList.remove('hot');
   clock = setInterval(() => { $('oppsay').textContent = `생각 중이야. ${Math.round((Date.now() - t0) / 1000)}초`; }, 1000);
   try {
     const sample = await sampler;
     if (id !== job) return;
     if (!sample) throw { code: 'none' };
+    const list = await G.cands(S); // 오셀로는 둘 수 있는 자리 전부, 쇼기는 컴퓨터가 추린 후보
+    if (id !== job) return;
     // 같은 국면을 다시 물으면 5분 동안은 저장된 답을 쓰고, "다시 묻기"일 때만 새로 부릅니다.
     // 중간에 끊겨도 받은 데까지는 읽어 봅니다. 형식이 엄격한 sample.json은 글자 하나만 어긋나도 답을 통째로 버리므로 쓰지 않습니다.
-    const r = await sample(prompt(g), { signal: my.signal, cache: retry ? { refresh: true } : true }).catch(e => { if (e?.text) return { text: e.text, cut: e.code }; throw e; });
+    const r = await sample(G.prompt(S, list, scene()), { signal: my.signal, cache: retry ? { refresh: true } : true }).catch(e => { if (e?.text) return { text: e.text, cut: e.code }; throw e; });
     if (id !== job) return;
-    const a = Answer.move(r.text, g.list), sq = a.sq;
-    if (sq < 0) throw { code: r.cut || (r.truncated ? 'cut' : a.named ? 'illegal' : 'unread'), text: r.text };
+    const a = G.read(S, r.text, list);
+    if (a.m === null) throw { code: r.cut || (r.truncated ? 'cut' : a.named ? 'illegal' : 'unread'), text: r.text };
     clearInterval(clock); acts();
-    if (!await throwStone(id, g.side, MOODS.includes(a.face) ? a.face : mood(O.facts(g.b, g.side, sq)))) return;
-    say = a.comment.slice(0, 200) || `${O.name(sq)}에 둘게.`;
-    put(sq, 'claude', say);
+    if (!await lay(id, a.m, MOODS.includes(a.face) ? a.face : a.plain)) return;
+    say = a.say.slice(0, 200);
+    put(a.m, 'claude', say);
   } catch (e) {
     if (id !== job) return;
     cancel();
-    say = WHY[e?.code] || 'Claude에게서 답을 받지 못했습니다.';
+    say = (e?.code === 'illegal' ? G.illegal : WHY[e?.code]) || 'Claude에게서 답을 받지 못했습니다.';
     face('worry'); draw();
-    acts(['다시 묻기', () => claudeTurn(g, true)], [INSTEAD, () => engineTurn(g, 'hard')]);
+    acts(['다시 묻기', () => claudeTurn(true)], [INSTEAD, () => engineTurn('hard')]);
     raw(e?.text);
   }
 }
 
 // ---- 버튼 ----
 $('undo').onclick = undo;
-$('newb').onclick = () => reset(1);
-$('neww').onclick = () => reset(-1);
+$('newb').onclick = () => reset(G.sides[0]);
+$('neww').onclick = () => reset(G.sides[1]);
+$('declare').onclick = () => put('win', 'me');
 $('hint').onclick = async () => {
-  const g = replay(S.log), id = job;
+  const id = job;
   $('hint').disabled = true;
-  const sq = await think(g.b, g.side, 'hard');
+  const f = await G.hint(S);
   if (id !== job) return;
-  tip = sq; draw();
+  f(); draw();
 };
 $('opts').onchange = e => {
   S.opp = e.target.value;
-  const g = replay(S.log), wait = !g.over && g.side !== S.me && g.list.length;
+  const g = G.replay(S);
   save();
-  if (wait) { cancel(); step(); } else { acts(); draw(); }
+  if (!g.over && g.side !== S.me && g.list.length) { cancel(); step(); } else { acts(); draw(); }
 };
 
 // ---- 시작: 새 버전이 올라와 다시 열려도, 창을 닫았다 열어도 두던 판을 잇습니다 ----
-function valid(d) {
-  try {
-    if ((d.me !== 1 && d.me !== -1) || !Array.isArray(d.log)) return null;
-    replay(d.log);
-    return { me: d.me, opp: OPP[d.opp] ? d.opp : fresh(1).opp, log: d.log.map(x => ({ m: x.m, by: x.by, note: String(x.note || '') })) };
-  } catch { return null; }
-}
 function boot(d) {
-  S = valid(d) || valid(load(KEY)) || fresh(1);
-  say = S.log.length ? S.log.findLast(x => x.by !== 'me')?.note || '두던 판이야.' : S.me === 1 ? '흑이 먼저야. 둬 봐.' : '내가 먼저 둘게.';
+  if (d?.log) d = { othello: d, typing: d.typing }; // 쇼기가 없던 버전에서 넘어온 상태
+  const game = (d?.game || C.game) === 'shogi' ? 'shogi' : 'othello', other = d?.[game === 'shogi' ? 'othello' : 'shogi'];
+  if (other) store(game === 'shogi' ? 'othello-v1' : 'clawd-shogi-v1', other);
+  show(game, d?.[game]);
   dress(); step(false);
   act('enter', 1150); setTimeout(() => emo('나 왔어', 2200), 1000);
   if (MAC) Mac.look(() => { anePanel(); if (Mac.state.phase === 'ready') { wake?.(); wake = null; } });
-  if (!MAC && !S.log.length && S.me === 1 && !C.place && !C.mood) {
-    say = '나 왔어. 여기 어느 동네야? 흑이 먼저니까 두고 있어.'; $('oppsay').textContent = say;
+  if (!MAC && !S.log.length && S.me === G.sides[0] && !C.place && !C.mood) {
+    say = `나 왔어. 여기 어느 동네야? ${game === 'shogi' ? '네가 선수니까' : '흑이 먼저니까'} 두고 있어.`; $('oppsay').textContent = say;
     acts(['우리 동네 알려주기', askPlace]); $('acts').dataset.ask = 1;
   }
   if (typeof d?.typing === 'string') { askPlace(); $('place').value = d.typing; }
   setTimeout(refresh, 1300);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ ...S, typing: $('wxd').open ? $('place').value : null }));
+hot?.snapshot?.(() => ({ game: C.game, ...games, typing: $('wxd').open ? $('place').value : null }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
 </script>

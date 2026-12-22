@@ -1,6 +1,7 @@
 // Clawd: 달력(절기·명절), 옷장, 표정, 동작. 화면(index.html)과 Node 테스트가 함께 씁니다.
 //
-// 그림은 전부 사각형입니다. "색 x y 너비 높이"를 |로 이어 쓰며, 도화지는 64 x 48칸이고 발바닥이 y=44입니다.
+// Clawd는 집 안 식탁 건너편에 앉아 있습니다. 눈·비·꽃잎·눈사람은 창밖(yard, air)에만 나옵니다.
+// 그림은 전부 사각형입니다. "색 x y 너비 높이"를 |로 이어 쓰며, 도화지는 64 x 48칸이고, 식탁 모서리가 y=40, 식탁 위 물건의 바닥이 y=44입니다.
 // Clawd의 몸은 12 x 8 픽셀 원형을 두 배로 키운 24 x 16칸입니다.
 var Clawd = (() => {
   const COLOR = {
@@ -35,7 +36,7 @@ var Clawd = (() => {
     santa: 'r 22 17 20 6|r 25 13 15 4|r 29 10 12 3|r 36 8 7 3|r 41 11 3 5|w 40 15 5 5|w 19 22 26 3|l 19 24 26 1',
     straw: 't 22 14 20 7|t 24 12 16 2|k 22 18 20 3|t 13 21 38 2|n 13 23 38 1',
     beret: 'k 18 18 28 5|k 21 15 21 3|k 30 13 3 2|g 21 15 21 1',
-    muffs: 'g 22 21 20 2|g 19 22 3 4|g 42 22 3 4|k 14 24 6 8|g 14 24 6 1|k 44 24 6 8|g 44 24 6 1',
+    beanie: 'w 30 8 4 1|w 29 9 6 3|l 29 11 6 1|k 27 12 10 1|k 24 13 16 1|k 23 14 18 1|k 22 15 20 6|r 22 16 20 1|r 22 18 20 1|g 20 20 24 5|m 20 20 24 1',
     blossom: 'p 24 15 4 4|p 20 18 4 4|p 28 18 4 4|p 21 21 4 3|p 27 21 4 3|y 24 19 4 3|p 38 19 3 5|p 37 20 5 3|y 39 21 1 1',
     party: 'k 25 19 14 5|w 27 16 10 3|k 29 12 6 4|w 30 9 4 3|y 30 5 4 4|y 29 6 6 2',
     gat: 'k 22 9 20 12|g 22 9 20 1|g 24 11 1 9|k 9 21 46 2|g 9 21 46 1|k 20 23 1 13|k 43 23 1 13|r 20 35 1 2|r 43 35 1 2',
@@ -56,13 +57,11 @@ var Clawd = (() => {
     beak: 'y 29 33 6 2|o 30 35 4 1',
   };
   const LEFT = {
-    snowman: 'w 2 35 11 9|w 4 28 7 7|l 2 42 11 2|l 4 33 7 1|k 5 30 1 1|k 8 30 1 1|o 7 32 4 1|r 3 34 9 2|k 7 38 1 1|k 7 40 1 1|k 3 27 9 1|k 5 22 5 5',
     tree: 'e 5 20 4 4|e 3 24 8 5|e 1 29 12 5|e 0 34 14 5|n 5 39 4 5|y 6 16 2 4|y 5 17 4 2|r 4 26 2 2|w 8 27 2 2|y 3 31 2 2|r 9 31 2 2|w 2 36 2 2|y 7 35 2 2|r 11 36 2 2',
     flag: 'g 15 12 1 32|m 0 11 15 11|w 1 12 13 9|r 6 14 3 1|r 5 15 5 2|B 5 17 5 1|B 6 18 3 1|r 5 17 2 1|k 2 13 2 1|k 11 13 2 1|k 2 19 2 1|k 11 19 2 1',
     balloon: 'r 3 8 9 9|r 4 7 7 11|w 5 9 2 2|R 7 18 1 1|m 7 19 1 5|m 8 24 1 4|m 10 28 1 3|m 12 31 2 1|m 14 32 2 1',
     lantern: 'n 15 11 1 24|n 7 11 8 1|m 7 12 1 5|p 4 17 7 14|p 2 19 11 10|r 2 23 11 2|w 4 19 2 3|y 5 31 5 3',
     stick: 't 13 27 3 8|N 13 9 3 18|n 13 9 1 18|w 14 12 1 1|w 13 16 1 1|w 15 20 1 1|w 14 23 1 1',
-    maple: 'n 7 36 1 8|o 3 30 9 4|o 5 27 5 9|r 6 29 3 4|o 1 31 13 2',
   };
   const RIGHT = {
     gift: 'k 50 34 12 10|w 55 34 2 10|w 50 37 12 1|r 53 31 3 3|r 57 31 3 3',
@@ -77,11 +76,17 @@ var Clawd = (() => {
     nuts: 'n 50 34 5 6|n 49 35 7 4|N 52 34 1 6|t 57 33 4 7|t 56 35 6 4|n 58 35 1 3|N 54 36 3 3|k 47 39 17 2|k 49 41 13 2|k 52 43 7 1|g 47 39 17 1',
     scroll: 'n 47 22 17 2|w 49 24 13 18|n 47 42 17 2|k 51 26 5 1|k 55 27 1 4|k 58 26 1 6|k 59 28 2 1|k 51 34 1 5|k 51 38 5 1|k 58 34 1 6|k 59 36 2 1',
     choco: 'q 51 32 5 2|q 58 32 5 2|q 50 34 14 4|q 52 38 10 2|q 54 40 6 2|q 56 42 2 2|n 52 34 3 1|p 54 36 6 1',
-    fireworks: '',
   };
+  const YARD = { snowman: 'w 2 35 11 9|w 4 28 7 7|l 2 42 11 2|l 4 33 7 1|k 5 30 1 1|k 8 30 1 1|o 7 32 4 1|r 3 34 9 2|k 7 38 1 1|k 7 40 1 1|k 3 27 9 1|k 5 22 5 5' };
   const PROP = {
     fan: 'm 46 14 14 14|m 48 12 10 18|w 47 15 12 12|w 49 13 8 16|r 50 17 6 4|B 50 21 6 4|r 50 21 3 1|B 53 20 3 1|n 52 30 2 7',
-    umbrella: 'k 34 0 14 2|k 28 2 26 3|k 23 5 36 3|k 20 8 42 2|g 28 2 1 8|g 40 0 1 10|g 53 2 1 8|m 47 10 1 26|m 45 36 3 1|m 44 34 1 2',
+  };
+  // 접어서 벽에 기대 둔 우산
+  const UMBRELLA = 'n 70 9 4 2|n 73 11 1 3|n 70 11 2 5|k 68 16 6 5|k 67 21 7 17|g 69 16 1 22|g 72 21 1 17|m 70 38 1 6';
+  // 평소에는 식탁 위에 놓인 잔
+  const MUG = {
+    tea: 'w 10 36 8 8|l 10 42 8 2|N 11 36 6 1|w 8 37 2 1|w 7 38 1 3|w 8 41 2 1',
+    ice: 'l 10 34 8 10|N 11 36 6 7|t 12 36 2 2|t 14 39 2 2|r 15 29 1 7',
   };
   const CUP = {
     tea: 'd 20 37 6 3|d 38 37 6 3|w 26 33 11 8|l 26 39 11 2|N 27 33 9 1|w 37 34 3 1|w 39 35 1 3|w 37 38 3 1',
@@ -90,17 +95,17 @@ var Clawd = (() => {
 
   // hat·wear·left·right가 옷과 소품, air는 흩날리는 것, note는 Claude에게 알려 주는 지금 차림입니다.
   const OUTFITS = {
-    spring: { name: '봄', hat: 'blossom', right: 'pot', air: 'petal', note: '머리에 벚꽃을 꽂고 있음' },
-    summer: { name: '여름', hat: 'straw', right: 'melon', note: '밀짚모자를 쓰고 옆에 수박을 둠' },
-    autumn: { name: '가을', hat: 'beret', left: 'maple', right: 'books', air: 'leaf', note: '베레모를 쓰고 옆에 책을 쌓아 둠' },
-    winter: { name: '겨울', hat: 'muffs', left: 'snowman', note: '귀마개를 하고 옆에 눈사람을 세워 둠' },
-    newyear: { name: '새해 첫날', hat: 'party', air: 'confetti', right: 'gift', note: '새해 고깔모자를 씀' },
+    spring: { name: '봄', hat: 'blossom', right: 'pot', air: 'petal', note: '머리에 벚꽃을 꽂고 식탁에 화분을 둠' },
+    summer: { name: '여름', hat: 'straw', right: 'melon', note: '밀짚모자를 쓰고 식탁에 수박을 둠' },
+    autumn: { name: '가을', hat: 'beret', right: 'books', air: 'leaf', note: '베레모를 쓰고 식탁에 책을 쌓아 둠' },
+    winter: { name: '겨울', hat: 'beanie', right: 'books', yard: 'snowman', note: '털모자를 쓰고 식탁에 책을 쌓아 둠. 마당에 눈사람을 세워 둠' },
+    newyear: { name: '새해 첫날', hat: 'party', right: 'gift', note: '새해 고깔모자를 씀' },
     seollal: { name: '설날', hat: 'gat', wear: 'hanbok', right: 'rice', note: '갓과 한복 차림으로 떡국을 앞에 둠' },
     fullmoon: { name: '정월대보름', right: 'nuts', moon: true, note: '보름달 아래 부럼을 쌓아 둠' },
     valentine: { name: '밸런타인데이', hat: 'hearts', right: 'choco', note: '하트 머리띠를 하고 초콜릿을 둠' },
     taegeuk: { name: '태극기 다는 날', left: 'flag', note: '태극기를 들고 있음' },
     fools: { name: '만우절', wear: 'disguise', note: '코 안경과 콧수염으로 변장해 다른 사람인 척함' },
-    children: { name: '어린이날', hat: 'cap', left: 'balloon', air: 'confetti', note: '바람개비 모자를 쓰고 풍선을 듦' },
+    children: { name: '어린이날', hat: 'cap', left: 'balloon', note: '바람개비 모자를 쓰고 풍선을 듦' },
     thanks: { name: '카네이션 다는 날', wear: 'carnation', right: 'pot', note: '가슴에 카네이션을 담' },
     buddha: { name: '부처님오신날', left: 'lantern', note: '연등을 들고 있음' },
     boknal: { name: '복날', hat: 'comb', wear: 'beak', right: 'samgye', note: '닭으로 변장한 채 삼계탕 앞에 있음' },
@@ -108,7 +113,7 @@ var Clawd = (() => {
     hangeul: { name: '한글날', hat: 'king', wear: 'royal', right: 'scroll', note: '세종대왕으로 변장하고 한글 두루마리를 둠' },
     halloween: { name: '핼러윈', hat: 'witch', right: 'pumpkin', note: '마녀로 변장하고 호박 등을 둠' },
     stick: { name: '막대과자 날', left: 'stick', note: '긴 막대과자를 들고 있음' },
-    donji: { name: '동지', left: 'snowman', right: 'patjuk', note: '일 년 중 밤이 가장 긴 날이라 팥죽을 둠' },
+    donji: { name: '동지', right: 'patjuk', yard: 'snowman', note: '일 년 중 밤이 가장 긴 날이라 식탁에 팥죽을 둠. 마당에 눈사람을 세워 둠' },
     christmas: { name: '크리스마스', hat: 'santa', left: 'tree', right: 'gift', note: '산타로 변장하고 트리 옆에 있음' },
   };
 
@@ -127,6 +132,13 @@ var Clawd = (() => {
   const sun = t => {
     const n = t / DAY + 2440587.5 - 2451545, rad = Math.PI / 180, g = (357.528 + 0.9856003 * n) * rad;
     return (((280.46 + 0.9856474 * n + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) % 360) + 360) % 360;
+  };
+  // 해의 고도(도). 그 지역의 낮·노을·밤을 정합니다. lat/lon = 위도·경도
+  const altitude = (t, lat, lon) => {
+    const R = Math.PI / 180, l = sun(t) * R, e = 23.437 * R, n = t / DAY + 2440587.5 - 2451545;
+    const dec = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
+    const h = (280.46062 + 360.98564737 * n + lon) * R - ra;
+    return Math.asin(Math.sin(lat * R) * Math.sin(dec) + Math.cos(lat * R) * Math.cos(dec) * Math.cos(h)) / R;
   };
   // 황경이 deg에 닿는 날(절기). m/d는 대략의 날짜.
   const term = (y, deg, m, d) => {
@@ -168,39 +180,43 @@ var Clawd = (() => {
   // 서울 월평균 기온 평년값(1991~2020, 기상청). 실제 날씨를 모를 때만 씁니다.
   const NORMAL = [-1.9, 0.7, 6.1, 12.6, 18.2, 22.7, 25.3, 26.1, 21.6, 15, 7.5, 0.2];
 
-  // 날짜와 날씨를 옷차림으로. w = {temp, sky} 또는 null(모름)
+  // 날짜와 날씨를 옷차림과 창밖 풍경으로. w = {temp, sky, lat, lon} 또는 null(모름)
   function look(date, w, pick) {
-    const id = OUTFITS[pick] ? pick : today(date), o = OUTFITS[id];
-    const mean = NORMAL[ymd(date)[1] - 1];
+    const id = OUTFITS[pick] ? pick : today(date), o = OUTFITS[id], month = ymd(date)[1], mean = NORMAL[month - 1];
     const feel = w ? (w.temp >= 27 ? 'hot' : w.temp <= 9 ? 'cold' : 'mild') : mean >= 25 ? 'hot' : mean <= 9 ? 'cold' : 'mild';
-    const h = new Date(+date + KST).getUTCHours(), sky = w?.sky || '';
-    const wet = sky === 'rain';
+    const sky = w?.sky || '', alt = altitude(+date, w?.lat ?? 37.5, w?.lon ?? 127);
+    const phase = alt > 5 ? 'day' : alt > -6 ? 'dusk' : 'night';
     const extra = [
-      feel === 'cold' && !o.wear && '목도리를 두름', feel === 'hot' && !wet && '부채질을 하는 중', wet && '우산을 씀',
-      `가끔 ${feel === 'hot' ? '아이스커피' : '따뜻한 차'}를 마심`,
+      feel === 'cold' && !o.wear && '목도리를 두름', feel === 'hot' && '부채질을 하는 중',
+      sky === 'rain' && '젖은 우산을 옆에 세워 둠', `가끔 ${feel === 'hot' ? '아이스커피' : '따뜻한 차'}를 마심`,
     ].filter(Boolean);
     return {
-      id, name: o.name, feel, sky, moon: !!o.moon, night: o.moon || h < 6 || h >= 19,
-      hat: o.hat || (feel === 'cold' ? 'muffs' : feel === 'hot' ? 'straw' : ''),
+      id, name: o.name, feel, sky, phase, moon: !!o.moon,
+      season: month < 3 || month === 12 ? 'winter' : month < 6 ? 'spring' : month < 9 ? 'summer' : 'autumn',
+      hat: o.hat || (feel === 'cold' ? 'beanie' : feel === 'hot' ? 'straw' : ''),
       wear: o.wear || (feel === 'cold' ? 'scarf' : ''),
-      left: o.left || '', right: o.right || '',
-      prop: wet ? 'umbrella' : feel === 'hot' ? 'fan' : '',
-      cup: feel === 'hot' ? 'ice' : 'tea',
-      air: wet ? 'rain' : sky === 'snow' ? 'snow' : o.air || '',
+      left: o.left || '', right: o.right || '', yard: o.yard || (sky === 'snow' ? 'snowman' : ''),
+      umbrella: sky === 'rain', prop: feel === 'hot' ? 'fan' : '', cup: feel === 'hot' ? 'ice' : 'tea',
+      air: sky === 'rain' || sky === 'snow' ? sky : o.air || '',
       note: [o.note, ...extra].join(', '),
     };
   }
 
   const g = (cls, art) => `<g class="${cls}">${px(art)}</g>`;
-  const svg = k => `<svg viewBox="0 -4 64 52" shape-rendering="crispEdges" aria-hidden="true">
-<g class="still">${px(LEFT[k.left])}${px(RIGHT[k.right])}</g>
-<g class="hop">${g('legs', 'c 22 40 2 4|c 26 40 2 4|c 36 40 2 4|c 40 40 2 4')}
+  const box = body => `<svg viewBox="0 -4 64 52" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+  // 식탁 뒤: Clawd와 바닥에 선 것들. 다리는 식탁에 가려집니다.
+  const back = k => box(`${px(LEFT[k.left])}${k.umbrella ? px(UMBRELLA) : ''}
+<g class="hop">${px('c 22 40 2 4|c 26 40 2 4|c 36 40 2 4|c 40 40 2 4')}
 <g class="bob">${g('armL', 'c 16 32 4 4')}${g('armR', 'c 44 32 4 4')}${px('c 20 24 24 16')}
 <g class="face"></g>${px(WEAR[k.wear])}${px(HAT[k.hat])}${g('prop ' + k.prop, PROP[k.prop])}${k.feel === 'hot' ? g('sweat', 'b 21 25 1 1|b 20 26 3 2') : ''}
-<g class="cup">${px(CUP[k.cup])}</g></g></g><g class="stone"></g></svg>`;
+<g class="cup">${px(CUP[k.cup])}</g></g></g>`);
+  // 식탁 위: 음식·책·잔, 그리고 Clawd가 놓는 돌
+  const shade = (x, w) => `<rect fill="#000" opacity=".42" x="${x}" y="43.4" width="${w}" height="1.6"/>`;
+  const front = k => box(`${k.right ? shade(47, 18) : ''}${px(RIGHT[k.right])}<g class="mug">${shade(8, 11)}${px(MUG[k.cup])}</g><g class="stone"></g>`);
+  const yard = k => px(YARD[k.yard]);
   const face = f => { const [eyes, rest] = FACES[f] || FACES.calm; return `<g class="eyes">${px(eyes)}</g>${px(rest)}`; };
   const stone = side => px(side === 1 ? 'k 12 17 6 8|k 11 18 8 6|g 13 18 3 1' : 'm 12 16 6 10|m 10 18 10 6|w 12 17 6 8|w 11 18 8 6');
 
-  return { today, look, svg, face, stone, boknal, term, lunar, md, noon, OUTFITS, FACES: Object.keys(FACES), NORMAL };
+  return { today, look, back, front, yard, face, stone, altitude, boknal, term, lunar, md, noon, OUTFITS, FACES: Object.keys(FACES), NORMAL };
 })();
 if (typeof module !== 'undefined') module.exports = Clawd;

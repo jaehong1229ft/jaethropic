@@ -24,13 +24,20 @@ const d = C.noon(2027, 4, 10);
 assert.equal(C.look(d, { temp: 31, sky: 'clear' }).prop, 'fan');
 assert.equal(C.look(d, { temp: -3, sky: 'snow' }).wear, 'scarf');
 assert.equal(C.look(d, { temp: -3, sky: 'snow' }).air, 'snow');
-assert.equal(C.look(d, { temp: 31, sky: 'rain' }).prop, 'umbrella');
+assert(C.look(d, { temp: 31, sky: 'rain' }).umbrella);
 assert.equal(C.look(d, { temp: 31, sky: 'clear' }).cup, 'ice');
 assert.equal(C.look(C.noon(2026, 12, 22), null).feel, 'cold');
 
+// 해 뜨고 지는 시각: 고도가 -0.833도인 순간. 서울 2026-12-22 일출 07:43, 일몰 17:17
+const at = (h, m) => Date.UTC(2026, 11, 22, h - 9, m);
+for (const [h, m] of [[7, 43], [17, 17]]) assert(Math.abs(C.altitude(at(h, m), 37.57, 126.98) + 0.833) < 0.4, `${h}:${m} ${C.altitude(at(h, m), 37.57, 126.98)}`);
+assert.equal(C.look(new Date(at(23, 0)), null).phase, 'night');
+assert.equal(C.look(new Date(at(17, 30)), null).phase, 'dusk');
+assert.equal(C.look(new Date(at(12, 0)), null).phase, 'day');
+
 // 그림: 정의되지 않은 색·부품이 없는지
 for (const id of Object.keys(C.OUTFITS)) for (const w of [{ temp: 31, sky: '' }, { temp: 0, sky: 'rain' }]) {
-  const k = C.look(d, w, id), s = C.svg(k);
+  const k = C.look(d, w, id), s = C.back(k) + C.front(k) + C.yard(k);
   assert(!/undefined|NaN/.test(s), id);
 }
 for (const f of C.FACES) assert(!/undefined|NaN/.test(C.face(f)), f);

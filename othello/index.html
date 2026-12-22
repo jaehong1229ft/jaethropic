@@ -94,7 +94,7 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #oppsay{margin:1px 0 0;overflow-wrap:anywhere}
 #acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#acts:empty{display:none}
 .raw{flex-basis:100%;border:0;font-size:14px}.raw summary{min-height:44px;font-weight:500;color:var(--soft)}.raw pre{margin:0;max-height:150px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--soft)}
-:is(#ane,#pane){margin-top:12px;display:grid;gap:8px;justify-items:start}:is(#ane,#pane):empty{display:none}:is(#ane,#pane) .row{width:100%}:is(#ane,#pane) p{margin:0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+:is(#ane,#pane){margin-top:12px;display:grid;gap:8px;justify-items:start}:is(#ane,#pane):empty{display:none}:is(#ane,#pane) .row{width:100%}:is(#ane,#pane) .row>:only-child{grid-column:1/-1}:is(#ane,#pane) p{margin:0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
 
 /* 식탁: 여기부터는 테마와 상관없이 어두운 참나무 */
 #table{color-scheme:dark;--ink:#f1f0ee;--soft:#b9b5b1;--rule:rgb(255 255 255/.17);color:var(--ink);position:relative;z-index:1;min-height:calc(100vh - var(--head) - var(--top) - var(--s)*44);

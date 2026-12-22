@@ -57,7 +57,7 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
     mid.classList.toggle('open', looked || (me >= 0 && !view.busy && ph !== G.ROLL && ph !== G.OVER && ph !== G.FLYING && ph !== G.SELL));
     if (looked) {
       const b = BOARD[info], i = info; if (b.kind === 'city') { list.push(head(b.city), table(S, b.city)); } else list.push(text(b.name, 'tname'), text(ABOUT[b.kind], 'tnote'));
-      const row = document.createElement('div'); row.className = 'tbtns two';
+      const row = document.createElement('div'); row.className = 'tbtns pair';
       if (me >= 0 && !view.busy && ph === G.FLYING && opt.includes(i)) row.append(btn('여기로 가기', '', go(() => onPick(i)), 'hot'));
       if (me >= 0 && !view.busy && ph === G.SELL && opt.includes(b.city)) row.append(btn('팔기', `+${won(G.sale(b.city, S[own(b.city) + 1]))}`, go(() => onPick(b.city)), 'hot'));
       row.append(btn('닫기', '', () => { info = -1; draw(now); })); list.push(row);

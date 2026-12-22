@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Claude와 오셀로</title>
-<meta name="claude:search" content="Othello (Reversi, 오셀로, 리버시) board game played at a dining table at home against Clawd, the coral pixel mascot, whose moves are chosen by Claude. The person lays matte slate and shell stones on a thick glass board; Clawd sits across the table, answers with a move, a remark and a facial expression, sips tea and dresses for the season. The window behind shows a university campus whose main hall lights up at dusk, with the weather and daylight of the person's own neighborhood. Also has an on-device neural-network opponent, a built-in search program at three strengths, undo, hints and a move record.">
+<meta name="claude:search" content="Othello (Reversi, 오셀로, 리버시) board game at a dining table against Clawd, a coral pixel character. The person lays matte slate and shell stones on a thick glass board; Clawd answers with a move, a remark and a facial expression, sips tea and dresses for the season. Opponents: Claude, an on-device neural network, or a search program at three strengths, with undo, hints and a move record. The window shows a university campus whose main hall lights up at dusk, in the weather and daylight of the neighborhood the person enters.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
@@ -249,7 +249,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 {
 const O = Othello, $ = id => document.getElementById(id), KEY = 'othello-v1', CKEY = 'clawd-v1';
 // 맥 앱 버전은 같은 파일에 권한 태그 하나만 더 있습니다(build_mac.sh). 그 태그가 있으면 뉴럴엔진 상대가 켜집니다.
-const MAC = !!$('claude-artifacts-manifest'), MACURL = '';
+const MAC = !!$('claude-artifacts-manifest'), MACURL = 'https://claude.ai/artifact/HrZZbraNqpfNtj9qrbkkuA';
 const OPP = {
   claude: ['Claude', "Claude가 직접 수와 표정을 고릅니다. 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다. 답이 늦거나 읽을 수 없을 때 '이번 수만 컴퓨터가 두기'를 누르면 그 한 수만 '컴퓨터 강'이 두고, 다음 수부터는 다시 Claude가 둡니다."],
   ...(MAC && { ane: ['뉴럴엔진', '맥의 뉴럴엔진이 신경망을 계산하며 2초 동안 수를 읽습니다. 인터넷도 Claude 사용량도 쓰지 않습니다.'] }),
@@ -627,7 +627,7 @@ function anePanel() {
   if (S.opp !== 'ane') return box.replaceChildren();
   const i = M.info, home = '~/Library/Application Support/Clawd Othello';
   box.replaceChildren(...{
-    off: () => [p(`처음 한 번, 이 앱이 맥에 있는 파이썬으로 전용 폴더(${home})를 만들고 애플의 Core ML 도구(coremltools 9.0, 약 150MB)를 인터넷에서 받습니다. 그 폴더 밖의 파일은 바꾸지 않습니다. 파일과 프로그램을 쓰는 권한을 맥이 한 번 묻습니다.`), b('설치하고 시작', Mac.start, true)],
+    off: () => [p(`처음 한 번, 이 앱이 맥에 있는 파이썬으로 전용 폴더(${home})를 만들고 애플의 Core ML 도구(coremltools 9.0, 약 150MB)를 인터넷에서 받습니다. 내 문서나 다른 파일은 건드리지 않습니다. 시작하면 파일과 프로그램을 쓸 권한을 묻는 창이 뜹니다.`), b('설치하고 시작', Mac.start, true)],
     busy: () => [p(M.text)],
     ready: () => [p((i.plan ? `Core ML 배치: 연산 ${i.plan.ops}개 중 ${i.plan.ne}개가 뉴럴엔진. ` : '이 macOS는 연산이 어느 장치에서 도는지 알려 주지 않습니다(14.4부터 가능). ') + `판 ${i.batch}개를 한 번에 ${i.ms}ms에 계산합니다.`), b('설치한 것 휴지통으로', Mac.remove)],
     fail: () => [p(M.text), b('다시 시도', Mac.start, true)],

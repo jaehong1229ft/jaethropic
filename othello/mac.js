@@ -54,7 +54,7 @@ xcode-select -p >/dev/null 2>&1 && echo /usr/bin/python3; true`);
       if (!base) return set('nopython');
       set('busy', '전용 파이썬 환경 만드는 중');
       await run(base, ['-m', 'venv', '--clear', `${dir}/venv`]);
-      await run(py, ['-m', 'pip', 'install', '--disable-pip-version-check', '--only-binary', ':all:', 'coremltools==9.0'], l => set('busy', `Core ML 도구 받는 중: ${l}`));
+      await run(py, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-cache-dir', '--only-binary', ':all:', 'coremltools==9.0'], l => set('busy', `Core ML 도구 받는 중: ${l}`));
       await D.fs.writeFile(`${dir}/venv/ok`, 'coremltools 9.0', 'utf8');
     }
     const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(`${f} ${r.status}`); return r.text(); };

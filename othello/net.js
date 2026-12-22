@@ -14,19 +14,27 @@ var OthelloNet = (() => {
     return { blocks, L: layers.map(([i, o, k]) => ({ i, o, k, w: take(o * i * k * k), b: take(o) })) };
   }
 
-  // 3x3 합성곱. 가장자리에 0을 둘러 10x10으로 만든 뒤 아홉 칸을 한 번에 곱해 더합니다.
+  // 3x3 합성곱. 가장자리에 0을 둘러 10x10으로 만든 뒤 아홉 칸을 한 번에 곱해 더합니다. 입력 장을 두 장씩 묶는 것은 속도 때문입니다.
   function conv3({ i: ni, o: no, w, b }, x, relu, add) {
-    const pad = new Float32Array(ni * 100), y = new Float32Array(no * 64);
+    const pad = new Float32Array((ni + 1) * 100), y = new Float32Array(no * 64), row = new Float32Array(64);
     for (let c = 0; c < ni; c++) for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) pad[c * 100 + (r + 1) * 10 + q + 1] = x[c * 64 + r * 8 + q];
     for (let o = 0; o < no; o++) {
-      const yo = o * 64;
-      for (let c = 0; c < ni; c++) {
-        const k = (o * ni + c) * 9, w0 = w[k], w1 = w[k + 1], w2 = w[k + 2], w3 = w[k + 3], w4 = w[k + 4], w5 = w[k + 5], w6 = w[k + 6], w7 = w[k + 7], w8 = w[k + 8];
-        let p = c * 100, t = yo;
-        for (let r = 0; r < 8; r++, p += 2) for (let q = 0; q < 8; q++, p++, t++)
-          y[t] += w0 * pad[p] + w1 * pad[p + 1] + w2 * pad[p + 2] + w3 * pad[p + 10] + w4 * pad[p + 11] + w5 * pad[p + 12] + w6 * pad[p + 20] + w7 * pad[p + 21] + w8 * pad[p + 22];
+      row.fill(b[o]);
+      for (let c = 0; c < ni; c += 2) {
+        const k = (o * ni + c) * 9, two = c + 1 < ni, w0 = w[k], w1 = w[k + 1], w2 = w[k + 2], w3 = w[k + 3], w4 = w[k + 4], w5 = w[k + 5], w6 = w[k + 6], w7 = w[k + 7], w8 = w[k + 8];
+        const u0 = two ? w[k + 9] : 0, u1 = two ? w[k + 10] : 0, u2 = two ? w[k + 11] : 0, u3 = two ? w[k + 12] : 0, u4 = two ? w[k + 13] : 0, u5 = two ? w[k + 14] : 0, u6 = two ? w[k + 15] : 0, u7 = two ? w[k + 16] : 0, u8 = two ? w[k + 17] : 0;
+        for (let r = 0; r < 8; r++) {
+          let p = c * 100 + r * 10, t = r * 8;
+          let a0 = pad[p], a1 = pad[p + 1], b0 = pad[p + 10], b1 = pad[p + 11], c0 = pad[p + 20], c1 = pad[p + 21];             // 가로로 한 칸 옮길 때 두 줄은 다시 읽지 않음
+          let d0 = pad[p + 100], d1 = pad[p + 101], e0 = pad[p + 110], e1 = pad[p + 111], f0 = pad[p + 120], f1 = pad[p + 121];
+          for (const end = t + 8; t < end; t++, p++) {
+            const a2 = pad[p + 2], b2 = pad[p + 12], c2 = pad[p + 22], d2 = pad[p + 102], e2 = pad[p + 112], f2 = pad[p + 122];
+            row[t] += w0 * a0 + w1 * a1 + w2 * a2 + w3 * b0 + w4 * b1 + w5 * b2 + w6 * c0 + w7 * c1 + w8 * c2 + u0 * d0 + u1 * d1 + u2 * d2 + u3 * e0 + u4 * e1 + u5 * e2 + u6 * f0 + u7 * f1 + u8 * f2;
+            a0 = a1; a1 = a2; b0 = b1; b1 = b2; c0 = c1; c1 = c2; d0 = d1; d1 = d2; e0 = e1; e1 = e2; f0 = f1; f1 = f2;
+          }
+        }
       }
-      for (let t = yo; t < yo + 64; t++) { let v = y[t] + b[o] + (add ? add[t] : 0); y[t] = relu && v < 0 ? 0 : v; }
+      for (let t = 0, z = o * 64; t < 64; t++, z++) { const v = row[t] + (add ? add[z] : 0); y[z] = relu && v < 0 ? 0 : v; }
     }
     return y;
   }

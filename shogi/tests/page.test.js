@@ -117,6 +117,18 @@ const mock = mode => {
     const p = await open('ok', { viewport: { width: w, height: h } }); await at(p, 7, 7); await at(p, 7, 6); await plies(p, 2); await at(p, 2, 7);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (shots) await p.screenshot({ path: `${shots}/w${w}.png`, fullPage: true });
   });
+  for (const [w, h] of [[360, 740], [600, 900], [1010, 800], [1280, 860]]) step(`${w}px 방 배치: 소품은 탁자 선에 맞고 Clawd는 판 가운데`, async () => {
+    const p = await open('ok', { viewport: { width: w, height: h }, date: '2027-04-10T14:00' }), box = s => p.locator(s).boundingBox(), low = b => b.y + b.height, mid = b => b.x + b.width / 2;
+    const [stage, win, props, clawd, ban, bubble] = await Promise.all(['.stage', '#win', '#props', '#clawd', '.ban', '#bubble'].map(box));
+    for (const x of [win, props]) assert.ok(Math.abs(low(x) - low(stage)) < 2, `소품 바닥 ${low(x)}, 탁자 선 ${low(stage)}`);
+    assert.ok(Math.abs(mid(clawd) - mid(ban)) < 24, `Clawd ${mid(clawd)}, 판 ${mid(ban)}`); assert.ok(bubble.x >= 0 && bubble.x + bubble.width <= w);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+  step('준비된 대사는 사라지고 Claude의 말은 남는다', async () => {
+    const p = await open('ok', { fake: true }); assert.ok(await p.isVisible('#bubble')); await p.evaluate(() => { Math.random = () => .99; }); await p.clock.runFor(20000); assert.equal(await p.isVisible('#bubble'), false);
+    await at(p, 7, 7); await at(p, 7, 6); for (let i = 0; i < 40 && await n(p) < 2; i++) { await p.clock.runFor(500); await p.waitForTimeout(50); }
+    assert.match(await text(p, '#words'), /시험용/); await p.clock.runFor(18000); assert.ok(await p.isVisible('#bubble'));
+  });
   step('어두운 화면', async () => { const p = await open('ok', { colorScheme: 'dark' }); if (shots) await p.screenshot({ path: shots + '/dark.png' }); });
   const run = async () => { for (let s; s = queue.shift();) { try { await s[1](); console.log('통과:', s[0]); } catch (e) { console.error('실패한 단계:', s[0]); throw e; } } };
   await Promise.all([run(), run(), run()]);

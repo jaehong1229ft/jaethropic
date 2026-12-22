@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Clawd와 쇼기</title>
-<meta name="claude:search" content="픽셀 캐릭터 Clawd와 탁자에 마주 앉아 두는 쇼기(일본 장기, shogi) 게임. Clawd가 표정을 바꾸고, 팔을 뻗어 기물을 옮기고, 음료를 마시고, 계절·기념일·날씨에 따라 옷을 갈아입는다. 대화창으로 말을 걸 수 있고, 난이도, 기물 떼기, 무르기, 힌트, 기보와 KIF 복사, 규칙 안내가 있다. 통창과 수납장이 있는 모던한 거실, 참나무 판에 흰색과 흑연색 기물.">
+<meta name="claude:search" content="픽셀 캐릭터 Clawd와 탁자에 마주 앉아 두는 쇼기(일본 장기, shogi) 게임. Clawd가 표정을 바꾸고, 팔을 뻗어 기물을 옮기고, 음료를 마시고, 계절·기념일·날씨에 따라 옷을 갈아입는다. 대화창으로 말을 걸 수 있고, 난이도, 기물 떼기, 무르기, 힌트, 기보와 KIF 복사, 규칙 안내가 있다. 달 모양 벽등, 천체망원경, 로켓 모형이 있는 모던한 거실, 참나무 판에 흰색과 흑연색 기물.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@600&text=%E7%8E%8B%E7%8E%89%E9%A3%9B%E8%A7%92%E9%87%91%E9%8A%80%E6%A1%82%E9%A6%99%E6%AD%A9%E9%BE%8D%E9%A6%AC%E5%85%A8%E5%9C%AD%E6%9D%8F%E3%81%A8%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@600&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E6%AD%A9%E9%A6%99%E6%A1%82%E9%8A%80%E9%87%91%E8%A7%92%E9%A3%9B%E7%8E%89%E7%8E%8B%E3%81%A8%E6%9D%8F%E5%9C%AD%E5%85%A8%E9%A6%AC%E9%BE%8D&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung&text=%EA%B0%81%EA%B3%84%EA%B8%88%EB%A7%88%EB%B3%B4%EB%B9%84%EC%84%B1%EC%99%95%EC%9A%A9%EC%9D%80%ED%86%A0%ED%96%A5&display=swap">
 <style>
 /* 계절마다 --tint(탁자, 선택 표시)와 --cab(수납장)만 바뀐다 */
-:root{color-scheme:light dark;
+:root{color-scheme:light dark;--top:388px;
  --ink:light-dark(#1b1f21,#eef0ef);--card:light-dark(#ffffff,#22272a);--soft:light-dark(#f0f1ef,#30363a);--line:light-dark(#d9dcda,#41484c);
  --wall:light-dark(#f4f5f3,#262b2e);--wall2:light-dark(#e6e8e5,#1d2123);--object:light-dark(#fbfbfa,#c9cdcb);
  --steel:light-dark(#23282b,#0e1112);--sheer:light-dark(rgb(255 255 255/.92),rgb(150 160 166/.9));--sheer2:light-dark(rgb(232 235 235/.92),rgb(124 134 140/.9));--string:light-dark(#4a5054,#8b9498);
@@ -43,17 +45,18 @@ claude-header h1{font-size:clamp(23px,2.5vw,30px);margin-right:auto}
 .seg button[aria-pressed=true]{background:var(--tint);color:#fff}
 #gar{height:0;position:relative;z-index:1}#gar svg{display:block;pointer-events:none}
 .stage,.play{display:grid;gap:18px clamp(16px,2.4vw,34px);max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr)}
-.stage{height:190px;padding-inline:max(3vw,16px);max-width:none;margin:0}
+.stage{height:190px;grid-template-rows:100%;padding-inline:max(3vw,16px);max-width:none;margin:0}
 .stage>.in{position:relative;width:100%;height:100%}
 #win{position:absolute;left:0;top:0;bottom:0;width:250px}#win svg{display:block;width:100%;height:100%}
-#props svg{overflow:hidden!important}#props svg,#clawd svg{display:block;width:100%;height:auto;overflow:visible;position:relative}
+#props svg{overflow:hidden!important;height:100%!important}#props svg,#clawd svg{display:block;width:100%;height:auto;overflow:visible;position:relative}
 #clawd{position:absolute;left:50%;bottom:-24px;width:236px;min-height:0;margin-left:-114px;padding:0;background:none!important;border-radius:12px;translate:none}
 #clawd::before{content:"";position:absolute;left:24%;right:22%;bottom:2px;height:13px;border-radius:50%;background:rgb(0 0 0/.3)}
 #bubble{position:absolute;left:calc(50% + 128px);right:0;bottom:48px;width:fit-content;max-width:300px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:500;line-height:1.45;z-index:2}
 #bubble::before{content:"";position:absolute;left:-7px;bottom:18px;width:12px;height:12px;rotate:45deg;background:var(--card);border:1px solid var(--line);border-top:0;border-right:0}
 #bubble p{margin:0;max-height:118px;overflow-y:auto;overflow-wrap:anywhere;word-break:keep-all}
 #bubble:empty,#bubble[hidden]{display:none}
-#props{display:none}
+#moon{position:absolute;left:50%;bottom:4px;width:200px;margin-left:-100px}#scope{position:absolute;left:min(160px,50% - 205px);bottom:0;width:106px}
+#moon svg,#scope svg{display:block;width:100%;height:auto}
 
 /* 탁자: 무광 단색 상판 */
 .cloth{position:relative;background:var(--table);border-top:3px solid color-mix(in srgb,var(--table),#fff 26%);padding:26px max(3vw,16px) clamp(20px,3vw,36px)}
@@ -86,9 +89,9 @@ claude-header h1{font-size:clamp(23px,2.5vw,30px);margin-right:auto}
 .ban .r{top:clamp(17px,3.6%,24px);bottom:clamp(17px,3.6%,24px);right:2px;width:14px;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center}
 .k{display:block;width:100%;height:100%;pointer-events:none;overflow:visible;--f:#f6f6f3;--l:#fff;--e:#b9b8b1;--t:#1b1f21;--p:#c22f1e}
 .k.u{--f:#33393d;--l:#5b6469;--e:#15181a;--t:#f4f5f2;--p:#ff8f73}
-.k text{font:600 52px "IBM Plex Sans JP","Hiragino Sans","Noto Sans CJK JP",sans-serif;text-anchor:middle;fill:var(--t)}
-.k text.h{font:600 52px "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif}.k text.h2{font:600 36px "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif}
-.k .pro{fill:var(--p)}
+.k text{font:400 69px "Yuji Boku","Kaiti TC","KaiTi","BiauKai",serif;text-anchor:middle;fill:var(--t);stroke:var(--t);stroke-width:2px}
+.k text.h{font:400 61px "Song Myung","AppleMyungjo","Batang",serif}.k text.h2{font:400 41px "Song Myung","AppleMyungjo","Batang",serif}
+.k .pro{fill:var(--p);stroke:var(--p)}
 .ask{position:absolute;z-index:5;display:flex;gap:4px;padding:5px;background:var(--tint);border-radius:8px;translate:-50% 0}
 .ask button{width:74px;height:92px;padding:4px 4px 0;color:#1b1f21;font-size:14px;line-height:1.2;border-radius:5px}
 .ask svg{height:58px}
@@ -159,6 +162,7 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px
 .fx-fan{transform-origin:12px 27px;animation:fan .42s ease-in-out infinite alternate}@keyframes fan{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 .fx-spin{transform-origin:27px 7px;animation:spin .28s steps(2,jump-none) infinite alternate}@keyframes spin{to{transform:scaleX(.25)}}
 .fx-rotor{transform-origin:54px 62px;animation:rot .8s linear infinite}@keyframes rot{to{transform:rotate(1turn)}}
+.fx-sway{animation:sway 7s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
 .fx-steam,.fx-float{animation:float 2s steps(4) infinite}@keyframes float{from{transform:translateY(2px)}to{transform:translateY(-2px);opacity:.35}}
 .fx-pop{animation:pop .7s steps(2,jump-none) infinite alternate}@keyframes pop{to{transform:translateY(-1px);opacity:.7}}
 .fx-dots path{animation:pop .6s steps(2,jump-none) infinite alternate}.fx-dots path+path{animation-delay:.2s}.fx-dots path+path+path{animation-delay:.4s}
@@ -173,23 +177,34 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px
 .poke svg{animation:poke .3s}@keyframes poke{40%{transform:scale(1.06,.9)}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important}}
 
+@media(max-width:999px){
+ .stage{height:216px}#clawd{width:220px;margin-left:-106px;bottom:-23px}#moon{width:190px;margin-left:-95px;bottom:0}
+ #win{width:200px}#scope{left:124px;width:96px}#props{position:absolute;right:0;bottom:0;width:172px;height:100%}
+ #bubble{left:50%;right:auto;translate:-50% 0;bottom:140px;width:max-content;max-width:min(100%,400px);padding:7px 13px;font-size:15px;line-height:1.4;text-align:center}
+ #bubble::before{left:calc(50% - 6px);bottom:-7px;rotate:-45deg}#bubble p{max-height:63px}
+}
 @media(max-width:679px){
  claude-header{padding:8px 12px 4px}.seg button{padding:0 9px}#room .d{display:none}#room{padding:0 11px}
- .stage{height:168px;padding-inline:10px}#win{width:172px;left:-10px}#clawd{left:0;margin:0 0 0 -8px;width:196px;bottom:-22px}#bubble{left:182px;bottom:36px;padding:9px 12px}#bubble p{max-height:112px}
+ .stage{padding-inline:10px}#win{width:172px;left:-10px}#scope{left:92px}
  .cloth{padding-inline:10px}.dai button{width:36px;height:42px}.dai{min-height:50px}#log{height:240px}
+}
+@media(max-width:559px){
+ .stage{height:178px}.cloth{padding-top:22px}#clawd{width:172px;margin-left:-83px;bottom:-18px}#moon{width:156px;margin-left:-78px}#bubble{bottom:111px}
+ #win{width:122px}#scope{left:36px;width:72px}#props{width:84px}
 }
 @media(max-width:379px){claude-header h1{font-size:20px}claude-header{gap:6px}.seg button{padding:0 7px}#room{padding:0 8px;font-size:15px}}
 @media(min-width:680px){
- .table{grid-template-columns:98px minmax(0,1fr) 98px;width:min(100%,calc((100dvh - 362px)*.95 + 216px),880px);min-width:min(100%,650px)}
+ .table{grid-template-columns:98px minmax(0,1fr) 98px;width:min(100%,calc((100dvh - var(--top))*.95 + 216px),880px);min-width:min(100%,650px)}
  .table>*{grid-column:2}
  .seat{flex-direction:column;align-items:stretch;grid-row:1;gap:6px}.foe{grid-column:1;align-self:start}.own{grid-column:3;align-self:end;margin-bottom:18px;flex-direction:column-reverse}
  .who{width:auto}.dai{flex:none;min-height:112px;align-content:flex-start;padding:7px}.ban{grid-row:1}
  .acts{grid-column:1;grid-row:1;align-self:end;grid-template-columns:1fr;margin-bottom:18px;gap:7px}
 }
 @media(min-width:1000px){
+ :root{--top:362px}
  .play,.stage>.in{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}
- .stage>.in{display:grid;gap:clamp(16px,2.4vw,34px);max-width:1240px;margin:auto}.stage .left{position:relative;height:100%}
- #props{display:block;align-self:end;width:100%;max-width:436px;justify-self:end}
+ .stage>.in{display:grid;grid-template-rows:100%;height:100%;gap:clamp(16px,2.4vw,34px);max-width:1240px;margin:auto}.stage .left{position:relative;height:100%}
+ #props{height:100%;align-self:end;width:100%;max-width:436px;justify-self:end}
  #log{height:clamp(200px,calc(100dvh - 640px),420px)}
 }
 </style>
@@ -203,7 +218,7 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px
   </claude-header>
   <div id="gar"></div>
   <div class="stage"><div class="in">
-    <div class="left" style="height:100%"><div id="win"></div><button id="clawd" type="button" aria-label="Clawd 콕 찌르기"></button><div id="bubble" hidden aria-live="polite"><p id="words"></p></div></div>
+    <div class="left" style="height:100%"><div id="win"></div><div id="moon"></div><div id="scope"></div><button id="clawd" type="button" aria-label="Clawd 콕 찌르기"></button><div id="bubble" hidden aria-live="polite"><p id="words"></p></div></div>
     <div id="props"></div>
   </div></div>
 </div>
@@ -321,7 +336,7 @@ const SHAPE = 'M50 6L78 20L90 102H10L22 20Z';
 function koma(p, up) {
   const t = p & 15, base = t > 8 ? t - 8 : t, z = SIZE[base], pro = t > 8 ? ' pro' : '', rot = up ? ' transform="rotate(180 50 55)"' : '';
   const word = ui.hangul ? HAN[t] : t === 8 && p > 16 ? '王' : KAN[t];
-  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="56">${word[0]}</text><text class="h2${pro}" x="50" y="91">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="81">${word}</text>` : `<text class="${pro}" x="50" y="82">${word}</text>`;
+  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="56">${word[0]}</text><text class="h2${pro}" x="50" y="91">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="83">${word}</text>` : `<text class="${pro}" x="50" y="86">${word}</text>`;
   const lay = (dy, c) => `<path d="${SHAPE}" transform="translate(0 ${dy})${up ? ' rotate(180 50 55)' : ''}" fill="${c}" stroke="${c}"/>`;
   return `<svg class="k${up ? ' u' : ''}" viewBox="0 0 100 112" aria-hidden="true"><g transform="translate(${50 - 50 * z} ${57 - 57 * z}) scale(${z})" stroke-linejoin="round" stroke-width="3">${lay(8, 'rgb(40 20 0/.3)') + lay(4.5, 'var(--e)') + lay(0, 'var(--l)') + lay(1.6, 'var(--f)')}<g${rot} stroke="none">${txt}</g></g></svg>`;
 }
@@ -440,18 +455,22 @@ const post = (...a) => { const x = note(...a); drawLog(); return x; };
 // ---------- 방과 Clawd ----------
 const SKY = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈' }, SEASON = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 const HATNAME = { santa: '산타 모자', cone: '고깔모자', gat: '갓', witch: '마녀 모자', straw: '밀짚모자', rain: '노란 비 모자', beanie: '털모자', propeller: '프로펠러 모자', night: '잠잘 때 쓰는 모자', ribbon: '빨간 리본', blossom: '머리에 꽃', maple: '머리에 단풍잎', sejong: '세종대왕 모자' };
-let look = { mood: 'calm' }, base = 'calm', settle = 0, spoke = 0, touched = Date.now(), nextIdle = Date.now() + 25000;
+let look = { mood: 'calm' }, base = 'calm', settle = 0, hush = 0, spoke = 0, touched = Date.now(), nextIdle = Date.now() + 25000;
 const weather = () => P.w && (P.w.by === 'manual' || Date.now() - P.w.at < 432e5) ? P.w : null;   // 검색한 날씨는 12시간까지만 쓴다
 function drawClawd() { $('clawd').innerHTML = art.clawd({ ...room, ...look }); }
 function drawRoom() {
   const w = weather(); room = art.dress(new Date(), w, P.hat); document.body.dataset.season = room.season; document.body.dataset.phase = room.phase;
-  $('win').innerHTML = art.windowView(room); $('props').innerHTML = art.props(room); $('gar').innerHTML = art.garland(room.garland);
+  $('win').innerHTML = art.windowView(room); $('moon').innerHTML = art.moonLamp(room); $('scope').innerHTML = art.telescope(); $('props').innerHTML = art.props(room); $('gar').innerHTML = art.garland(room.garland);
   const d = document.createElement('span'); d.className = 'd'; d.textContent = `${room.month}월 ${room.day}일 ${room.note || room.dow}, `;
   $('room').replaceChildren(d, `${w ? '' : '약 '}${Math.round(room.temp)}°C ${w ? SKY[room.sky] : SEASON[room.season]}`); drawClawd();
 }
 function feel(mood, ms = 7000) { look = { mood }; drawClawd(); clearTimeout(settle); if (ms) settle = setTimeout(() => { look = { mood: busy && !busy.hint ? 'think' : base }; drawClawd(); }, ms); }
 function speak(x, o = {}) {                              // x: {mood, text}. o.idle이면 화면 낭독기가 읽지 않는다
-  if (x.text) { $('bubble').setAttribute('aria-live', o.idle ? 'off' : 'polite'); $('bubble').hidden = false; $('words').textContent = x.text; $('words').scrollTop = 0; spoke = Date.now(); }
+  if (x.text) {
+    $('bubble').setAttribute('aria-live', o.idle ? 'off' : 'polite'); $('bubble').hidden = false; $('words').textContent = x.text; $('words').scrollTop = 0; spoke = Date.now();
+    clearTimeout(hush); if (!o.keep) hush = setTimeout(() => { $('bubble').hidden = true; }, 8000 + x.text.length * 90);
+  }
+  if (o.only) return;
   feel(x.mood, o.ms);
 }
 const chatter = (kind, v, o) => speak(art.line(kind, v), o);
@@ -466,7 +485,7 @@ setInterval(() => {                                       // 가만히 있을 �
   if (busy) { if (!busy.hint) sip(Math.random() < .3); return; }
   if (now - touched > 24e4) return feel('sleepy', 0);
   const h = new Date().getHours(), talkable = P.chat && now - spoke > 24000 && !G.end, dice = Math.random();
-  if (dice < .45) { const d = sip(dice < .15); if (talkable && Math.random() < .5) { const l = art.line('sip', { d }); $('bubble').hidden = false; $('bubble').setAttribute('aria-live', 'off'); $('words').textContent = l.text; spoke = now; } return; }
+  if (dice < .45) { const d = sip(dice < .15); if (talkable && Math.random() < .5) chatter('sip', { d }, { idle: true, only: true }); return; }
   const kinds = ['idle', room.hot && 'hot', room.temp <= 3 && 'cold', room.sky === 'rain' && 'rain', room.sky === 'snow' && 'snow', (h >= 23 || h < 5) && 'late'].filter(Boolean);
   const l = art.line(kinds[Math.random() * kinds.length | 0], { t: room.known ? Math.round(room.temp) : null }); if (!talkable) l.text = ''; speak(l, { idle: true });
 }, 1000);
@@ -558,7 +577,7 @@ const VOICE = `말투: 한국어 반말. 짧고 자연스럽게, 가끔 장난�
 const who = () => `너는 Clawd다. Claude Code에 나오는 작은 주황색 픽셀 캐릭터이고, 지금 사용자${P.name ? `(${P.name})` : ''} 집에 놀러 와 탁자에 마주 앉아 쇼기(일본 장기)를 두는 친구다.`;
 function scene() {
   const d = new Date(), wear = [HATNAME[room.hat], { glasses: '안경', shades: '선글라스', groucho: '콧수염 달린 장난감 안경' }[room.face], { scarf: '목도리', hanbok: '한복', cape: '망토' }[room.neck], room.fan && '부채', room.ears && '귀마개'].filter(Boolean).join(', ');
-  return `방 상황: ${room.month}월 ${room.day}일 ${'일월화수목금토'[d.getDay()]}요일 ${d.getHours()}시 ${d.getMinutes()}분, ${SEASON[room.season]}${room.event ? ', 오늘은 ' + art.EVENTS[room.event].name : ''}. ${weather() ? `바깥 날씨 ${SKY[room.sky]}, ${Math.round(room.temp)}도` : '바깥 날씨는 모른다'}. 네 차림: ${wear || '평소 모습'}. 네 앞에 있는 것: ${art.DRINK[room.drink][0]}. 전적은 사용자 기준 ${P.rec.w}승 ${P.rec.l}패 ${P.rec.d}무.`;
+  return `방 상황: ${room.month}월 ${room.day}일 ${'일월화수목금토'[d.getDay()]}요일 ${d.getHours()}시 ${d.getMinutes()}분, ${SEASON[room.season]}${room.event ? ', 오늘은 ' + art.EVENTS[room.event].name : ''}. ${weather() ? `바깥 날씨 ${SKY[room.sky]}, ${Math.round(room.temp)}도` : '바깥 날씨는 모른다'}. 네 차림: ${wear || '평소 모습'}. 네 앞에 있는 것: ${art.DRINK[room.drink][0]}. 방에는 통창, 달 모양 벽등, 천체망원경, 토성 모빌, 로켓과 우주비행사 모형이 있다. 전적은 사용자 기준 ${P.rec.w}승 ${P.rec.l}패 ${P.rec.d}무.`;
 }
 function movePrompt(cands) {
   const me = 1 - G.me, mk = me ? '△' : '▲', n = G.moves.length;
@@ -626,7 +645,7 @@ async function reply(again, engineOnly) {
   commit(u, by, ev, text); let_go?.();
   if (!G.end) {
     base = moodOf(ev, null); const cap = info.cap & 15, big = cap && (cap > 8 ? cap - 8 : cap) >= 4;
-    if (text) speak({ mood: mood || moodOf(ev, was), text }, { ms: 12000 });
+    if (text) speak({ mood: mood || moodOf(ev, was), text }, { ms: 12000, keep: true });
     else if (core.inCheck()) chatter('myCheck'); else if (big) chatter('myBig', { p: cap }); else feel(moodOf(ev, was));
   }
   drawLog(); save(); render();
@@ -647,7 +666,7 @@ async function talk(q) {
 
 현재 국면(${G.moves.length}수):\n${boardText()}\n전체 수순: ${labels.map((l, i) => i + 1 + l.han).join(' ') || '없음'}\n${evs ? `엔진 형세(사용자 기준, 보 1개가 1.0): ${evs}` : ''}${facts}\n${G.end ? '대국 결과: ' + G.end.text : ''}\n\n사용자가 한 말: ${q}`;
     const r = await sample([{ role: 'user', content: rules }, ...past, { role: 'user', content: now }], { cache: false, signal: talking.signal, onText: ({ text }) => { out.text = text; drawLog(); } });
-    out.text = r.text + (r.truncated ? '\n(답이 길이 제한으로 잘렸습니다.)' : ''); speak({ mood: G.end ? 'calm' : 'happy', text: r.text }, { ms: 9000 });
+    out.text = r.text + (r.truncated ? '\n(답이 길이 제한으로 잘렸습니다.)' : ''); speak({ mood: G.end ? 'calm' : 'happy', text: r.text }, { ms: 9000, keep: true });
   } catch (e) { out.text = e?.code === 'cancelled' ? (e.text || '중지했습니다.') : (e?.text ? e.text + '\n' : '') + failed(e).text; feel('worried'); }
   talking = null; $('send').textContent = '보내기'; drawLog(); save(); render();
 }

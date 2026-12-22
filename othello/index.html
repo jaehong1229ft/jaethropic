@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Claude와 보드게임</title>
-<meta name="claude:search" content="Othello (Reversi, 오셀로) and shogi (Japanese chess, 쇼기, 일본 장기, 将棋) at a dining table against Clawd, a coral pixel character; a switch in the header changes the game. Clawd answers each move with a remark and a facial expression, sips tea and dresses for the season. Opponents: Claude, an on-device neural network, or a search program at several strengths, with undo, hints, handicaps and a move record. The window shows a university campus whose main hall lights up at dusk, in the weather and daylight of the neighborhood the person enters.">
+<meta name="claude:search" content="Board games at a dining table with Clawd, a coral pixel character: Othello (Reversi, 오셀로), shogi (Japanese chess, 쇼기, 일본 장기), Yutnori (윷놀이) and a Monopoly-style world tour (세계일주, 부루마블식) for two to four players, people sharing the device or computer players. Opponents: Claude for the two-player games, an on-device neural network, or simple programs, with undo and hints. Clawd reacts with faces and dresses for the season. The window shows a university campus whose main hall lights up at dusk.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<link rel="stylesheet" href="party.css">
 <style>
 /* 화면 전체가 집 안 식탁입니다. 위쪽은 벽과 창, 아래쪽은 식탁. 벽의 밝기는 테마(불을 켬/낮춤), 창밖은 실제 시각과 날씨를 따릅니다. */
-:root{color-scheme:light dark;--s:3px;--top:132px;--cx:68%;--tx:32%;
+:root{color-scheme:light dark;--head:52px;--s:3px;--top:132px;--cx:68%;--tx:32%;
   --wall:light-dark(#e9e9ea,#1d1d20);--mark:light-dark(#141416,#09090a);--void:light-dark(#fbfbfb,#2b2b2f);
   --ink:light-dark(#161618,#f1f1ef);--soft:light-dark(#5c5c62,#b2b2b6);--card:light-dark(#fff,#262629);--rule:light-dark(#dcdcde,#424247);
   --cell:#2b2826;--field:#201e1d;--linen:light-dark(#f6f6f5,#4a4a4e);--fold:light-dark(#dededd,#37373b);--brass:#b59a62;--hot:#da7758}
@@ -25,9 +26,9 @@ h1,.p b{font-family:"Gowun Batang","Nanum Myeongjo",serif;font-weight:400;margin
 #mural{position:absolute;inset:0;width:100%;height:100%}
 #mural .m{fill:var(--mark)}#mural .v{fill:var(--void)}#mural .l{stroke:var(--mark);fill:none}
 #gl stop:first-child{stop-color:light-dark(rgb(255 217 160/0),rgb(255 217 160/.6))}#gl stop:last-child{stop-color:rgb(255 217 160/0)}
-claude-header{position:relative;display:flex;align-items:center;gap:8px;max-width:1160px;margin:auto;padding:8px 16px;min-height:52px;background:var(--wall)}
-#wall::before{content:"";position:absolute;inset:0 0 auto;height:52px;background:var(--wall)}
-#mural{top:52px;height:calc(100% - 52px)}
+claude-header{position:relative;display:flex;align-items:center;gap:8px;max-width:1160px;margin:auto;padding:7px 16px;min-height:var(--head);background:var(--wall)}
+#wall::before{content:"";position:absolute;inset:0 0 auto;height:var(--head);background:var(--wall)}
+#mural{top:var(--head);height:calc(100% - var(--head))}
 h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #seat{position:relative;height:calc(var(--s)*44 + var(--top))}
 
@@ -93,10 +94,10 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #oppsay{margin:1px 0 0;overflow-wrap:anywhere}
 #acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#acts:empty{display:none}
 .raw{flex-basis:100%;border:0;font-size:14px}.raw summary{min-height:44px;font-weight:500;color:var(--soft)}.raw pre{margin:0;max-height:150px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--soft)}
-#ane{margin-top:12px;display:grid;gap:8px;justify-items:start}#ane:empty{display:none}#ane p{margin:0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+:is(#ane,#pane){margin-top:12px;display:grid;gap:8px;justify-items:start}:is(#ane,#pane):empty{display:none}:is(#ane,#pane) .row{width:100%}:is(#ane,#pane) p{margin:0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
 
 /* 식탁: 여기부터는 테마와 상관없이 어두운 참나무 */
-#table{color-scheme:dark;--ink:#f1f0ee;--soft:#b9b5b1;--rule:rgb(255 255 255/.17);color:var(--ink);position:relative;z-index:1;min-height:calc(100vh - 52px - var(--top) - var(--s)*44);
+#table{color-scheme:dark;--ink:#f1f0ee;--soft:#b9b5b1;--rule:rgb(255 255 255/.17);color:var(--ink);position:relative;z-index:1;min-height:calc(100vh - var(--head) - var(--top) - var(--s)*44);
   background:linear-gradient(rgb(255 255 255/.13),transparent 190px),linear-gradient(90deg,rgb(0 0 0/.4),transparent 22% 78%,rgb(0 0 0/.4)),url(table.jpg) 50% 0/1500px;box-shadow:inset 0 2px 0 rgb(255 255 255/.2),0 -10px 22px -6px rgb(0 0 0/.4);padding-bottom:44px}
 #play{position:relative;padding-top:calc(var(--s)*8 + 2px)}
 #front{position:absolute;left:calc(var(--cx) - var(--s)*32);top:calc(var(--s)*-44);width:calc(var(--s)*64);height:calc(var(--s)*52);pointer-events:none;z-index:2}
@@ -165,7 +166,7 @@ label.f{font-size:14px;display:grid;gap:5px;color:var(--soft)}
 .mode label{position:relative;display:grid;place-items:center;min-height:38px;padding:0 13px;border-radius:7px;font-weight:600;font-size:15px;cursor:pointer}
 .mode input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
 .mode label:has(:checked){background:var(--ink);color:var(--card)}.mode label:has(:focus-visible){outline:2px solid var(--hot);outline-offset:2px}
-#room:not(.koma) .sho,.koma .oth{display:none!important}
+#room:not(.g-othello) .oth,#room:not(.g-shogi) .sho,#room:not(.g-yut) .yut,#room:not(.g-trip) .trip,#room:not(.party) .pty,.party .two{display:none!important}
 
 /* 쇼기: 무광 남색 탁자 위의 참나무 판. 사진과 같은 색이라 테마가 바뀌어도 그대로 둡니다. */
 .koma{--oak:#e0c49b;--line:#5a3f22;--mk:#4a3218;--tint:#2b4a70;--pri:#bb4a27;--cell:#25405e;--field:#172b42}
@@ -220,7 +221,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 }
 @media(min-width:900px) and (min-height:740px){:root{--s:5px}.koma{--s:4px}}
 @media(min-width:900px) and (max-width:1079px){#shob{width:min(100%,560px,max(400px,(100vh - 450px)*.95))}}
-@media(max-width:599px){.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
+@media(max-width:599px){:root{--head:96px}claude-header{flex-wrap:wrap;align-content:center;gap:6px}h1{flex-basis:100%}.mode{flex:1}.mode label{flex:1;padding:0 4px;min-height:40px}.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air{display:none}}
 </style>
 </head>
@@ -235,7 +236,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
       <ellipse class="glow" cx="1300" cy="345" rx="250" ry="130" fill="url(#gl)"/>
       <path d="M1300 0V262" stroke="#b59a62" stroke-width="2"/><path d="M1238 318a62 58 0 0 1 124 0z" fill="#111113"/><rect x="1238" y="317" width="124" height="4" fill="#b59a62"/>
     </svg>
-    <claude-header><h1>Claude와 보드게임</h1><div class="mode" role="radiogroup" aria-label="놀이"><label><input type="radio" name="game" value="othello" checked>오셀로</label><label><input type="radio" name="game" value="shogi">쇼기</label></div></claude-header>
+    <claude-header><h1>Claude와 보드게임</h1><div class="mode" role="radiogroup" aria-label="놀이"><label><input type="radio" name="game" value="othello" checked>오셀로</label><label><input type="radio" name="game" value="shogi">쇼기</label><label><input type="radio" name="game" value="yut">윷놀이</label><label><input type="radio" name="game" value="trip">세계일주</label></div></claude-header>
     <div class="cols"><div id="seat">
       <div id="win" aria-hidden="true">
         <div id="orb"></div>
@@ -243,6 +244,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
         <div id="air"></div>
       </div>
       <i class="curtain"></i><i class="curtain r"></i>
+      <div id="pals" class="pty" aria-hidden="true"></div>
       <button id="who" type="button" aria-label="Clawd 쓰다듬기"></button>
       <span id="emo" aria-hidden="true"></span>
       <section id="say" aria-label="Clawd의 말"><header><b>Clawd</b><button id="wx" type="button"></button></header><p id="oppsay" aria-live="polite"></p><div id="acts"></div></section>
@@ -256,22 +258,24 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
         <div class="ban"><div id="face"><div id="files" aria-hidden="true"></div><div id="ranks" aria-hidden="true"></div><div id="sgrid" role="group" aria-label="쇼기 판. 방향키로 칸을 옮기고 Enter로 고릅니다."></div></div></div>
         <div class="seat own"><div class="who" id="seat0"></div><div class="dai" id="dai0"></div></div>
       </div></div>
+      <div id="pplay" class="pty"></div>
       <div id="tilt" class="oth"><div id="lean"><div id="board" role="group" aria-label="오셀로 판. 방향키로 칸을 옮기고 Enter로 둡니다."></div></div></div>
     </div>
     <div id="side">
-      <section id="score" aria-label="점수">
+      <section id="pside" class="pty" aria-label="참가자와 진행"></section>
+      <section id="score" class="two" aria-label="점수">
         <div class="p oth" id="mep"><span class="d"><i></i><i></i></span><b id="mescore">2</b><span>나</span></div>
         <p id="mesay" aria-live="polite"></p>
         <div class="p oth" id="oppp"><span>Clawd</span><b id="oppscore">2</b><span class="d"><i></i><i></i></span></div>
       </section>
-      <div class="row">
+      <div class="row two">
         <button class="b" id="undo">무르기</button>
         <button class="b" id="hint">힌트</button>
         <button class="b" id="newb"></button>
         <button class="b" id="neww"></button>
         <button class="b" id="declare" hidden>입옥 선언으로 이기기</button>
       </div>
-      <details id="dbrain"><summary>Clawd의 두뇌<span id="brain"></span></summary>
+      <details id="dbrain" class="two"><summary>Clawd의 두뇌<span id="brain"></span></summary>
         <fieldset aria-label="Clawd의 두뇌"><div class="opts" id="opts"></div><p class="note" id="optnote"></p><div id="ane" aria-live="polite"></div></fieldset></details>
       <details id="dsho" class="sho"><summary>쇼기판<span id="shoset"></span></summary>
         <div><div class="row">
@@ -288,13 +292,32 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
           <div><dt>비김</dt><dd>같은 국면이 네 번 나오면 비깁니다(천일수). 그동안 한쪽이 장군만 불렀다면 그쪽이 집니다. 500수에 이르러도 비깁니다.</dd></div>
           <div><dt>입옥 선언</dt><dd>왕이 상대 쪽 세 줄에 들어가 점수 조건을 채우면 외통 없이 이길 수 있습니다. 조건이 되면 단추가 나타납니다.</dd></div>
         </dl></details>
+      <details class="yut"><summary>윷놀이 규칙</summary>
+        <dl class="rules">
+          <div><dt>이기는 법</dt><dd>말을 모두 먼저 나게 하면 이깁니다. 참먹이(출발 자리)를 지나쳐야 나고, 딱 맞게 서면 다음에 한 칸이라도 가야 납니다.</dd></div>
+          <div><dt>윷</dt><dd>납작한 배가 1개면 도(1칸), 2개면 개(2칸), 3개면 걸(3칸), 4개면 윷(4칸), 하나도 없으면 모(5칸)입니다. '빽'이라고 적힌 가락 하나만 배면 빽도, 한 칸 뒤로 갑니다. 윷과 모는 한 번 더 던집니다.</dd></div>
+          <div><dt>확률</dt><dd>가락마다 배가 나올 확률을 60%로 두었습니다. 빽도 3.8%, 도 11.5%, 개 34.6%, 걸 34.6%, 윷 13.0%, 모 2.6%입니다. 실제 윷은 모양에 따라 다릅니다.</dd></div>
+          <div><dt>지름길</dt><dd>모, 뒷모, 방에 딱 멈추면 다음부터 안쪽 지름길로 갑니다. 지나쳐 가면 꺾지 않습니다.</dd></div>
+          <div><dt>업기와 잡기</dt><dd>내 말과 같은 자리에 서면 업혀서 함께 갑니다. 남의 말이 있는 자리에 서면 잡아서 처음으로 돌려보내고 한 번 더 던집니다.</dd></div>
+          <div><dt>말 수</dt><dd>둘이면 4개, 셋이면 3개, 넷이면 2개로 시작합니다. 한 판 길이를 비슷하게 맞춘 것이고, 참가자와 규칙에서 바꿀 수 있습니다.</dd></div>
+        </dl></details>
+      <details class="trip"><summary>세계일주 규칙</summary>
+        <dl class="rules">
+          <div><dt>이기는 법</dt><dd>마지막까지 파산하지 않거나, 정한 바퀴를 다 돌았을 때 재산(현금과 도시에 들인 돈)이 가장 많으면 이깁니다. 모두 200만 원으로 시작합니다.</dd></div>
+          <div><dt>차례</dt><dd>주사위 두 개를 굴려 나온 만큼 갑니다. 더블이면 한 번 더 굴리고, 더블이 세 번 이어지면 무인도로 갑니다.</dd></div>
+          <div><dt>도시</dt><dd>주인 없는 도시에 서면 땅만 사거나 별장, 빌딩, 호텔까지 한 번에 지을 수 있습니다. 내 도시에 다시 서면 더 높일 수 있습니다. 도시를 누르면 값과 통행료가 나옵니다.</dd></div>
+          <div><dt>통행료</dt><dd>남의 도시에 서면 냅니다. 같은 색 도시를 모두 가진 사람은 그 색에서 두 배로 받습니다. 도시는 '인수'할 수 없습니다.</dd></div>
+          <div><dt>돈이 모자라면</dt><dd>도시를 들인 돈의 절반에 팔아서 냅니다. 다 팔아도 모자라면 가진 돈을 모두 주고 파산하며, 도시는 주인 없는 땅이 됩니다.</dd></div>
+          <div><dt>모서리</dt><dd>출발은 지나면 월급 20만 원, 딱 맞게 서면 40만 원. 무인도는 더블이나 구조비 20만 원으로 나가고 세 번 못 나오면 풀려납니다. 장학 기금은 모인 돈을 다 받습니다. 세계여행은 다음 차례에 원하는 칸으로 갑니다.</dd></div>
+        </dl></details>
       <details id="dcloset"><summary>옷장<span id="wearing"></span></summary>
         <div class="row">
           <label class="f">옷차림<select id="pick"></select></label>
           <label class="f">창밖 시간<select id="time"><option value="">지금 시각</option><option value="day">낮</option><option value="dusk">노을</option><option value="night">밤</option></select></label>
           <label class="f">날씨<select id="mood"><option value="">우리 동네</option><option value="hot">더운 날</option><option value="cold">추운 날</option><option value="rain">비 오는 날</option><option value="snow">눈 오는 날</option></select></label>
         </div></details>
-      <details open><summary>기보</summary><ol id="log" tabindex="0" aria-label="기보"></ol></details>
+      <details open class="two"><summary>기보</summary><ol id="log" tabindex="0" aria-label="기보"></ol></details>
+      <details open class="pty"><summary>기록</summary><ol id="plog" tabindex="0" aria-label="기록"></ol></details>
     </div>
   </div></main>
 </div>
@@ -315,12 +338,17 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 <script src="answer.js"></script>
 <script src="shogi.js"></script>
 <script src="shogi-ui.js"></script>
+<script src="yut.js"></script>
+<script src="trip.js"></script>
+<script src="yut-ui.js"></script>
+<script src="trip-ui.js"></script>
+<script src="party.js"></script>
 <script src="mac.js"></script>
 <script>
 {
 const O = Othello, $ = id => document.getElementById(id), CKEY = 'clawd-v1';
-// 맥 앱 버전은 같은 파일에 권한 태그 하나만 더 있습니다(build_mac.sh). 그 태그가 있으면 뉴럴엔진 상대가 켜집니다.
-const MAC = !!$('claude-artifacts-manifest'), MACURL = 'https://claude.ai/artifact/HrZZbraNqpfNtj9qrbkkuA';
+// 맥 앱 버전은 같은 파일에 권한 태그 하나만 더 있고(build_mac.sh), 오프라인 버전은 offline.py가 표시를 넣어 내줍니다. 둘 다 뉴럴엔진 상대가 켜집니다.
+const LOCAL = Mac.LOCAL, MAC = LOCAL || !!$('claude-artifacts-manifest'), MACURL = 'https://claude.ai/artifact/HrZZbraNqpfNtj9qrbkkuA';
 const FREE = ' 인터넷도 Claude 사용량도 쓰지 않습니다.', SLOW = " 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다. 답이 늦거나 읽을 수 없을 때 '이번 수만 컴퓨터가 두기'를 누르면 그 한 수만 ";
 const ANE = MAC && { ane: ['뉴럴엔진', '맥의 뉴럴엔진이 신경망을 계산하며 2초 동안 수를 읽습니다.' + FREE] };
 const color = s => (s === 1 ? '흑' : '백'), any = a => a[Math.floor(Math.random() * a.length)];
@@ -592,6 +620,8 @@ ${scene}
 // log 항목: {m: 수(오셀로는 칸 번호, 패스는 -1. 쇼기는 7g7f 같은 표기), by: 'me'|'claude'|'engine'(컴퓨터와 신경망), note: 설명}
 var S = null, G = null; // 지금 놀이의 상태와 규칙
 const modes = {}, games = {}, prevs = {}; // 놀이마다 따로: 규칙, 두던 판, 바로 전 판
+const KEYS = { othello: 'othello-v1', shogi: 'clawd-shogi-v1', yut: 'clawd-yut-v1', trip: 'clawd-trip-v1' }, MANY = ['yut', 'trip']; // 저장하는 이름, 여럿이 하는 놀이
+let party = null; // 여럿이 하는 놀이의 진행(party.js). 처음 고를 때 만듭니다
 let job = 0, ctl = null, say = '', clock = 0;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -699,15 +729,18 @@ function undo() {
   G.wipe(); save(); step(false);
 }
 
-// 오셀로와 쇼기를 오갑니다. 두던 판은 놀이마다 따로 남습니다.
+// 놀이를 오갑니다. 두던 판은 놀이마다 따로 남습니다. 여럿이 하는 놀이는 S와 G를 비워 두고 party.js에 맡깁니다.
 function show(game, d) {
-  cancel(); clearTimeout(faceT);
-  C.game = game; G = mode(game); G.wipe();
-  room.classList.toggle('koma', game === 'shogi');
+  cancel(); party?.leave(); clearTimeout(faceT);
+  C.game = game; for (const k in KEYS) room.classList.toggle('g-' + k, k === game);
+  room.classList.toggle('koma', game === 'shogi'); room.classList.toggle('party', MANY.includes(game));
+  document.querySelector(`[name=game][value=${game}]`).checked = true;
+  if (MANY.includes(game)) { G = S = null; return (party ||= many()).show(game, d); }
+  G = mode(game); G.wipe();
   S = null; S = games[game] || G.valid(d) || G.valid(load(G.key)) || fresh(G.sides[0]);
+  if (LOCAL) delete G.OPP.claude; // 오프라인에서는 Claude에게 물을 수 없음
   if (!G.OPP[S.opp]) S.opp = MAC ? 'ane' : 'claude';
   games[game] = S;
-  document.querySelector(`[name=game][value=${game}]`).checked = true;
   const keys = Object.keys(G.OPP), brains = keys.filter(k => ['claude', 'ane', 'net'].includes(k)).length;
   $('opts').innerHTML = keys.map((k, i) => `<label style="grid-column:span ${12 / (i < brains ? brains : keys.length - brains)}"><input type="radio" name="opp" id="opp-${k}" value="${k}">${keys.length - brains > 3 ? G.OPP[k][0].replace('컴퓨터 ', '') : G.OPP[k][0]}</label>`).join('');
   face('calm');
@@ -715,6 +748,7 @@ function show(game, d) {
 }
 for (const e of document.querySelectorAll('[name=game]')) e.onchange = () => {
   show(e.value); store(CKEY, C); act('cheer', 700); face('happy', 1500);
+  if (!S) return;
   say = `${e.value === 'shogi' ? '쇼기판' : '오셀로판'} 꺼냈어. ${S.log.length ? '두던 판 이어서 하자.' : G.hello(S)}`;
   step(false);
 };
@@ -737,21 +771,34 @@ async function engineTurn(level) {
   finish(id, r, (own ? '' : '컴퓨터가 대신 둠, ') + r.note);
 }
 
-// ---- 신경망 상대 net.js (far = 맥의 뉴럴엔진이 신경망을 계산) ----
-let brain = null, nseq = 0;
-const nwaits = new Map();
-function netWorker() {
-  if (brain) return brain;
-  brain = new Worker('net.js');
-  brain.onmessage = async ({ data: d }) => {
-    if (d.ask) { const w = brain; return Mac.evaluate(d.list).then(result => w?.postMessage({ answer: d.ask, result }), e => w?.postMessage({ answer: d.ask, error: String(e?.message || e) })); }
-    const w = nwaits.get(d.id); nwaits.delete(d.id); d.error ? w?.no(Error(d.error)) : w?.ok(d);
-  };
-  brain.onerror = () => { brain = null; for (const w of nwaits.values()) w.no(Error('계산 프로그램을 띄우지 못했습니다.')); nwaits.clear(); };
-  return brain;
+// ---- 신경망 상대: 오셀로와 쇼기는 net.js, 여럿이 하는 놀이는 party-net.js ----
+// 계산은 Worker가 합니다. 뉴럴엔진으로 계산할 때는 Worker가 판을 보내오면(ask) far가 맥에게 물어 답을 돌려줍니다.
+function thinker(file, far) {
+  let w = null, n = 0; const waits = new Map();
+  const drop = () => { w?.terminate(); w = null; for (const x of waits.values()) x.no(Error('계산 프로그램을 띄우지 못했습니다.')); waits.clear(); };
+  function up() {
+    if (w) return w; const me = w = new Worker(file);
+    me.onmessage = ({ data: d }) => {
+      if (d.ask) return far(d).then(result => me.postMessage({ answer: d.ask, result }), e => me.postMessage({ answer: d.ask, error: String(e?.message || e) }));
+      const x = waits.get(d.id); waits.delete(d.id); d.error ? x?.no(Error(d.error)) : x?.ok(d);
+    };
+    me.onerror = drop; return me;
+  }
+  return m => new Promise((ok, no) => { waits.set(++n, { ok, no }); up().postMessage({ id: n, ...m }); });
 }
-function netThink(far) {
-  return new Promise((ok, no) => { nwaits.set(++nseq, { ok, no }); netWorker().postMessage({ id: nseq, game: C.game, start: G.start(S), far, ms: far ? 2000 : 2500, open: S.log.length < 10 }); });
+const askNet = thinker('net.js', d => Mac.evaluate(d.list)), askParty = thinker('party-net.js', d => Mac.values(d.game, d.pack));
+const netThink = far => askNet({ game: C.game, start: G.start(S), far, ms: far ? 2000 : 2500, open: S.log.length < 10 });
+// 여럿이 하는 놀이의 두뇌. 뉴럴엔진이 아직 꺼져 있거나 실패하면 같은 신경망을 CPU로 계산합니다. by: 실제로 계산한 곳
+function many() {
+  const brain = {
+    async think(game, S, { ms, far }) {
+      if (far && Mac.state.phase === 'ready' && !Mac.state.info[game]?.error) try { return { ...await askParty({ game, S, ms, far: true }), by: '뉴럴엔진' }; } catch (e) { console.warn(e); }
+      return { ...await askParty({ game, S, ms }), by: 'CPU' };
+    },
+    look: async (game, S) => (await askParty({ game, S, look: true })).q,
+    panel: (box, on) => anePanel(box, on || !MAC ? (MAC ? 'ane' : 'net') : ''),
+  };
+  return PartyMode({ $, C, keep: () => store(CKEY, C), load, store, talk: t => { say = $('oppsay').textContent = t; }, face, emo, act, acts, wait, brain, BRAINS: { ...(MAC && { ane: '뉴럴엔진' }), net: MAC ? '신경망(CPU)' : '신경망' } });
 }
 async function netTurn(far) {
   const name = far ? '뉴럴엔진' : '신경망', id = thinking('음, 읽는 중이야.');
@@ -767,24 +814,28 @@ async function netTurn(far) {
   if (id === job) finish(id, G.net(S, r, name));
 }
 let wake = null;
-function anePanel() {
-  const box = $('ane'), M = Mac.state, p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
+function anePanel(box = $('ane'), opp = S?.opp) {
+  const M = Mac.state, p = t => { const e = document.createElement('p'); e.textContent = t; return e; };
   const b = (t, f, hot) => { const e = document.createElement('button'); e.className = 'b' + (hot ? ' hot' : ''); e.textContent = t; e.onclick = f; return e; };
-  if (S.opp === 'net' && !MAC && MACURL) {
+  if (opp === 'net' && !MAC && MACURL) {
     const e = p('맥의 뉴럴엔진으로 두려면 따로 만든 '), a = document.createElement('a'); a.href = MACURL; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '맥 앱 버전'; a.style.color = 'inherit';
     e.append(a, '을 여세요. 브라우저에서는 뉴럴엔진을 쓸 수 없습니다.'); return box.replaceChildren(e);
   }
-  if (S.opp !== 'ane') return box.replaceChildren();
-  const i = M.info?.[C.game], home = '~/Library/Application Support/Clawd Othello';
+  if (opp !== 'ane') return box.replaceChildren();
+  const i = M.info?.[C.game], home = '~/Library/Application Support/Clawd Othello', made = M.off === 'made', row = (...l) => { const e = document.createElement('div'); e.className = 'row'; e.append(...l); return e; };
+  const cpu = MANY.includes(C.game) && M.phase !== 'ready' && M.phase !== 'busy' ? [p('뉴럴엔진이 켜질 때까지는 같은 신경망을 CPU로 계산합니다.')] : [];
   box.replaceChildren(...{
     off: () => [p(`처음 한 번, 이 앱이 맥에 있는 파이썬으로 전용 폴더(${home})를 만들고 애플의 Core ML 도구(coremltools 9.0, 약 150MB)를 인터넷에서 받습니다. 내 문서나 다른 파일은 건드리지 않습니다. 시작하면 파일과 프로그램을 쓸 권한을 묻는 창이 뜹니다.`), b('설치하고 시작', Mac.start, true)],
     busy: () => [p(M.text)],
-    ready: () => [p((i.plan ? `Core ML 배치: 연산 ${i.plan.ops}개 중 ${i.plan.ne}개가 뉴럴엔진. ` : '이 macOS는 연산이 어느 장치에서 도는지 알려 주지 않습니다(14.4부터 가능). ') + `판 ${M.info.batch}개를 한 번에 ${i.ms}ms에 계산합니다.`), b('설치한 것 휴지통으로', Mac.remove)],
-    fail: () => [p(M.text), b('다시 시도', Mac.start, true)],
+    ready: () => (i.error ? [p(`이 놀이의 신경망을 뉴럴엔진에 올리지 못했습니다. ${i.error}`)] : [p((i.plan ? `Core ML 배치: 연산 ${i.plan.ops}개 중 ${i.plan.ne}개가 뉴럴엔진. ` : '이 macOS는 연산이 어느 장치에서 도는지 알려 주지 않습니다(14.4부터 가능). ') + `판 ${i.batch || M.info.batch}개를 한 번에 ${i.ms}ms에 계산합니다.`)]).concat(LOCAL ? [] : [
+      p(made ? '오프라인 앱이 응용 프로그램 폴더(~/Applications)에 있습니다. 인터넷이 없어도 열리고 뉴럴엔진도 그대로 씁니다. 두던 판은 이 앱과 따로 저장됩니다.' : M.off || '이 앱은 화면을 인터넷에서 불러옵니다. 오프라인 앱을 만들어 두면 이 맥에 저장된 화면을 브라우저로 열어, 인터넷이 없어도 뉴럴엔진과 둘 수 있습니다.'),
+      ...(/중$/.test(M.off) ? [] : [row(...(made ? [b('오프라인 앱 열기', Mac.open, true), b('폴더에서 보기', Mac.reveal)] : [b('오프라인 앱 만들기', Mac.offline, true)]))]), b('설치한 것 휴지통으로', Mac.remove)]),
+    fail: () => (LOCAL ? [p(M.text)] : [p(M.text), b('다시 시도', Mac.start, true)]),
+    gone: () => [p('뉴럴엔진 계산 프로그램이 꺼졌습니다. 오프라인 앱을 다시 열고 이 화면을 새로 고치세요.')],
     nopython: () => [p('파이썬 3.9~3.13(애플 실리콘용)을 찾지 못했습니다. python.org에서 3.13을 설치한 뒤 다시 눌러 주세요.'), b('다시 찾기', Mac.start, true)],
     unsupported: () => [p(M.text)],
     install: () => (M.text ? [p(M.text === 'installed' ? '이미 설치한 앱에서 여세요. 이 화면에서는 뉴럴엔진을 쓸 수 없습니다.' : '뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다.'), b(M.text === 'installed' ? '앱 열기' : '앱으로 설치', Mac.install, true)] : [p('뉴럴엔진은 맥 앱으로 설치한 창에서만 쓸 수 있습니다. 맥의 Claude 데스크톱 앱에서 이 페이지를 열고 메뉴의 앱으로 설치(Install as app)를 누르세요.')]),
-  }[M.phase]());
+  }[M.phase](), ...cpu);
 }
 
 // ---- Claude ----
@@ -874,13 +925,13 @@ $('opts').onchange = e => {
 // ---- 시작: 새 버전이 올라와 다시 열려도, 창을 닫았다 열어도 두던 판을 잇습니다 ----
 function boot(d) {
   if (d?.log) d = { othello: d, typing: d.typing }; // 쇼기가 없던 버전에서 넘어온 상태
-  const game = (d?.game || C.game) === 'shogi' ? 'shogi' : 'othello', other = d?.[game === 'shogi' ? 'othello' : 'shogi'];
-  if (other) store(game === 'shogi' ? 'othello-v1' : 'clawd-shogi-v1', other);
+  const game = [d?.game, C.game].find(k => KEYS[k]) || 'othello';
+  for (const k in KEYS) if (k !== game && d?.[k]) store(KEYS[k], d[k]);
   show(game, d?.[game]);
-  dress(); step(false);
+  dress(); if (S) step(false);
   act('enter', 1150); setTimeout(() => emo('나 왔어', 2200), 1000);
-  if (MAC) Mac.look(() => { anePanel(); if (Mac.state.phase === 'ready') { wake?.(); wake = null; } });
-  if (!MAC && !S.log.length && S.me === G.sides[0] && !C.place && !C.mood) {
+  if (MAC) Mac.look(() => { S ? anePanel() : party?.wake(); if (Mac.state.phase === 'ready') { wake?.(); wake = null; } });
+  if (!MAC && S && !S.log.length && S.me === G.sides[0] && !C.place && !C.mood) {
     say = `나 왔어. 여기 어느 동네야? ${game === 'shogi' ? '네가 선수니까' : '흑이 먼저니까'} 두고 있어.`; $('oppsay').textContent = say;
     acts(['우리 동네 알려주기', askPlace]); $('acts').dataset.ask = 1;
   }
@@ -888,7 +939,7 @@ function boot(d) {
   setTimeout(refresh, 1300);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ game: C.game, ...games, typing: $('wxd').open ? $('place').value : null }));
+hot?.snapshot?.(() => ({ game: C.game, ...games, ...party?.state(), typing: $('wxd').open ? $('place').value : null }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
 </script>

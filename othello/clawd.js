@@ -212,7 +212,7 @@ var Clawd = (() => {
 <g class="cup">${px(CUP[k.cup])}</g></g></g>`);
   // 식탁 위: 음식·책·잔, 그리고 Clawd가 놓는 돌
   const shade = (x, w) => `<rect fill="#000" opacity=".42" x="${x}" y="43.4" width="${w}" height="1.6"/>`;
-  const front = k => box(`${k.right ? shade(47, 18) : ''}${px(RIGHT[k.right])}<g class="mug">${shade(8, 11)}${px(MUG[k.cup])}</g><g class="stone"></g>`);
+  const front = k => box(`<g class="near">${k.right ? shade(47, 18) : ''}${px(RIGHT[k.right])}</g><g class="mug">${shade(8, 11)}${px(MUG[k.cup])}</g><g class="stone"></g>`);
   const yard = k => px(YARD[k.yard]);
   const face = f => { const [eyes, rest] = FACES[f] || FACES.calm; return `<g class="eyes">${px(eyes)}</g>${px(rest)}`; };
   const stone = side => px(side === 'koma' ? 'k 10 16 10 6|k 11 22 8 2|k 13 24 4 2|w 13 18 4 3' : side === 1 ? 'k 12 17 6 8|k 11 18 8 6|g 13 18 3 1' : 'm 12 16 6 10|m 10 18 10 6|w 12 17 6 8|w 11 18 8 6');

@@ -1,0 +1,79 @@
+/* 여럿이 하는 놀이(윷놀이, 세계일주). 무광 석고 같은 흰 판, 무광 돌, 색은 자리마다 하나: 나 먹색, Clawd 산호, 부엉이 청록, 고양이 겨자 */
+.party{--plate:#e9e7e2;--line:#1d1d20}
+.c0{--c:#2b2b2f;--e:#0f0f11;--on:#fff}.c1{--c:#da7758;--e:#93452e;--on:#1d100b}.c2{--c:#2f7f86;--e:#1a4c51;--on:#fff}.c3{--c:#d9a63c;--e:#8d691d;--on:#1d1606}
+.pc{display:inline-block;flex:none;border-radius:50%;background:radial-gradient(circle at 42% 20%,color-mix(in oklab,var(--c),#fff 17%),var(--c) 58%,color-mix(in oklab,var(--c),#000 10%));box-shadow:inset 0 1px 1px rgb(255 255 255/.2),0 2px 0 var(--e),0 4px 5px rgb(0 0 0/.3)}
+#pplay>div{container-type:inline-size;padding-top:8px}
+#pals .pal{position:absolute;bottom:calc(var(--s)*-3);width:calc(var(--s)*32);height:calc(var(--s)*30);translate:-50% 0}#pals svg{display:block;width:100%;height:100%}
+.pal2{left:12%}.pal3{left:91%}
+.party #who{z-index:1}
+@media(max-width:899px){.party:has(.pal3:not([hidden])) .near{display:none}} /* 휴대폰에서는 고양이 자리에 놓인 물건을 치움 */
+
+/* ---- 윷놀이 ---- */
+.ytable{display:grid;gap:14px;justify-items:center}
+.yplate{position:relative;width:min(100%,max(300px,100vh - var(--top) - var(--s)*44 - 250px));aspect-ratio:1;container-type:inline-size;background:var(--plate);border-radius:12px;box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgb(255 255 255/.35),0 5px 0 #b4b0a7,0 7px 0 #8a867e,0 20px 26px -4px rgb(0 0 0/.6);color:var(--line);touch-action:manipulation}
+.yplate svg{position:absolute;inset:0;width:100%;height:100%}.yplate path{fill:none;stroke:var(--line);stroke-width:.34}.yplate circle{fill:var(--plate);stroke:var(--line);stroke-width:.44}.yplate .in circle{stroke-width:.26}.yplate .way{stroke-width:.4;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.ystart{position:absolute;left:92%;top:92%;translate:-50% -50%;font-size:max(11px,2.5cqw);font-weight:600;line-height:1}
+.ycamp{position:absolute;translate:-50% -50%;display:grid;gap:1.6cqw;justify-items:center;font-size:max(13px,2.8cqw);line-height:1.1}.ycamp b{font-weight:500;padding:.5cqw 1.6cqw;border-radius:99px;white-space:nowrap}.ycamp.turn b{background:var(--line);color:var(--plate)}
+.ycamp.s{left:50%;top:79%}.ycamp.n{left:50%;top:21%}.ycamp.w{left:20.5%;top:50%}.ycamp.e{left:79.5%;top:50%}
+.ycamp span{display:flex;gap:1.7cqw}.ycamp:is(.w,.e) span{display:grid;grid-template-columns:repeat(2,auto)}
+.ycamp .pc,.ycamp .gone,.ycamp .done{width:6cqw;height:6cqw}.gone,.done{border-radius:50%;border:1.5px dashed rgb(29 29 32/.35)}.done{border:1.5px solid var(--line);display:grid;place-items:center}.done::after{content:"";width:34%;height:60%;margin-top:-14%;border:solid var(--line);border-width:0 2px 2px 0;rotate:42deg}
+.ycamp .pc.left{opacity:.15}
+.newm{appearance:none;border:0;padding:0;background:none;position:relative;display:grid;border-radius:50%;cursor:pointer}
+.ym{appearance:none;border:0;padding:0;background:none;position:absolute;width:8.4cqw;height:8.4cqw;translate:-50% -50%;border-radius:50%}.ym.go{z-index:3}
+.ym .pc{position:absolute;inset:0}.ym .up{inset:auto 0 calc(var(--up)*15%);height:100%}
+.ym em{position:absolute;inset:auto 0 0;height:100%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:max(13px,3.1cqw);color:#fff;text-shadow:0 0 3px rgb(0 0 0/.65);transform:translateY(-15%);z-index:1}
+button.ym{cursor:pointer}.ym.may::before,.newm.may::before{content:"";position:absolute;inset:-17%;border-radius:50%;border:2.5px solid var(--line);animation:beckon 1.5s ease-in-out infinite}.ym::after,.newm::after{content:"";position:absolute;inset:-22%}
+.ym.on::before,.newm.on::before{animation:none!important;background:rgb(29 29 32/.12)}.ym.tip::before,.newm.tip::before{border-color:var(--hot);border-width:4px;animation:none!important}
+@keyframes beckon{50%{transform:scale(1.13);opacity:.35}}
+.yg{appearance:none;position:absolute;translate:-50% -50%;width:11cqw;height:11cqw;min-width:36px;min-height:36px;padding:0;border-radius:50%;border:2.5px solid var(--c);background:color-mix(in oklab,var(--c) 24%,var(--plate));color:var(--line);font:700 max(13px,3cqw)/1 inherit;font-family:inherit;cursor:pointer;z-index:4}.yg:hover{background:color-mix(in oklab,var(--c) 45%,var(--plate))}.yg.look{pointer-events:none;border-style:dashed;z-index:2}
+/* 윷가락: 둥근 등은 나무껍질 색, 납작한 배는 속살 색 */
+.ytray{display:flex;gap:22px;align-items:center;justify-content:center;width:100%}.ysticks{display:flex;gap:9px;perspective:700px;padding:6px 4px}
+.stick{position:relative;width:22px;height:106px;transform-style:preserve-3d}.stick b{position:absolute;inset:0;border-radius:11px/8px;backface-visibility:hidden;box-shadow:0 3px 5px rgb(0 0 0/.55)}
+.stick .flat{background:linear-gradient(90deg,#c9a673,#e6cfa4 14% 86%,#c39d68);display:grid;place-items:center;font-size:13px;font-weight:700;color:#8d3b22;box-shadow:0 3px 5px rgb(0 0 0/.55),inset 0 0 0 1px rgb(120 82 40/.35)}
+.stick .back{transform:rotateY(180deg);background:linear-gradient(90deg,#2a1c13,#6b4a33 38%,#7a573d 52%,#4b3323 76%,#21150e);display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;padding:10px 0}
+.stick s{width:11px;height:11px;background:linear-gradient(45deg,transparent 43%,#d9b98a 43% 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,#d9b98a 43% 57%,transparent 57%)}
+.ydo{display:grid;gap:8px;min-width:118px;justify-items:center;align-content:center;min-height:112px}.yres{margin:0;font:700 30px/1.1 "Gowun Batang",AppleMyungjo,serif;min-height:33px}.yhand{margin:0;display:flex;gap:5px;min-height:26px}.yhand span{min-width:28px;padding:2px 7px;border:1px solid var(--rule);border-radius:7px;font-size:14px;font-weight:600;text-align:center}
+.ythrow{min-width:118px}
+@container(min-width:560px){.ytable{grid-template-columns:auto 132px;gap:26px;justify-content:center;align-items:center}.yplate{width:min(100cqw - 160px,max(330px,100vh - var(--top) - var(--s)*44 - 130px))}.ytray{flex-direction:column;gap:18px}.stick{height:128px;width:25px}}
+
+/* ---- 세계일주 ---- */
+.tboard{position:relative;display:grid;grid-template:1.25fr repeat(6,1fr) 1.25fr/1.25fr repeat(6,1fr) 1.25fr;gap:2px;padding:3px;width:min(100%,max(340px,100vh - var(--top) - var(--s)*44 - 120px)*1.2);aspect-ratio:1.16;margin:auto;border-radius:10px;background:#1b1b1e;box-shadow:0 5px 0 #0c0c0d,0 20px 26px -4px rgb(0 0 0/.65);touch-action:manipulation}
+@container(max-width:559px){.tboard{aspect-ratio:.84;width:100%}}
+.g0{--g:#9c856a}.g1{--g:#7fb3c9}.g2{--g:#c98a99}.g3{--g:#94a463}.g4{--g:#9086b8}.g5{--g:#b8634f}.g6{--g:#46659c}
+.tc{appearance:none;border:0;padding:0 1px;margin:0;background:var(--plate);color:var(--line);font:500 12px/1.12 inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;position:relative;border-radius:3px;cursor:pointer;overflow:hidden;min-width:0}
+.tc.city::before{content:"";flex:none;align-self:stretch;height:11%;margin:0 -1px;background:var(--g)}.tc b{font-weight:600;margin-top:auto;word-break:keep-all;text-align:center}.tc span{margin:auto 0 5px;font-size:.92em;color:#5b5a56;font-variant-numeric:tabular-nums}
+.tc:not(.city){background:#dad7d0}.tc:not(.city) span:empty{display:none}.tc:not(.city) b{margin:auto}.tc:not(.city) span:not(:empty){margin-top:0}.tc:not(.city) b:has(+span:not(:empty)){margin-bottom:2px}
+.tc .own{align-self:stretch;margin:auto -1px 0;padding:2px 0 3px;background:var(--c);color:var(--on);font-weight:700;text-align:center;position:relative}.tc .own i{position:absolute;left:0;right:0;bottom:calc(100% + 2px);display:flex;gap:2px;justify-content:center}.tc .own u{width:7px;height:7px;background:var(--c);clip-path:polygon(50% 0,100% 45%,100% 100%,0 100%,0 45%)}
+.tc.alone{box-shadow:inset 0 0 0 2px var(--line)}.tc.sel{outline:3px solid var(--line);outline-offset:-3px;z-index:1}.tc.may{box-shadow:inset 0 0 0 3px var(--hot)}.tc.tip{background:color-mix(in oklab,var(--hot) 45%,var(--plate))}
+@container(max-width:559px){.tc{font-size:11px}.tc.city b{padding-top:4px}.tc span{margin-bottom:3px}.tc .own{padding:1px 0 2px}.tc .own u{width:6px;height:6px}}
+@container(min-width:560px){.tc{font-size:13px}}
+.pawn{position:absolute;width:3.4%;min-width:15px;aspect-ratio:1;border-radius:50%;translate:-50% -50%;pointer-events:none;z-index:2;background:radial-gradient(circle at 42% 22%,color-mix(in oklab,var(--c),#fff 22%),var(--c) 60%);box-shadow:0 0 0 1.5px #fff,0 2.5px 0 1.5px var(--e),0 5px 6px rgb(0 0 0/.45)}.pawn.turn,.pawn.go{z-index:3}
+.tmid{grid-area:2/2/8/8;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;color:#f1f0ee;overflow:hidden}
+.tmid>svg{position:absolute;height:96%;left:50%;top:2%;translate:-50% 0;fill:none;stroke:rgb(255 255 255/.09);stroke-width:.8}.tmid>:not(svg){position:relative}
+.tcash{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,auto);gap:4px 16px;font-size:14px;font-variant-numeric:tabular-nums}.tcash:has(li:nth-child(4)){grid-template-columns:repeat(2,auto)}.tcash li{display:flex;align-items:center;gap:7px;color:#b9b5b1}.tcash .turn{color:#fff;font-weight:700}.tcash .out{opacity:.5}.tcash .pc{width:13px;height:13px;box-shadow:0 0 0 1px rgb(255 255 255/.5)}
+@media(min-width:900px){.tcash{display:none}}
+.tdice{display:flex;gap:20px;perspective:600px;padding:8px}.die{width:44px;height:44px;--h:22px}.die>div{width:100%;height:100%;position:relative;transform-style:preserve-3d}
+.die i{position:absolute;inset:0;border-radius:7px;background:#efede8;display:grid;grid-template-columns:repeat(3,1fr);padding:6px;place-items:center;box-shadow:inset 0 0 6px rgb(0 0 0/.16)}.die u{width:8px;height:8px;border-radius:50%;background:#1b1b1e}
+.f1{transform:translateZ(var(--h))}.f2{transform:rotateY(90deg) translateZ(var(--h))}.f3{transform:rotateX(90deg) translateZ(var(--h))}.f4{transform:rotateX(-90deg) translateZ(var(--h))}.f5{transform:rotateY(-90deg) translateZ(var(--h))}.f6{transform:rotateY(180deg) translateZ(var(--h))}
+.f1 u{grid-area:2/2}.f2 u:nth-child(1),.f3 u:nth-child(1),.f4 u:nth-child(1),.f5 u:nth-child(1){grid-area:1/1}.f2 u:nth-child(2),.f3 u:nth-child(2),.f4 u:nth-child(2),.f5 u:nth-child(2){grid-area:3/3}.f3 u:nth-child(3),.f5 u:nth-child(3){grid-area:2/2}.f4 u:nth-child(3),.f5 u:nth-child(4){grid-area:1/3}.f4 u:nth-child(4),.f5 u:nth-child(5){grid-area:3/1}
+.f6 u:nth-child(1){grid-area:1/1}.f6 u:nth-child(2){grid-area:2/1}.f6 u:nth-child(3){grid-area:3/1}.f6 u:nth-child(4){grid-area:1/3}.f6 u:nth-child(5){grid-area:2/3}.f6 u:nth-child(6){grid-area:3/3}
+.tmsg{margin:0;text-align:center;font-size:15px;line-height:1.45;min-height:2.9em;max-width:34ch;display:grid;place-items:center}
+.tcard{width:100%;max-width:330px;display:grid;gap:9px;justify-items:stretch}.tcard:empty{min-height:44px}.tround{position:absolute!important;top:12px;margin:0;font-size:13px;color:#b9b5b1;font-variant-numeric:tabular-nums}
+.tmid.open :is(.tdice,.tcash,.tmsg,.tround){display:none}
+.thead{text-align:center;border-top:4px solid var(--g);padding-top:9px}.thead p{margin:0;font:400 clamp(23px,7cqw,30px)/1.25 "Gowun Batang",AppleMyungjo,serif}.thead span{font-size:14px;color:#c4c1bc}
+.tbtns{display:grid;gap:7px}.tbtns.two{grid-auto-flow:column;grid-auto-columns:1fr}.tbtns .b{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1b1b1e;padding:6px 13px;min-height:44px}.tbtns .b:only-child,.tbtns.two .b{justify-content:center}.tbtns .b small{font-size:13px;font-weight:400;color:#b9b5b1;font-variant-numeric:tabular-nums}.tbtns.many{grid-template-columns:1fr 1fr}.tbtns.many .b{flex-direction:column;justify-content:center;gap:1px;padding:5px 6px;min-height:52px}.tbtns.many .no{grid-column:1/-1;flex-direction:row;gap:12px;min-height:44px}.tbtns .hot{background:#f1f0ee;color:#1b1b1e}.tbtns .hot small{color:#55534f}.tbtns .tip{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.tname{margin:0;text-align:center;font:400 24px/1.2 "Gowun Batang",AppleMyungjo,serif}.tnote{margin:0;text-align:center;font-size:14px;line-height:1.5;color:#d6d3ce}
+.tprice{margin:0;font-size:14px;font-variant-numeric:tabular-nums}.tprice div{display:grid;grid-template-columns:1fr 3em 6.5em;padding:5px 8px;border-top:1px solid rgb(255 255 255/.13)}.tprice .on{background:rgb(255 255 255/.14)}.tprice dt,.tprice dd{margin:0}.tprice dd{text-align:right;color:#d6d3ce}
+
+/* ---- 옆 칸: 참가자, 단추, 설정, 기록 ---- */
+#pside{display:grid;gap:18px}
+#ppl{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
+#ppl li{display:grid;grid-template-columns:22px 4.4em minmax(0,1fr) auto;gap:11px;align-items:center;min-height:46px;padding:5px 0;border-top:1px solid var(--rule);font-size:15px;color:var(--soft);position:relative}#ppl li:first-child{border-top:0}
+#ppl .pc,.pseats .pc{width:19px;height:19px;box-shadow:0 0 0 1px rgb(255 255 255/.45)}#ppl b{font-weight:500}#ppl span{font-size:14px;line-height:1.4}#ppl em{font-style:normal;font-variant-numeric:tabular-nums;font-size:17px;color:var(--ink);min-width:2.6em;text-align:right}
+#ppl li::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:calc(var(--q,0)*100%);background:var(--ink);opacity:.6;transition:width .5s}#ppl .turn,#ppl .won{color:var(--ink)}#ppl .turn b,#ppl .won b{font-weight:700}
+#pstat{margin:-4px 0 0;font-size:15px;min-height:1.55em}#pwork{margin:-14px 0 0;font-size:13px;color:var(--soft);min-height:1.5em;font-variant-numeric:tabular-nums}#pfast.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.pseats label{display:grid;grid-template-columns:22px 1fr 9.5em;gap:10px;align-items:center;min-height:48px;font-size:15px}.pseats label>span{color:var(--soft);padding-left:15px}
+#pset .row{margin-top:8px}#pset .row label:only-child{grid-column:1/-1}
+#plog{list-style:none;margin:0 0 12px;padding:0;max-height:280px;overflow-y:auto;font-size:14px;line-height:1.5}#plog li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:9px;padding:5px 0 1px}#plog .pc{width:11px;height:11px;margin-top:5px;box-shadow:0 0 0 1px rgb(255 255 255/.45)}#plog .n{padding-top:1px}#plog .n .pc{visibility:hidden}#plog:empty::before{content:"아직 아무 일도 없었습니다.";color:var(--soft)}
+@media(min-width:900px){.party{--s:4px}.pal2{left:calc(100% + 92px)}.pal3{left:calc(100% + 268px)}}
+@media(max-width:599px){.party{--s:2.5px;--top:102px}.party #table .cols{padding-inline:8px}.party #play{padding-top:calc(var(--s)*6)}}

@@ -154,8 +154,8 @@ venv/bin/python3 offline.py --open > open.log 2>&1 || osascript -e 'display aler
   // 앱을 열어 보고, 서버가 대답하는지 확인합니다.
   async function open() {
     off('오프라인 앱 여는 중');
-    const r = await D.childProcess.exec(`open "$HOME/${APP}" && for i in $(seq 40); do curl -s -m 1 http://127.0.0.1:8717/status | grep -q clawd-board && echo ok && exit; sleep 0.5; done; tail -n 3 "$HOME/${NAME}/open.log" "$HOME/${NAME}/offline.log"`, { timeout: 60000 }).catch(e => ({ stdout: why(e) }));
-    off(/^ok/.test(r.stdout) ? 'made' : `오프라인 앱을 만들었지만 열리지 않았습니다. ${r.stdout.trim().slice(0, 300)}`);
+    const r = await D.childProcess.exec(`open "$HOME/${APP}" 2>&1 && for i in $(seq 40); do curl -s -m 1 http://127.0.0.1:8717/status | grep -q clawd-board && echo ok && exit; sleep 0.5; done; tail -n 3 "$HOME/${NAME}/open.log" "$HOME/${NAME}/offline.log"`, { timeout: 60000 }).catch(e => ({ stdout: why(e) }));
+    off(/^ok$/m.test(r.stdout) ? 'made' : `오프라인 앱을 만들었지만 열리지 않았습니다. ${r.stdout.trim().slice(0, 300)}`);
   }
   const reveal = async () => D.shell.showItemInFolder(`${await D.os.homedir()}/${APP}`);
 

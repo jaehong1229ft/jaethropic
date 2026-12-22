@@ -112,30 +112,33 @@ function ClawdArt() {
   const wire = (d, c, w, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${more}/>`;
   const fade = (id, a, b, more = 'x2="0" y2="1"') => `<linearGradient id="${id}" ${more}><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 
+  const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
   // 통창(250 x 190): 하늘 -> 먼 건물 -> 가까운 건물 -> 언덕 -> 나무 -> 창틀과 커튼
   function windowView(o) {
     const { season, sky, phase, moon } = o, night = phase === 'night';
     const clear = { day: ['#6fb7e6', '#e3f2f8'], dawn: ['#8791cf', '#ffd2b5'], dusk: ['#50498c', '#ffa27a'], night: ['#0b1430', '#30447a'] }[phase];
     const grey = night ? null : { cloudy: ['#a5b4bf', '#e2e7e9'], rain: ['#667784', '#aab6bd'], snow: ['#b3c1cd', '#edf1f3'] }[sky];
     const [far, near] = grey ? ['#bcc7ce', '#8b9aa5'] : { day: ['#bcd3e1', '#86a2b7'], dawn: ['#c0a9c6', '#8a83ac'], dusk: ['#9a6f98', '#4f4470'], night: ['#22315f', '#131d3e'] }[phase];
-    const hill = { spring: '#9dc18b', summer: '#3d8b60', autumn: '#bd8443', winter: '#eef3f6' }[season];
-    const [leaf, lit] = { spring: ['#eda4b8', '#f9cdd8'], summer: ['#2a7550', '#4fa273'], autumn: ['#c65f27', '#ea9548'], winter: ['#3b6152', '#ffffff'] }[season];
-    const orb = night ? (moon ? dot(176, 42, 22, '#fff2c4', 'opacity=".18"') + dot(176, 42, 15, '#fff2c4') + dot(171, 38, 3, '#ecdca4') + dot(181, 47, 2.2, '#ecdca4') : shape('M172 26a15 15 0 1 0 17 20a12 12 0 1 1-17-20z', '#fff2c4')) : sky !== 'clear' ? '' : ((y, c) => dot(176, y, 26, c, 'opacity=".22"') + dot(176, y, 15, c))(phase === 'day' ? 40 : 98, phase === 'day' ? '#fff0b8' : '#ffdf9e');
+    const dim = night ? ['#0b1430', .55] : phase === 'dusk' ? ['#5a2f6b', .3] : phase === 'dawn' ? ['#7a5b8c', .16] : grey ? ['#5f6f7b', .18] : ['#ffffff', 0], shade = c => mix(c, ...dim);   // 시각과 날씨에 따라 땅과 나무 색을 어둡게 섞는다
+    const hill = shade({ spring: '#9dc18b', summer: '#3d8b60', autumn: '#bd8443', winter: '#eef3f6' }[season]), wood = shade('#574438');
+    const [leaf, lit] = { spring: ['#eda4b8', '#f9cdd8'], summer: ['#2a7550', '#4fa273'], autumn: ['#c65f27', '#ea9548'], winter: ['#3b6152', '#ffffff'] }[season].map(shade);
+    const orb = night ? (moon ? dot(206, 44, 22, '#fff2c4', 'opacity=".18"') + dot(206, 44, 15, '#fff2c4') + dot(201, 40, 3, '#ecdca4') + dot(211, 49, 2.2, '#ecdca4') : shape('M202 26a15 15 0 1 0 17 20a12 12 0 1 1-17-20z', '#fff2c4')) : sky !== 'clear' ? '' : ((y, c) => dot(206, y, 24, c, 'opacity=".22"') + dot(206, y, 14, c))(phase === 'day' ? 42 : 98, phase === 'day' ? '#fff0b8' : '#ffdf9e');
     const stars = night && sky === 'clear' ? [[64, 22], [88, 46], [112, 18], [134, 52], [212, 24], [228, 58], [146, 28]].map(([x, y], i) => dot(x, y, i % 2 ? .9 : 1.3, '#fff')).join('') : '';
     const cloud = (x, y, k, a) => `<g transform="translate(${x} ${y}) scale(${k})" opacity="${a}">${box(0, 10, 58, 13, '#fff', 6.5) + box(13, 0, 28, 20, '#fff', 10)}</g>`;
-    const clouds = night && sky === 'clear' ? '' : sky === 'clear' ? cloud(74, 34, .8, .85) + cloud(196, 62, .5, .7) : cloud(58, 20, 1.1, .55) + cloud(140, 38, 1.3, .5) + cloud(108, 62, .8, .4);
+    const clouds = night && sky === 'clear' ? '' : sky === 'clear' ? cloud(74, 34, .8, .85) + cloud(176, 80, .5, .7) : cloud(58, 20, 1.1, .55) + cloud(140, 38, 1.3, .5) + cloud(108, 62, .8, .4);
     const block = (list, c, base) => list.map(([x, w, h]) => box(x, base - h, w, h + 40, c)).join('');
     const lamps = night || phase === 'dusk' ? [[58, 118], [58, 128], [66, 123], [96, 104], [96, 114], [104, 109], [104, 124], [146, 112], [154, 118], [146, 128], [204, 100], [212, 106], [204, 116], [212, 126], [230, 122]].map(([x, y]) => box(x, y, 3.4, 4.6, '#ffd98c')).join('') : '';
     const tree = season === 'winter'
-      ? (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.6, -6, 3.2, 12, '#4d4038') + shape('M0-52C4-36 12-20 18-6H-18C-12-20-4-36 0-52z', leaf) + shape('M0-52C-4-36-12-20-18-6H-9C-7-22-3-38 0-52z', lit, 'opacity=".92"') + shape('M0-52C2-44 5-36 8-29L2-32L-3-28z', lit)}</g>`
-      : (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.8, -22, 3.6, 28, '#5b4537', 1) + oval(0, -34, 18, 20, leaf) + oval(-5, -39, 11, 13, lit)}</g>`;
+      ? (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.6, -6, 3.2, 12, wood) + shape('M0-52C4-36 12-20 18-6H-18C-12-20-4-36 0-52z', leaf) + shape('M0-52C-4-36-12-20-18-6H-9C-7-22-3-38 0-52z', lit, 'opacity=".92"') + shape('M0-52C2-44 5-36 8-29L2-32L-3-28z', lit)}</g>`
+      : (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${box(-1.8, -22, 3.6, 28, wood, 1) + oval(0, -34, 18, 20, leaf) + oval(-5, -39, 11, 13, lit)}</g>`;
     const kind = { rain: 'rain', snow: 'snow' }[sky] || { spring: 'drift', autumn: 'drift' }[season];
     const speck = { rain: (x, y) => box(x, y, 1, 11, '#e6f3fb', .5, 'opacity=".75"'), snow: (x, y, i) => dot(x, y, 1.3 + i % 3 * .6, '#fff'), drift: (x, y, i) => oval(x, y, 2.6, 1.5, lit, `transform="rotate(${i * 40} ${x} ${y})"`) }[kind];
-    const fall = kind ? steps(2, k => `<g class="fall ${kind}" style="animation-delay:${k ? '-50%' : 0}">${steps(kind === 'drift' ? 9 : 34, i => speck(8 + (i * 67 + k * 31) % 236, -188 + (i * 53 + k * 23) % 186, i))}</g>`) : '';
-    const dim = night ? ['#0b1430', .5] : phase === 'dusk' ? ['#5a2f6b', .28] : phase === 'dawn' ? ['#7a5b8c', .14] : grey ? ['#5f6f7b', .16] : null;
+    const spread = (i, q, from) => (i * q + from + .5) % 1;   // 뭉치지 않고 고르게 퍼지는 수열(R2)
+    const fall = kind ? steps(2, k => `<g class="fall ${kind}" style="animation-delay:${k ? '-50%' : 0}">${steps(kind === 'drift' ? 9 : 34, i => speck(+(6 + spread(i, .754878, k * .37) * 238).toFixed(1), +(-190 + spread(i, .56984, k * .61) * 190).toFixed(1), i))}</g>`) : '';
     return `<svg viewBox="0 0 250 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${fade('skyfill', ...(grey || clear))}<clipPath id="pane"><path d="M4 4h242v186H4z"/></clipPath></defs>
 <g clip-path="url(#pane)">${box(4, 4, 242, 186, 'url(#skyfill)') + stars + orb + clouds + block([[40, 22, 44], [70, 14, 66], [118, 20, 58], [142, 12, 38], [186, 16, 72], [222, 26, 46]], far, 150) + box(76, 72, 1.6, 14, far) + block([[52, 24, 38], [90, 24, 54], [140, 24, 44], [198, 24, 58], [226, 22, 34]], near, 156) + lamps}
-${shape('M0 158C60 138 120 150 170 144S240 136 256 142V192H0z', hill) + shape('M0 172C70 158 150 168 256 156V192H0z', hill, 'style="filter:brightness(.92)"')}${tree(66, 178, .95) + tree(104, 184, 1.2) + tree(214, 178, 1.1) + tree(238, 186, .85)}${dim ? box(4, 136, 242, 54, dim[0], 0, `opacity="${dim[1]}"`) : ''}${fall}
+${shape('M0 158C60 138 120 150 170 144S240 136 256 142V192H0z', hill) + shape('M0 172C70 158 150 168 256 156V192H0z', mix(hill, '#1b2430', .1))}${tree(66, 178, .95) + tree(104, 184, 1.2) + tree(214, 178, 1.1) + tree(238, 186, .85)}${fall}
 ${night ? '' : shape('M150 4h34L96 190H62z', '#fff', 'opacity=".07"')}</g>
 <path d="M2.5 190V2.5h245V190M164 3v187M164 128h84" fill="none" stroke="var(--steel)" stroke-width="5"/>
 ${steps(5, i => shape(`M${i * 10 - 1} 0h11q3 95 0 190h-11q-3-95 0-190z`, i % 2 ? 'var(--sheer2)' : 'var(--sheer)'))}</svg>`;

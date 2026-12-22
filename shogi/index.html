@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Claude와 쇼기</title>
+<meta name="claude:search" content="Claude를 상대로 두는 쇼기(일본 장기, shogi) 게임. 9x9 나무판에서 기물을 눌러 움직이고, 잡은 기물을 손기물로 놓으며, Claude가 둔 수의 이유를 대화창에 적는다. 난이도, 기물 떼기, 무르기, 힌트, 기보 보기와 KIF 복사, 기물 움직임 안내가 있다. 다다미 위에 놓인 나무 쇼기판 모습.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E7%8E%8B%E7%8E%89%E9%A3%9B%E8%A7%92%E9%87%91%E9%8A%80%E6%A1%82%E9%A6%99%E6%AD%A9%E9%BE%8D%E9%A6%AC%E5%85%A8%E5%9C%AD%E6%9D%8F%E3%81%A8&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --mat:light-dark(#c9cb8f,#3a4030);--weave:light-dark(#b9bb7c,#333929);--ink:light-dark(#1b2016,#eef0e2);
+ --heri:light-dark(#17392f,#0f2620);--heri2:light-dark(#2a5a4b,#1c4035);--onheri:#f3f1dc;
+ --paper:light-dark(#ffffff,#20251f);--soft:light-dark(#eef0e0,#2c332a);--line:light-dark(#c4c8ac,#475042);
+ --board:light-dark(#dfa650,#b98440);--grain:light-dark(#d2953d,#ab7734);--side:light-dark(#a86c28,#6f4719);--rule:#2a1706;
+ --koma:light-dark(#f8dc9f,#e9c988);--foot:light-dark(#d3a058,#bd8b47);--shine:#fff0c6;
+ --red:light-dark(#b4200f,#ff8a73);--mark:#c22a14}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--mat);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Hahmlet,"Nanum Myeongjo",serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;padding:0 14px;background:var(--paper);cursor:pointer;font-weight:500}
+button.go{background:var(--heri);color:var(--onheri)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+
+/* 다다미 테두리(헤리) = 머리띠 */
+.heri{background:var(--heri) repeating-linear-gradient(90deg,transparent 0 22px,var(--heri2) 22px 26px);color:var(--onheri)}
+claude-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px max(3vw,16px)}
+claude-header h1{font-size:clamp(24px,3.4vw,34px);font-weight:800;margin-right:auto;background:var(--heri);padding:2px 10px 4px 0}
+.seg{display:flex;background:var(--heri2);border-radius:6px;padding:3px}
+.seg button{min-height:38px;background:none;color:var(--onheri);padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--onheri);color:#17392f}
+.mat{background:repeating-linear-gradient(0deg,transparent 0 3px,var(--weave) 3px 4px);padding:clamp(14px,2.4vw,30px) max(3vw,16px)}
+.mat.turned{background:repeating-linear-gradient(90deg,transparent 0 3px,var(--weave) 3px 4px)}
+
+.play{display:grid;gap:18px clamp(16px,2.4vw,34px);max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr)}
+.table{display:grid;gap:10px;justify-self:center;width:min(100%,calc((100dvh - 330px)*.93),700px);min-width:min(100%,328px)}
+.seat{display:flex;align-items:center;gap:8px;min-height:62px}
+.who{flex:none;width:92px;line-height:1.25}
+.who b{display:block;font-family:Hahmlet,serif;font-size:18px}
+.who span{font-size:13px}
+.dai{flex:1;display:flex;flex-wrap:wrap;gap:2px;min-height:58px;padding:4px 6px;background:var(--board);border-radius:3px;box-shadow:0 6px 0 var(--side)}
+.dai button{position:relative;width:42px;height:50px;min-height:0;padding:0;background:none;border-radius:4px}
+.dai button:disabled{opacity:1}
+.dai i{position:absolute;right:-1px;bottom:-1px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#1d130a;color:#fff;font:700 13px/19px "IBM Plex Sans KR",sans-serif;text-align:center}
+.dai .none{align-self:center;color:#3a2208;font-size:14px;padding-left:4px}
+
+.ban{position:relative;background:var(--board) repeating-linear-gradient(91deg,transparent 0 17px,var(--grain) 17px 18px,transparent 18px 31px,var(--grain) 31px 33px);
+ padding:clamp(17px,3.6%,26px);border-radius:3px;box-shadow:0 12px 0 var(--side),7px 22px 0 rgb(0 0 0/.2);margin-bottom:22px}
+.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:2px solid var(--rule);position:relative}
+.grid>button{aspect-ratio:1/1.08;min-height:0;padding:0;border-radius:0;background:none;position:relative;border:0;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);cursor:default}
+.grid>button:nth-child(9n){border-right:0}.grid>button:nth-child(n+73){border-bottom:0}
+.grid>.mine,.grid>.can,.dai .mine{cursor:pointer}
+.grid>.star::before{content:"";position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;border-radius:50%;background:var(--rule);z-index:1}
+.grid>.last{background:rgb(255 246 190/.62)}.grid>.from{background:rgb(255 246 190/.34)}
+.grid>.sel,.dai .sel{background:#fff6be;box-shadow:inset 0 0 0 2px var(--mark)}
+.grid>.hint{box-shadow:inset 0 0 0 4px #17392f}
+.dai .hint{box-shadow:inset 0 0 0 3px #17392f}
+.grid>.check{background:rgb(194 42 20/.55)}
+.grid>.can::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--mark)}
+.grid>.can.cap::after{inset:4%;background:none;border:3px solid var(--mark);border-radius:8px}
+.grid>button:focus-visible{outline-offset:-3px;z-index:2}
+.ban .f,.ban .r{position:absolute;display:grid;color:var(--rule);font-size:13px;font-weight:500;line-height:1;pointer-events:none}
+.ban .f{left:clamp(17px,3.6%,26px);right:clamp(17px,3.6%,26px);top:3px;grid-template-columns:repeat(9,1fr);text-align:center}
+.ban .r{top:clamp(17px,3.6%,26px);bottom:clamp(17px,3.6%,26px);right:2px;width:14px;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center}
+.k{display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
+.k text{font:62px "Yuji Boku","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;text-anchor:middle;fill:#1d130a}
+.k text.h{font:800 50px Hahmlet,"Nanum Myeongjo",serif}.k text.h2{font:800 36px Hahmlet,"Nanum Myeongjo",serif}
+.k .pro{fill:#b4200f}
+.ask{position:absolute;z-index:5;display:flex;gap:4px;padding:6px;background:#1d130a;border-radius:8px;translate:-50% 0}
+.ask button{width:74px;height:92px;padding:4px 4px 0;background:var(--board);color:#1d130a;font-size:14px;line-height:1.2}
+.ask svg{height:58px}
+
+.say{min-height:52px;padding:10px 14px;background:var(--paper);border-radius:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.say p{margin:0;flex:1 1 220px}
+.say button{background:var(--soft)}.say button.go{background:var(--heri)}
+.say.end{background:var(--heri);color:var(--onheri)}.say.end button{color:var(--ink)}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.acts button{padding:0 4px}
+
+.talk{display:grid;gap:14px;align-content:start}
+.card{background:var(--paper);border-radius:6px;padding:14px 16px;display:grid;gap:10px}
+.card h2{font-size:20px;font-weight:800}
+.card header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+#log{height:300px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+#log p{margin:0;max-width:92%;overflow-wrap:anywhere;white-space:pre-wrap}
+#log .claude,#log .engine{align-self:flex-start;background:var(--soft);padding:8px 12px;border-radius:2px 10px 10px 10px}
+#log .me{align-self:flex-end;background:var(--heri);color:var(--onheri);padding:8px 12px;border-radius:10px 2px 10px 10px}
+#log .sys{font-size:14px;align-self:center;text-align:center}
+#log small{display:block;font-size:13px;font-weight:700}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:var(--paper)}
+#kifu{height:176px;overflow-y:auto;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:0 6px;align-content:start}
+#kifu button{width:100%;min-height:34px;padding:0 6px;background:none;text-align:left;font-weight:400;white-space:nowrap;display:flex;align-items:center;gap:8px}
+#kifu button span{min-width:2em;text-align:right;opacity:.75}
+#kifu button[aria-current=true]{background:var(--heri);color:var(--onheri)}
+.nav{display:flex;gap:6px}.nav button{background:var(--soft);min-width:44px;padding:0 10px}
+
+.guide{max-width:1240px;margin:auto;display:grid;gap:22px}
+.guide h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+.koma{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.koma article{background:var(--paper);border-radius:6px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-content:start}
+.koma h3{grid-column:1/-1;font-size:18px;font-weight:800}
+.koma p{grid-column:1/-1;margin:0;font-size:15px}
+.koma p.beside{grid-column:2;align-self:center}
+.koma figure{margin:0}.koma figcaption{font-size:14px;text-align:center;padding-top:4px}
+.mini{display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border:1px solid var(--rule)}
+.mini span{aspect-ratio:1;display:grid;place-items:center;outline:.5px solid rgb(42 23 6/.45);position:relative}
+.mini .k{position:absolute;inset:4%;width:92%;height:92%}
+.mini .st::after{content:"";width:42%;aspect-ratio:1;border-radius:50%;background:var(--mark)}
+.mini .sl::after{content:"";width:62%;height:62%;border:3px solid var(--mark);border-radius:50%}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 34px;margin:0}
+.rules div{border-top:2px solid var(--heri);padding:10px 0 18px}
+.rules dt{font:800 18px Hahmlet,serif}.rules dd{margin:4px 0 0}
+
+dialog{border:0;border-radius:8px;padding:0;width:min(94vw,470px);background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:rgb(10 20 14/.6)}
+dialog h2{padding:16px 20px;font-size:24px}
+dialog .in{padding:18px 20px;display:grid;gap:16px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+legend,.t{display:block;font-weight:700;padding:0;margin-bottom:6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:6px;background:var(--soft);cursor:pointer}
+.opt input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--heri2);flex:none}
+.opt span{font-size:14px;display:block}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:0 8px}
+@media(max-width:600px){.who{width:74px}.dai button{width:36px;height:44px}.seat{min-height:54px}.dai{min-height:52px}#log{height:240px}claude-header{padding-inline:10px;gap:8px}claude-header h1{font-size:20px;padding-right:4px}.seg{padding:2px}.seg button{padding:0 8px}.mat{padding-inline:10px}.ban .r{right:1px}}
+@media(min-width:680px){
+ .table{grid-template-columns:98px minmax(0,1fr) 98px;width:min(100%,calc((100dvh - 268px)*.93 + 216px),900px);min-width:min(100%,600px)}
+ .table>*{grid-column:2}
+ .seat{flex-direction:column;align-items:stretch;grid-row:1}.foe{grid-column:1;align-self:start}.own{grid-column:3;align-self:end;margin-bottom:22px;flex-direction:column-reverse}
+ .who{width:auto}.dai{flex:none;min-height:166px;align-content:flex-start;padding:7px}.ban{grid-row:1}
+}
+@media(min-width:1000px){.play{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}#log{height:clamp(200px,calc(100dvh - 530px),460px)}}
+</style>
+</head>
+<body>
+<claude-header class="heri">
+  <h1>Claude와 쇼기</h1>
+  <div class="seg" role="group" aria-label="기물 글자"><button id="kan" aria-pressed="true">한자</button><button id="han" aria-pressed="false">한글</button></div>
+  <div class="seg"><button id="snd" aria-pressed="true">소리</button></div>
+</claude-header>
+
+<main>
+<section class="mat">
+  <div class="play">
+    <div class="table">
+      <div class="seat foe"><div class="who" id="who1"></div><div class="dai" id="dai1"></div></div>
+      <div class="ban"><div class="f" id="files" aria-hidden="true"></div><div class="r" id="ranks" aria-hidden="true"></div><div class="grid" id="grid" role="group" aria-label="쇼기판"></div></div>
+      <div class="seat own"><div class="who" id="who0"></div><div class="dai" id="dai0"></div></div>
+      <div class="say" id="say" role="status" aria-live="polite"></div>
+      <div class="acts"><button id="new" class="go">새 대국</button><button id="undo">무르기</button><button id="hint">힌트</button><button id="quit">기권</button></div>
+    </div>
+    <div class="talk">
+      <section class="card">
+        <header><h2>대화</h2><span id="mode"></span></header>
+        <div id="log" tabindex="0" aria-label="대화 기록"></div>
+        <form id="chat"><input type="text" id="q" maxlength="500" autocomplete="off" placeholder="이 수의 의도는? 내 약점은?" aria-label="Claude에게 질문"><button class="go" id="send">묻기</button></form>
+      </section>
+      <section class="card">
+        <header><h2>기보</h2><div class="nav"><button id="first" aria-label="처음 국면">처음</button><button id="prev" aria-label="한 수 앞으로 돌아가기">이전</button><button id="next" aria-label="다음 수">다음</button><button id="copy">복사</button></div></header>
+        <ol id="kifu"></ol>
+      </section>
+    </div>
+  </div>
+</section>
+
+<div class="heri" style="height:26px"></div>
+<section class="mat turned">
+  <div class="guide">
+    <h2>기물 움직임</h2>
+    <div class="koma" id="koma"></div>
+    <h2>한국 장기와 다른 규칙</h2>
+    <dl class="rules">
+      <div><dt>손기물</dt><dd>잡은 기물은 내 것이 된다. 내 차례에 움직이는 대신 빈칸에 놓을 수 있고, 놓을 때는 늘 승격 전 모습이다.</dd></div>
+      <div><dt>승격</dt><dd>상대 쪽 세 줄에 들어가거나, 그 안에서 움직이거나, 나올 때 뒤집을 수 있다. 더 갈 곳이 없어지는 보·향차·계마는 반드시 승격한다.</dd></div>
+      <div><dt>이보(二歩) 금지</dt><dd>승격하지 않은 내 보가 있는 세로줄에는 보를 또 놓을 수 없다.</dd></div>
+      <div><dt>타보외통(打ち歩詰め) 금지</dt><dd>보를 놓는 수로 바로 외통을 만들 수 없다. 판 위의 보를 밀어서 외통을 만드는 것은 된다.</dd></div>
+      <div><dt>천일수(千日手)</dt><dd>판, 손기물, 차례가 모두 같은 국면이 네 번 나오면 무승부다. 한쪽이 계속 장군을 불러서 생겼다면 부른 쪽이 진다.</dd></div>
+      <div><dt>입옥 선언</dt><dd>왕이 상대 쪽 세 줄에 들어가고, 왕을 뺀 내 기물 10개 이상이 그 안에 있고, 장군이 아니며, 점수(비차·각행 5점, 나머지 1점, 세 줄 안의 기물과 손기물만)가 선수 28점·후수 27점 이상이면 선언해서 이긴다. 평수 대국에서 조건이 되면 버튼이 나온다.</dd></div>
+    </dl>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt" class="heri">새 대국</h2>
+  <form method="dialog" class="in" id="setup" style="display:grid">
+    <fieldset><legend>상대</legend>
+      <label class="opt"><input type="radio" name="opp" id="o1" value="assist"><div>Claude, 엔진 검토 포함<span>엔진이 추린 후보 중에서 Claude가 고르고 이유를 말한다. 큰 실수가 적다.</span></div></label>
+      <label class="opt"><input type="radio" name="opp" id="o2" value="solo"><div>Claude 혼자<span>엔진 도움 없이 Claude가 판만 보고 고른다. 큰 실수가 나올 수 있다.</span></div></label>
+      <label class="opt"><input type="radio" name="opp" id="o3" value="engine"><div>엔진만<span>Claude를 부르지 않는다. 응답이 빠르고 사용량이 들지 않는다.</span></div></label>
+    </fieldset>
+    <div class="row">
+      <label><span class="t">난이도</span><select id="lv"></select></label>
+      <label><span class="t">내 자리</span><select id="me"><option value="0">선수(▲)</option><option value="1">후수(△)</option><option value="r">무작위</option></select></label>
+    </div>
+    <label><span class="t">기물 떼기</span><select id="hc"></select></label>
+    <p id="note" style="margin:0;font-size:15px"></p>
+    <div class="row"><button type="button" id="cancel" style="background:var(--soft)">취소</button><button type="submit" class="go" id="start">대국 시작</button></div>
+  </form>
+</dialog>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), core = ShogiCore(), KEY = 'shogi-v1';
+const KAN = ' 歩香桂銀金角飛玉と杏圭全 馬龍', KNAME = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '玉', 'と', '成香', '成桂', '成銀', '', '馬', '龍'];
+const HAN = ['', '보', '향', '계', '은', '금', '각', '비', '왕', '토', '성향', '성계', '성은', '', '용마', '용왕'];
+const FULL = ['', '보병', '향차', '계마', '은장', '금장', '각행', '비차', '왕', '토금(승격한 보)', '성향(승격한 향차)', '성계(승격한 계마)', '성은(승격한 은장)', '', '용마(승격한 각행)', '용왕(승격한 비차)'];
+const DESC = ['', '앞으로 한 칸.', '앞으로 막힐 때까지. 뒤로 못 간다.', '앞으로 두 칸, 옆으로 한 칸. 기물을 뛰어넘는다.', '앞 세 방향과 뒤쪽 대각선 한 칸.', '앞 세 방향, 양옆, 바로 뒤 한 칸.', '대각선으로 막힐 때까지.', '가로세로로 막힐 때까지.', '모든 방향 한 칸. 잡히면 진다.', '금장처럼 움직인다.', '금장처럼 움직인다.', '금장처럼 움직인다.', '금장처럼 움직인다.', '', '각행에 가로세로 한 칸이 더해진다.', '비차에 대각선 한 칸이 더해진다.'];
+const RANK = '一二三四五六七八九', WIDE = '１２３４５６７８９', SIZE = [0, .82, .87, .87, .92, .92, .97, .97, 1];
+const HCAP = [
+  ['없음(평수)', core.START, '平手', ''],
+  ['향차 1개', 'lnsgkgsn1/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '香落ち', '왼쪽 향차를'],
+  ['각행', 'lnsgkgsnl/1r7/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '角落ち', '각행을'],
+  ['비차', 'lnsgkgsnl/7b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '飛車落ち', '비차를'],
+  ['2장: 비차, 각행', 'lnsgkgsnl/9/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '二枚落ち', '비차와 각행을'],
+  ['4장: 비차, 각행, 향차 둘', '1nsgkgsn1/9/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '四枚落ち', '비차, 각행, 향차 둘을'],
+  ['6장: 비차, 각행, 향차 둘, 계마 둘', '2sgkgs2/9/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1', '六枚落ち', '비차, 각행, 향차 둘, 계마 둘을']];
+
+// ---------- 상태 ----------
+// moves: USI 문자열 목록, by: 각 수를 누가 골랐나(me/claude/engine), ev: 그 수를 둔 뒤 내 기준 형세(있을 때만)
+const fresh = o => Object.assign({ v: 1, opp: 'assist', lv: 1, me: 0, hc: 0, moves: [], by: [], ev: [], log: [], end: null }, o);
+let G = fresh(), ui = { hangul: false, sound: true }, view = 0, sel = null, ask = null, hint = null, busy = null, notice = null, sample = null, asking = null, claudeOff = false, labels = [], epoch = 0;
+const sideName = s => (s ? '△' : '▲') + (G.hc ? (s ? '상수' : '하수') : (s ? '후수' : '선수'));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ G, ui })); } catch { /* 저장소가 막힌 환경 */ } };
+const opp = () => claudeOff ? 'engine' : G.opp;                 // Claude를 못 부르는 동안은 엔진이 상대한다
+const live = () => view === G.moves.length;
+
+// ---------- 기물 그림 ----------
+const SHAPE = 'M50 5L80 20L93 105H7L20 20Z';
+function koma(p, up) {
+  const t = p & 15, base = t > 8 ? t - 8 : t, z = SIZE[base], pro = t > 8 ? ' pro' : '', rot = up ? ' transform="rotate(180 50 55)"' : '';
+  const word = ui.hangul ? HAN[t] : t === 8 && p > 16 ? '王' : KAN[t];
+  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="58">${word[0]}</text><text class="h2${pro}" x="50" y="94">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="82">${word}</text>` : `<text class="${pro}" x="50" y="84">${word}</text>`;
+  return `<svg class="k" viewBox="0 0 100 112" aria-hidden="true"><g transform="translate(${50 - 50 * z} ${57 - 57 * z}) scale(${z})"><g transform="translate(5 6)"><path d="${SHAPE}"${rot} fill="rgb(50 25 0/.38)"/></g><g${rot}><path d="${SHAPE}" fill="var(--koma)"/><path d="M8.5 97H91.5L93 105H7Z" fill="var(--foot)"/><path d="M20 20L50 5L80 20" fill="none" stroke="var(--shine)" stroke-width="3"/><path d="${SHAPE}" fill="none" stroke="#7a4d17" stroke-width="1.5"/>${txt}</g></g></svg>`;
+}
+
+// ---------- 표기 ----------
+function label(m, prev) {
+  const i = core.info(m), t = i.piece & 15, mark = core.turn() ? '△' : '▲', same = prev && prev[0] === i.to[0] && prev[1] === i.to[1];
+  const f = 9 - i.to[1], r = i.to[0], src = i.from ? `(${9 - i.from[1]}${i.from[0] + 1})` : '';
+  const optional = i.from && !i.pro && t < 8 && t !== 5 && core.legal().includes(m | 1 << 16);
+  return {
+    kan: mark + (same ? '同' : f + RANK[r]) + KNAME[t] + (i.drop ? '打' : i.pro ? '成' : optional ? '不成' : '') + src,
+    han: mark + (same ? '동' : '' + f + (r + 1)) + HAN[t] + (i.drop ? '타' : i.pro ? '승격' : optional ? '불성' : '') + src,
+    kif: (same ? '同　' : WIDE[f - 1] + RANK[r]) + KNAME[t] + (i.drop ? '打' : i.pro ? '成' : '') + src,
+    to: i.to, from: i.from
+  };
+}
+const nm = l => ui.hangul ? l.han : l.kan;
+function replay() {                                       // 기보 전체를 다시 두며 표기를 만든다
+  core.load(HCAP[G.hc][1]); labels = []; let prev = null;
+  for (const u of G.moves) { const m = core.parse(u), l = label(m, prev); labels.push(l); prev = l.to; core.play(m); }
+}
+function lineText(pv) {                                   // 현재 국면(core)에서 이어지는 예상 수순을 한글 표기로
+  const out = []; let prev = labels.length ? labels[labels.length - 1].to : null;
+  for (const u of pv) { const m = core.parse(u); if (!m) break; const l = label(m, prev); out.push(l.han); prev = l.to; core.play(m); }
+  core.load(HCAP[G.hc][1], G.moves);
+  return out.join(' ');
+}
+
+// ---------- 그리기 ----------
+const cells = [];
+for (let i = 0; i < 81; i++) {
+  const b = document.createElement('button'); b.type = 'button'; b.tabIndex = i === 76 ? 0 : -1; b.id = 'c' + i;
+  if ([20, 23, 47, 50].includes(i)) b.classList.add('star');
+  b.onclick = () => tapCell(i);
+  b.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key], j = i + d; if (!d || j < 0 || j > 80 || Math.abs(d) === 1 && (i / 9 | 0) !== (j / 9 | 0)) return; e.preventDefault(); b.tabIndex = -1; cells[j].tabIndex = 0; cells[j].focus(); };
+  $('grid').append(b); cells.push(b);
+}
+const rc = i => G.me ? [8 - (i / 9 | 0), 8 - i % 9] : [i / 9 | 0, i % 9], ix = (r, c) => G.me ? (8 - r) * 9 + 8 - c : r * 9 + c;
+const targets = () => !sel ? [] : core.legal().filter(m => { const i = core.info(m); return sel.drop ? i.drop === sel.drop : i.from && i.from[0] === sel.r && i.from[1] === sel.c; });
+const myTurn = () => live() && !G.end && !busy && !notice && core.turn() === G.me;
+
+function render() {
+  core.load(HCAP[G.hc][1], G.moves.slice(0, view));
+  const can = myTurn(), ts = can ? targets().map(core.info) : [], last = view ? labels[view - 1] : null;
+  const chk = core.inCheck() ? core.kingAt(core.turn()) : null, hi = hint && live() ? core.info(core.parse(hint.usi)) : null;
+  cells.forEach((b, i) => {
+    const [r, c] = rc(i), p = core.at(r, c), mine = p && p >> 4 === G.me, is = a => a && a[0] === r && a[1] === c, tg = ts.find(t => is(t.to));
+    const html = p ? koma(p, !mine) : ''; if (b._h !== html) { b.innerHTML = html; b._h = html; }
+    b.className = [i % 9 % 3 === 2 && i % 9 < 8 && [2, 5].includes(i / 9 | 0) ? 'star' : '', mine && can ? 'mine' : '', last && is(last.to) ? 'last' : '', last && is(last.from) ? 'from' : '', sel && !sel.drop && sel.r === r && sel.c === c ? 'sel' : '', tg ? 'can' + (p ? ' cap' : '') : '', chk && chk.r === r && chk.c === c ? 'check' : '', hi && (is(hi.to) || is(hi.from)) ? 'hint' : ''].join(' ');
+    b.ariaLabel = `${9 - c}${r + 1} ${p ? (mine ? '내 ' : '상대 ') + FULL[p & 15] : '빈칸'}${tg ? ', 갈 수 있음' : ''}`;
+  });
+  $('files').innerHTML = [...Array(9)].map((_, i) => `<span>${G.me ? i + 1 : 9 - i}</span>`).join('');
+  $('ranks').innerHTML = [...Array(9)].map((_, i) => `<span>${ui.hangul ? (G.me ? 9 - i : i + 1) : RANK[G.me ? 8 - i : i]}</span>`).join('');
+  for (const mine of [1, 0]) {
+    const side = mine ? G.me : 1 - G.me, h = core.hand(side), box = $(mine ? 'dai0' : 'dai1');
+    box.replaceChildren(...[7, 6, 5, 4, 3, 2, 1].filter(t => h[t]).map(t => {
+      const b = document.createElement('button'); b.type = 'button'; b.innerHTML = koma(t + side * 16, !mine) + (h[t] > 1 ? `<i>${h[t]}</i>` : '');
+      b.ariaLabel = `${mine ? '내' : '상대'} 손기물 ${FULL[t]} ${h[t]}개`; b.disabled = !mine;
+      b.className = mine ? 'mine' + (sel && sel.drop === t ? ' sel' : '') + (hi && hi.drop === t ? ' hint' : '') : '';
+      b.onclick = () => { if (!myTurn()) return; sel = sel && sel.drop === t ? null : { drop: t }; ask = null; render(); };
+      return b;
+    }));
+    if (!box.children.length) box.innerHTML = '<span class="none">손기물 없음</span>';
+    const on = !G.end && core.turn() === side;
+    $(mine ? 'who0' : 'who1').innerHTML = `<b>${mine ? '나' : opp() === 'engine' ? '엔진' : 'Claude'}</b><span>${sideName(side)}${on ? ', 차례' : ''}</span>`;
+  }
+  $('kifu').replaceChildren(...labels.map((l, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span');
+    n.textContent = i + 1; b.append(n, nm(l)); b.setAttribute('aria-current', view === i + 1); b.onclick = () => go(i + 1); li.append(b); return li;
+  }));
+  const cur = $('kifu').querySelector('[aria-current=true]'); if (cur) $('kifu').scrollTop = cur.offsetTop - $('kifu').offsetTop - 70;
+  $('first').disabled = $('prev').disabled = !view; $('next').disabled = live(); $('copy').disabled = !G.moves.length;
+  $('undo').disabled = !G.by.includes('me'); $('hint').disabled = !myTurn(); $('quit').disabled = !!G.end || !G.moves.length;
+  $('mode').textContent = `${{ assist: 'Claude, 엔진 검토', solo: 'Claude 혼자', engine: '엔진만' }[opp()]}, ${core.LEVELS[G.lv].name}`;
+  $('q').disabled = $('send').disabled = !sample || claudeOff;
+  $('kan').setAttribute('aria-pressed', !ui.hangul); $('han').setAttribute('aria-pressed', ui.hangul); $('snd').setAttribute('aria-pressed', ui.sound);
+  drawAsk(); say(can);
+}
+function drawAsk() {                                      // 승격 선택 상자
+  document.querySelector('.ask')?.remove();
+  if (!ask) return;
+  const box = document.createElement('div'), i = ix(...ask.to), col = i % 9, row = i / 9 | 0;
+  box.className = 'ask'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '승격 선택');
+  box.style.left = `clamp(84px,${(col + .5) / 9 * 100}%,calc(100% - 84px))`;
+  if (row < 5) box.style.top = `${(row + 1) / 9 * 100}%`; else box.style.bottom = `${(9 - row) / 9 * 100}%`;
+  for (const [m, p, t] of [[ask.m | 1 << 16, ask.piece + 8, '승격'], [ask.m, ask.piece, '그대로']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = koma(p, false) + t; b.onclick = () => { ask = null; mine(m); }; box.append(b);
+  }
+  $('grid').append(box); box.firstChild.focus();
+}
+function say(can) {
+  const el = $('say'), p = document.createElement('p'), bs = [], add = (t, f, go) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; if (go) b.className = 'go'; bs.push(b); };
+  el.classList.toggle('end', !!G.end && live());
+  if (!live()) { p.textContent = `${view}수까지의 국면을 보는 중.`; add('현재 국면으로', () => go(G.moves.length), true); }
+  else if (G.end) { p.textContent = G.end.text; if (sample && !claudeOff) add('복기 부탁하기', () => talk('이 대국을 복기해줘. 형세가 크게 바뀐 수와 그때 두었어야 할 방향을 알려줘.')); }
+  else if (notice) { p.textContent = notice.text; if (notice.retry) add(notice.retry, () => { notice = null; reply(true); }, true); if (notice.engine) add('엔진이 이 수를 두기', () => { notice = null; reply(false, true); }); }
+  else if (busy) { p.innerHTML = `${busy.who}가 생각하는 중 <span id="sec"></span>`; if (busy.who === 'Claude') add('엔진이 대신 두기', () => reply(false, true)); }
+  else if (ask) p.textContent = '승격할지 고르세요.';
+  else if (sel) { const t = sel.drop || core.at(sel.r, sel.c) & 15; p.textContent = `${FULL[t]}: ${DESC[t]}` + (sel.drop ? ' 놓을 칸을 고르세요.' : targets().length ? '' : ' 지금은 움직일 수 없습니다.'); }
+  else if (hint) p.textContent = hint.text;
+  else if (can) { p.textContent = core.inCheck() ? '장군입니다. 왕을 피하거나 막거나, 장군 부른 기물을 잡으세요.' : '내 차례입니다. 움직일 기물이나 손기물을 고르세요.'; if (!G.hc && core.declaration().ok) add('입옥 선언', () => finish(G.me, '입옥 선언으로 승리했습니다.'), true); }
+  el.replaceChildren(p, ...bs);
+}
+setInterval(() => { const s = $('sec'); if (s && busy) s.textContent = Math.round((Date.now() - busy.t0) / 1000) + '초'; }, 500);
+
+function drawLog() {
+  const names = { claude: 'Claude', engine: '엔진' };
+  $('log').replaceChildren(...G.log.map(x => { const p = document.createElement('p'); p.className = x.who; if (names[x.who]) { const s = document.createElement('small'); s.textContent = names[x.who] + (x.at ? `, ${x.at}수 ${labels[x.at - 1] ? nm(labels[x.at - 1]) : ''}` : ''); p.append(s); } p.append(x.text); return p; }));
+  $('log').scrollTop = 1e6;
+}
+const post = (who, text, at) => { const x = { who, text, at }; G.log.push(x); if (G.log.length > 300) G.log.shift(); drawLog(); return x; };
+
+// ---------- 진행 ----------
+let audio;
+function clack() {                                        // 기물 놓는 소리를 짧은 잡음으로 만든다
+  if (!ui.sound) return;
+  try {
+    audio ||= new AudioContext(); const n = audio.sampleRate * .06, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 9);
+    const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4; g.gain.value = .9; s.buffer = buf; s.connect(f).connect(g).connect(audio.destination); s.start();
+  } catch { /* 소리를 못 내도 대국은 계속된다 */ }
+}
+function commit(u, who, ev) {
+  G.moves.push(u); G.by.push(who); if (ev !== undefined) G.ev[G.moves.length - 1] = ev;
+  replay(); view = G.moves.length; sel = ask = hint = null; clack();
+  const t = core.turn(), rep = core.repetition();
+  if (rep !== null) finish(rep === 'draw' ? null : rep ^ 1, rep === 'draw' ? '천일수로 무승부입니다.' : `연속 장군 천일수입니다. ${rep === G.me ? '장군을 계속 부른 내가 졌습니다.' : '장군을 계속 부른 상대가 졌습니다.'}`);
+  else if (!core.legal().length) finish(t ^ 1, `${core.inCheck() ? '외통' : '둘 수 있는 수 없음'}. ${G.moves.length}수 만에 ${t === G.me ? '졌습니다.' : '이겼습니다.'}`);
+  else if (G.moves.length >= 500) finish(null, '500수에 이르러 무승부입니다.');
+  save();
+}
+function finish(win, text) { stopThinking(); notice = null; G.end = { win, text }; sel = ask = hint = null; post('sys', text); save(); render(); }
+function slide(l, p) {                                    // 상대 기물이 출발칸에서 미끄러져 온다
+  if (!l.from || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const a = cells[ix(...l.from)].getBoundingClientRect(), to = cells[ix(...l.to)], b = to.getBoundingClientRect();
+  to.style.zIndex = 3; const an = to.firstElementChild?.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); if (an) an.onfinish = () => to.style.zIndex = '';
+}
+function mine(m) { commit(core.usi(m), 'me'); render(); if (!G.end) reply(); }
+function tapCell(i) {
+  if (!myTurn()) return;
+  const [r, c] = rc(i), p = core.at(r, c);
+  if (ask) { ask = null; sel = null; return render(); }
+  const ms = targets().filter(m => { const t = core.info(m).to; return t[0] === r && t[1] === c; });
+  if (ms.length > 1) { ask = { m: ms[0] & 0xffff, to: [r, c], piece: core.info(ms[0]).piece }; return render(); }
+  if (ms.length) return mine(ms[0]);
+  sel = p && p >> 4 === G.me && !(sel && sel.r === r && sel.c === c) ? { r, c } : null; hint = null; render();
+}
+function go(n) { view = Math.max(0, Math.min(G.moves.length, n)); sel = ask = null; render(); }
+
+// ---------- 엔진(Web Worker) ----------
+let worker, seq = 0; const waiting = new Map();
+try {
+  worker = new Worker(URL.createObjectURL(new Blob([`const core=(${ShogiCore})();onmessage=e=>{const{id,sfen,moves,opts}=e.data;core.load(sfen,moves);postMessage({id,r:core.think(opts)})}`], { type: 'text/javascript' })));
+  worker.onmessage = e => { waiting.get(e.data.id)?.(e.data.r); waiting.delete(e.data.id); };
+  worker.onerror = () => { worker = null; for (const f of waiting.values()) f(null); waiting.clear(); };
+} catch { worker = null; }
+async function think(opts) {
+  const start = HCAP[G.hc][1], moves = [...G.moves];
+  if (worker) { const r = await new Promise(ok => { const id = ++seq; waiting.set(id, ok); worker.postMessage({ id, sfen: start, moves, opts }); }); if (r) return r; }
+  await new Promise(r => setTimeout(r, 30)); core.load(start, moves); return core.think({ ...opts, time: Math.min(opts.time, 1200) });
+}
+
+// ---------- Claude ----------
+function boardText() {
+  const rows = ['  9  8  7  6  5  4  3  2  1'];
+  for (let r = 0; r < 9; r++) rows.push([...Array(9)].map((_, c) => { const p = core.at(r, c); return p ? (p > 16 ? 'v' : ' ') + KAN[p & 15] : ' ・'; }).join('') + ' ' + (r + 1));
+  const h = s => [7, 6, 5, 4, 3, 2, 1].filter(t => core.hand(s)[t]).map(t => HAN[t] + core.hand(s)[t]).join(' ') || '없음';
+  return `${rows.join('\n')}\n(v가 붙은 기물은 △ 후수, 아래로 전진. 杏圭全と馬龍은 승격한 향·계·은·보·각·비)\n▲ 손기물: ${h(0)}\n△ 손기물: ${h(1)}\nSFEN: ${core.sfen()}\n${core.inCheck() ? `지금 ${core.turn() ? '△' : '▲'}가 장군에 걸려 있다.` : '장군 상태가 아니다.'}`;
+}
+const evText = v => Math.abs(v) > core.MATE - 500 ? (v > 0 ? '외통 승리 수순' : '외통 패배 수순') : (v > 0 ? '+' : '') + (v / 100).toFixed(1);
+const VOICE = '한국어로 쓴다. 칭찬, 감탄, 격려, 이모지 없이 사실과 근거만 쓴다. 기물은 보·향차·계마·은장·금장·각행·비차·왕으로 부르고, 칸은 "76"처럼 세로줄과 가로줄 숫자로 쓴다. 판에 없는 기물이나 불가능한 수를 말하지 않는다. 확실하지 않은 판단은 확실하지 않다고 쓴다.';
+function movePrompt(cands) {
+  const me = 1 - G.me, mk = me ? '△' : '▲', n = G.moves.length;
+  const list = cands ? cands.map(c => `${c.usi} = ${lineText([c.usi])} | 평가 ${evText(c.score)} | 예상 수순 ${lineText(c.pv)}`).join('\n') : core.legal().map(m => core.usi(m)).join(' ');
+  return `너는 쇼기(일본 장기)를 두는 Claude다. 너는 ${mk}, 상대인 사용자는 ${me ? '▲' : '△'}다. 이제 네 차례다.${G.hc ? ` 기물 떼기 대국이고 △가 ${HCAP[G.hc][3]} 뗐다.` : ''}
+난이도: ${core.LEVELS[G.lv].name}
+
+${boardText()}
+
+최근 수순(${n}수까지, 괄호는 출발칸): ${labels.slice(-10).map(l => l.han).join(' ') || '없음'}
+
+${cands ? `탐색 엔진이 추린 후보수(평가는 네 기준, 보 1개가 1.0):\n${list}\n\n이 후보 중 하나를 골라라. 평가 차이가 작으면 네가 두고 싶은 구상에 맞는 수를 고르면 된다.` : `둘 수 있는 모든 수(USI 표기. 7g7f = 77에서 76으로, a~i가 1~9번 가로줄, 끝의 +는 승격, P*5e = 55에 보 놓기):\n${list}\n\n이 목록에서 하나를 골라라. 상대가 다음에 잡을 수 있는 기물, 장군, 공짜로 잡히는 칸을 먼저 확인하라.`}
+
+comment에는 이 수를 고른 이유를 1~2문장으로 쓴다. 사용자의 직전 수에 뚜렷한 약점이 있으면 그것을 먼저 짚는다. ${G.lv < 2 ? '사용자가 배우는 중이니 다음에 노리는 것도 밝힌다.' : '다음에 노리는 것은 밝히지 않는다.'} ${VOICE}
+다음 JSON만 답하라: {"move":"고른 수의 USI","comment":"이유"}`;
+}
+const FAIL = { rate_limited: 'Claude 사용량 한도나 호출 빈도 제한에 걸렸습니다.', session_expired: 'Claude 로그인이 만료됐습니다. 다시 로그인한 뒤 시도하세요.', not_granted: '이 페이지의 Claude 사용이 허용되지 않았습니다.', invalid_json: 'Claude의 답을 수로 읽지 못했습니다.' };
+const GONE = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+function failed(e) {
+  if (GONE.includes(e?.code)) { claudeOff = true; return { text: `${FAIL[e.code] || '이 계정에서는 Claude를 부를 수 없습니다.'} 엔진과 계속 두거나, 페이지를 새로 열어 다시 시도할 수 있습니다.`, engine: true }; }
+  return { text: FAIL[e?.code] || 'Claude 호출이 실패했습니다.', retry: '다시 시도', engine: true };
+}
+function stopThinking() { epoch++; busy?.ctl?.abort(); busy = null; }
+
+// 상대 차례 진행. again: 캐시 없이 다시 묻기, engineOnly: 이번 수만 엔진이 결정
+async function reply(again, engineOnly) {
+  stopThinking();
+  core.load(HCAP[G.hc][1], G.moves);
+  if (!G.hc && core.declaration().ok) return finish(1 - G.me, '상대가 입옥 선언으로 이겼습니다.');
+  const my = epoch, lv = core.LEVELS[G.lv], ctl = new AbortController(), t0 = Date.now();
+  busy = { who: engineOnly || opp() === 'engine' ? '엔진' : 'Claude', t0, ctl }; render();
+  if (!sample && !engineOnly && opp() !== 'engine') { await asking; if (my !== epoch) return; }   // 연결 확인이 끝날 때까지 기다린다
+  const byEngine = engineOnly || opp() === 'engine'; busy.who = byEngine ? '엔진' : 'Claude';
+  let u, text, who = 'engine', ev;
+  try {
+    const cands = byEngine || G.opp === 'assist' ? (await think(lv)).cands : null;
+    if (my !== epoch) return;
+    core.load(HCAP[G.hc][1], G.moves);
+    if (cands) ev = -cands[0].score;
+    if (byEngine) { const c = core.pick(cands, lv.margin, Math.random); u = c.usi; if (opp() !== 'engine') text = '이 수는 Claude가 아니라 엔진이 골랐습니다.'; }
+    else {
+      const ans = await sample.json(movePrompt(cands), { signal: ctl.signal, ...(again ? { cache: false } : {}) });
+      if (my !== epoch) return;
+      core.load(HCAP[G.hc][1], G.moves);                  // 기다리는 동안 기보를 넘겨 봤을 수 있다
+      u = String(ans?.move ?? '').trim();
+      const ok = cands ? cands.some(c => c.usi === u) : core.parse(u);
+      if (!ok) { busy = null; notice = { text: `Claude가 둘 수 없는 수(${u.slice(0, 12) || '빈 답'})를 골랐습니다.`, retry: '다시 고르게 하기', engine: true }; return render(); }
+      if (cands) ev = -cands.find(c => c.usi === u).score;
+      who = 'claude'; text = String(ans.comment ?? '').trim().slice(0, 600);
+    }
+  } catch (e) {
+    if (my !== epoch) return;
+    busy = null; notice = failed(e); return render();
+  }
+  const wait = 450 - (Date.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  if (my !== epoch) return;
+  busy = null; commit(u, who, ev);
+  if (text) { const x = { who, text, at: G.moves.length }; G.end ? G.log.splice(-1, 0, x) : G.log.push(x); }
+  drawLog(); save(); render(); slide(labels[labels.length - 1]);
+}
+
+let talking = null;
+async function talk(q) {
+  if (!sample || claudeOff || talking) return;
+  post('me', q); const out = post('claude', '생각하는 중…'); talking = new AbortController(); $('send').textContent = '중지'; save();
+  const game = G; core.load(HCAP[G.hc][1], G.moves);
+  const evs = G.ev.map((v, i) => v == null || !isFinite(v) ? '' : `${i + 1}수 ${evText(v)}`).filter(Boolean).join(', ');
+  let facts = '';
+  try {
+    if (!G.end && core.turn() === G.me && !busy) { const r = await think({ time: 1200, depth: 20, margin: 60, max: 3 }); core.load(HCAP[G.hc][1], G.moves); facts = `\n엔진이 본 사용자의 후보수: ${r.cands.map(c => `${lineText([c.usi])} ${evText(c.score)} (${lineText(c.pv)})`).join(' / ')}`; }
+    const past = G.log.slice(0, -2).filter(x => x.who === 'me' || x.who === 'claude').slice(-8).map(x => ({ role: x.who === 'me' ? 'user' : 'assistant', content: x.text + (x.at ? ` (${x.at}수에 대한 설명)` : '') }));
+    const rules = `너는 사용자와 쇼기(일본 장기)를 두고 있는 Claude다. 너는 ${G.me ? '▲' : '△'}, 사용자는 ${G.me ? '△' : '▲'}다. 사용자의 질문에 4문장 안에서 답한다(복기 요청이면 8문장까지). 마크다운을 쓰지 않는다. ${VOICE}`;
+    const now = `현재 국면(${G.moves.length}수):\n${boardText()}\n전체 수순: ${labels.map((l, i) => i + 1 + l.han).join(' ') || '없음'}\n${evs ? `엔진 형세(사용자 기준, 보 1개가 1.0): ${evs}` : ''}${facts}\n${G.end ? '대국 결과: ' + G.end.text : ''}\n\n사용자의 질문: ${q}`;
+    const r = await sample([{ role: 'user', content: rules }, ...past, { role: 'user', content: now }], { cache: false, signal: talking.signal, onText: ({ text }) => { out.text = text; if (G === game) drawLog(); } });
+    out.text = r.text + (r.truncated ? '\n(답이 길이 제한으로 잘렸습니다.)' : '');
+  } catch (e) { out.text = e?.code === 'cancelled' ? (e.text || '중지했습니다.') : (e?.text ? e.text + '\n' : '') + failed(e).text; }
+  talking = null; $('send').textContent = '묻기'; if (G === game) { drawLog(); save(); } render();
+}
+
+// ---------- 조작 ----------
+$('chat').onsubmit = e => { e.preventDefault(); if (talking) return talking.abort(); const q = $('q').value.trim(); if (q) { $('q').value = ''; talk(q); } };
+$('undo').onclick = () => {                               // 내 마지막 수 직전으로 돌아간다
+  stopThinking(); notice = null; const n = G.by.lastIndexOf('me'); if (n < 0) return;
+  G.moves.length = G.by.length = n; G.ev.length = Math.min(G.ev.length, n); G.end = null; G.log = G.log.filter(x => !(x.at > n)); post('sys', `${n + 1}수부터 물렀습니다.`);
+  sel = ask = hint = null; replay(); view = n; save(); render();
+};
+$('hint').onclick = async () => {
+  stopThinking(); const my = epoch; busy = { who: '엔진', t0: Date.now() }; render();
+  const r = await think({ time: 1500, depth: 20, margin: 0, max: 1 }); if (my !== epoch) return;
+  busy = null; core.load(HCAP[G.hc][1], G.moves); const c = r.cands[0]; sel = null;
+  hint = { usi: c.usi, text: `엔진 추천: ${lineText([c.usi])}. 형세 ${evText(c.score)}(내 기준, 보 1개가 1.0). 예상 수순 ${lineText(c.pv)}` }; render();
+};
+let arm = 0;
+$('quit').onclick = () => { if (Date.now() - arm > 3000) { arm = Date.now(); $('quit').textContent = '정말 기권?'; setTimeout(() => $('quit').textContent = '기권', 3000); return; } arm = 0; $('quit').textContent = '기권'; view = G.moves.length; finish(1 - G.me, `${G.moves.length}수에서 기권했습니다.`); };
+$('first').onclick = () => go(0); $('prev').onclick = () => go(view - 1); $('next').onclick = () => go(view + 1);
+$('kan').onclick = $('han').onclick = e => { ui.hangul = e.target.id === 'han'; save(); render(); drawLog(); guide(); };
+$('snd').onclick = () => { ui.sound = !ui.sound; save(); render(); clack(); };
+$('copy').onclick = async () => {                         // 일본 표준 기보 형식(KIF)
+  const n = [G.hc ? '下手' : '先手', G.hc ? '上手' : '後手'], foe = G.by.includes('claude') ? 'Claude' : 'Engine';
+  const kif = `手合割：${HCAP[G.hc][2]}\n${n[G.me]}：Player\n${n[1 - G.me]}：${foe}\n手数----指手---------消費時間--\n` + labels.map((l, i) => `${String(i + 1).padStart(4)} ${l.kif}`).join('\n') + (G.end && /기권/.test(G.end.text) ? `\n${String(labels.length + 1).padStart(4)} 投了` : '') + '\n';
+  let t = '복사됨'; try { await navigator.clipboard.writeText(kif); } catch { t = '복사 실패'; } $('copy').textContent = t; setTimeout(() => $('copy').textContent = '복사', 1500);
+};
+addEventListener('keydown', e => { if (e.key === 'Escape' && (sel || ask)) { sel = ask = null; render(); } });
+
+$('lv').innerHTML = core.LEVELS.map((l, i) => `<option value="${i}">${l.name}</option>`).join('');
+$('hc').innerHTML = HCAP.map((h, i) => `<option value="${i}">${h[0]}</option>`).join('');
+const F = $('setup');
+F.onchange = () => {
+  const h = +$('hc').value, me = $('me').value, o = F.opp.value === 'engine' ? '엔진' : 'Claude';
+  $('note').textContent = !h ? '선수가 먼저 둔다.' : me === 'r' ? `후수 쪽이 ${HCAP[h][3]} 떼고 먼저 둔다.` : me === '0' ? `${o} 쪽이 ${HCAP[h][3]} 떼고 먼저 둔다. 내가 유리하다.` : `내가 ${HCAP[h][3]} 떼고 먼저 둔다. ${o} 쪽이 유리하다.`;
+};
+$('new').onclick = () => { F.opp.value = !sample || claudeOff ? 'engine' : G.opp; $('o1').disabled = $('o2').disabled = !sample || claudeOff; $('lv').value = G.lv; $('me').value = G.me; $('hc').value = G.hc; F.onchange(); $('dlg').showModal(); };
+$('cancel').onclick = () => $('dlg').close();
+F.onsubmit = e => {
+  e.preventDefault(); $('dlg').close(); stopThinking(); talking?.abort(); notice = null;
+  G = fresh({ opp: F.opp.value, lv: +$('lv').value, me: $('me').value === 'r' ? Math.random() * 2 | 0 : +$('me').value, hc: +$('hc').value });
+  sel = ask = hint = null; view = 0; replay(); post('sys', `${HCAP[G.hc][0]} 대국 시작. 나는 ${sideName(G.me)}.`); save(); render();
+  if (core.turn() !== G.me) reply();
+};
+
+// ---------- 기물 안내 ----------
+function guide() {
+  const mini = p => {
+    const { step, slide } = core.moves(p), at = {};
+    for (const d of step) { const r = Math.round(d / 11), c = d - r * 11; at[(2 + r) * 5 + 2 + c] = 'st'; }
+    for (const d of slide) { const r = Math.round(d / 11), c = d - r * 11; for (const n of [1, 2]) at[(2 + r * n) * 5 + 2 + c * n] = 'sl'; }
+    return `<div class="mini">${[...Array(25)].map((_, i) => `<span class="${at[i] || ''}">${i === 12 ? koma(p, false) : ''}</span>`).join('')}</div>`;
+  };
+  $('koma').innerHTML = [8, 7, 6, 5, 4, 3, 2, 1].map(p => { const up = p < 8 && p !== 5; return `<article><h3>${FULL[p]} <span lang="ja">${KNAME[p]}</span></h3><figure>${mini(p)}<figcaption>${up ? '승격 전' : '승격 없음'}</figcaption></figure>${up ? `<figure>${mini(p + 8)}<figcaption>승격 후</figcaption></figure>` : ''}<p${up ? '' : ' class="beside"'}>${DESC[p]}${up ? ' 승격하면 ' + DESC[p + 8] : ''}</p></article>`; }).join('');
+}
+
+// ---------- 시작 ----------
+function boot(d) {
+  let s = d && d.G ? d : null;
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
+  if (s?.G?.v === 1) { G = fresh(s.G); ui = { ...ui, ...s.ui }; }
+  try { replay(); } catch { G = fresh(); replay(); }       // 저장된 기보가 깨졌으면 새로 시작
+  view = G.moves.length;
+  if (!G.log.length) post('sys', '나는 ▲선수. 판에서 첫 수를 두면 시작합니다.');
+  if (!G.end && core.turn() !== G.me) notice = { text: '상대 차례에서 멈춘 대국입니다.', retry: '이어서 두기' };
+  guide(); drawLog(); render();
+  asking = Promise.resolve(window.claude?.use ? window.claude.use('sample') : null).catch(() => null).then(f => {
+    sample = f;
+    if (!sample) { claudeOff = true; if (G.opp !== 'engine') post('sys', '여기서는 Claude를 부를 수 없어 엔진이 상대합니다. claude.ai에서 이 페이지를 열면 Claude와 둘 수 있습니다.'); }
+    render();
+  });
+}
+window.claude?.hot?.snapshot?.(() => ({ G, ui }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

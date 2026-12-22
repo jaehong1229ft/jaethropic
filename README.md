@@ -26,6 +26,18 @@ cd jaethropic
 2. 수정한 프롬프트를 ChatGPT에 붙여넣어 사용하세요.
 3. 결과를 학습 노트나 과제에 활용하세요.
 
+## 쇼기(일본 장기) 게임
+
+`shogi/` 폴더에 Claude를 상대로 두는 쇼기 게임이 있습니다.
+
+- `shogi/index.html`: 화면과 진행. 브라우저로 열면 바로 실행됩니다. 로컬에서 열면 내장 엔진이 상대하고, claude.ai에 게시한 페이지에서는 Claude가 상대합니다.
+- `shogi/engine.js`: 규칙 판정과 수 탐색. 외부 라이브러리를 쓰지 않습니다.
+- `shogi/tests/`: 규칙 시험, `python-shogi`와의 대조, 난이도 측정, 브라우저 시험.
+
+```bash
+node --test shogi/tests/rules.test.js
+```
+
 ## 라이선스
 
 MIT License

@@ -1,5 +1,32 @@
 // 쇼기 판과 말. 판·기물 그림은 따로 만든 "Clawd와 쇼기" 페이지에서 가져왔고, 규칙은 shogi.js가 맡습니다.
 // 방, 표정, 상대 고르기, 무르기처럼 오셀로와 같은 일은 index.html이 하고, 여기에는 쇼기에서만 다른 것이 있습니다.
+// ---- 기물 놓는 소리 ----
+// 다른 앱과 똑같은 소리라 숫자와 계산식을 바꾸지 않습니다. 언제 낼지는 index.html의 put()이 정합니다.
+let moveAudio = null;
+function readyMoveSound() {
+  try {
+    moveAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (moveAudio.state === 'suspended') moveAudio.resume();
+  } catch { /* 소리를 못 내는 환경 */ }
+}
+addEventListener('pointerdown', readyMoveSound);
+addEventListener('keydown', readyMoveSound);
+
+function playMoveSound() {
+  try {
+    readyMoveSound();
+    const ctx = moveAudio, n = ctx.sampleRate * 0.06;
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 9);
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    filter.type = 'bandpass'; filter.frequency.value = 1500; filter.Q.value = 1.4;
+    gain.gain.value = 0.9; src.buffer = buf;
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start();
+  } catch { /* 소리를 못 내도 게임은 계속된다 */ }
+}
+addEventListener('click', readyMoveSound); // 휴대폰 브라우저는 손을 뗀 뒤(click)에야 소리를 허용하므로 한 번 더 준비
+
 var ShogiMode = (ctx) => {
   const { $, put, state, busy, react } = ctx, core = ShogiCore();
   // 글꼴은 쇼기를 처음 펼 때 받습니다. 기물에 쓰는 글자만 골라 받아 가볍습니다.
@@ -207,6 +234,7 @@ ${scene}
   const C = ctx.C, sets = () => { hangul = !!C.hangul; $('letters').value = C.hangul; $('hc').value = C.hc; $('shoset').textContent = `${hangul ? '한글' : '한자'}${+C.hc ? ', 떼기' : ''}`; };
   if (!HCAP[C.hc]) C.hc = 0; sets();
   $('letters').onchange = e => { C.hangul = e.target.value; ctx.keep(); sets(); ctx.draw(); };
+  $('snd').value = C.quiet; $('snd').onchange = e => { C.quiet = e.target.value; ctx.keep(); };
   $('hc').onchange = e => { C.hc = +e.target.value; ctx.keep(); sets(); ctx.draw(); };
 
   const BY = ' Claude 사용량을 쓰지 않습니다.';

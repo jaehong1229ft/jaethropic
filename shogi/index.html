@@ -2,150 +2,204 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Claude와 쇼기</title>
-<meta name="claude:search" content="Claude를 상대로 두는 쇼기(일본 장기, shogi) 게임. 9x9 나무판에서 기물을 눌러 움직이고, 잡은 기물을 손기물로 놓으며, Claude가 둔 수의 이유를 대화창에 적는다. 난이도, 기물 떼기, 무르기, 힌트, 기보 보기와 KIF 복사, 기물 움직임 안내가 있다. 다다미 위에 놓인 나무 쇼기판 모습.">
+<title>Clawd와 쇼기</title>
+<meta name="claude:search" content="픽셀 캐릭터 Clawd와 탁자에 마주 앉아 두는 쇼기(일본 장기, shogi) 게임. Clawd가 표정을 바꾸고, 팔을 뻗어 기물을 옮기고, 음료를 마시고, 계절·기념일·날씨에 따라 옷을 갈아입는다. 대화창으로 말을 걸 수 있고, 난이도, 기물 떼기, 무르기, 힌트, 기보와 KIF 복사, 규칙 안내가 있다. 체크 탁자보를 깐 아늑한 방 모습.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Boku&text=%E7%8E%8B%E7%8E%89%E9%A3%9B%E8%A7%92%E9%87%91%E9%8A%80%E6%A1%82%E9%A6%99%E6%AD%A9%E9%BE%8D%E9%A6%AC%E5%85%A8%E5%9C%AD%E6%9D%8F%E3%81%A8&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&text=%E7%8E%8B%E7%8E%89%E9%A3%9B%E8%A7%92%E9%87%91%E9%8A%80%E6%A1%82%E9%A6%99%E6%AD%A9%E9%BE%8D%E9%A6%AC%E5%85%A8%E5%9C%AD%E6%9D%8F%E3%81%A8%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D&display=swap">
 <style>
 :root{color-scheme:light dark;
- --mat:light-dark(#c9cb8f,#3a4030);--weave:light-dark(#b9bb7c,#333929);--ink:light-dark(#1b2016,#eef0e2);
- --heri:light-dark(#17392f,#0f2620);--heri2:light-dark(#2a5a4b,#1c4035);--onheri:#f3f1dc;
- --paper:light-dark(#ffffff,#20251f);--soft:light-dark(#eef0e0,#2c332a);--line:light-dark(#c4c8ac,#475042);
- --board:light-dark(#dfa650,#b98440);--grain:light-dark(#d2953d,#ab7734);--side:light-dark(#a86c28,#6f4719);--rule:#2a1706;
- --koma:light-dark(#f8dc9f,#e9c988);--foot:light-dark(#d3a058,#bd8b47);--shine:#fff0c6;
- --red:light-dark(#b4200f,#ff8a73);--mark:#c22a14}
+ --ink:light-dark(#2b1b18,#fdf1ea);--card:light-dark(#ffffff,#2d2632);--soft:light-dark(#f4eef3,#3d3444);--line:light-dark(#dccfd9,#5a4d63);
+ --board:light-dark(#f9d794,#cfa163);--grid:light-dark(#b98343,#7a5222);--side:light-dark(#d39a4e,#80592a);
+ --mine:light-dark(#fffbf2,#f7ead6);--his:light-dark(#ffcfb3,#eeb08d);--frame:light-dark(#fff,#d9d0e2);--frame2:light-dark(#ecd9c0,#a7977f);--string:light-dark(#5a4458,#c9b8d6);
+ --wall:light-dark(#93adf0,#26346a);--cloth:light-dark(#c93643,#74202c);--pri:#2f4fb8}
+[data-season=spring]{--wall:light-dark(#ffc6d3,#5a2e45);--cloth:light-dark(#c9496f,#742441);--pri:#a83560}
+[data-season=summer]{--wall:light-dark(#8ce2e4,#154c59);--cloth:light-dark(#127f8e,#0b4550);--pri:#0c6875}
+[data-season=autumn]{--wall:light-dark(#f9d373,#5c451a);--cloth:light-dark(#a84b2c,#64291a);--pri:#8f3a1f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--mat);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Hahmlet,"Nanum Myeongjo",serif;line-height:1.1;margin:0}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jua,"Apple SD Gothic Neo",sans-serif;font-weight:400;line-height:1.1;margin:0}
 button,input,select{font:inherit;color:inherit}
-button{min-height:44px;border:0;border-radius:6px;padding:0 14px;background:var(--paper);cursor:pointer;font-weight:500}
-button.go{background:var(--heri);color:var(--onheri)}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+button{min-height:44px;border:0;border-radius:12px;padding:0 14px;background:var(--card);cursor:pointer;font-weight:500;box-shadow:inset 0 -3px 0 rgb(60 20 40/.13)}
+button:active:not(:disabled){translate:0 2px;box-shadow:none}
+button.go{background:var(--pri);color:#fff}
+button:disabled{color:color-mix(in srgb,var(--ink) 48%,var(--card));background:var(--soft);cursor:default}
+button.go:disabled{background:color-mix(in srgb,var(--pri) 45%,var(--card));color:#fff}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 
-/* 다다미 테두리(헤리) = 머리띠 */
-.heri{background:var(--heri) repeating-linear-gradient(90deg,transparent 0 22px,var(--heri2) 22px 26px);color:var(--onheri)}
-claude-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px max(3vw,16px)}
-claude-header h1{font-size:clamp(24px,3.4vw,34px);font-weight:800;margin-right:auto;background:var(--heri);padding:2px 10px 4px 0}
-.seg{display:flex;background:var(--heri2);border-radius:6px;padding:3px}
-.seg button{min-height:38px;background:none;color:var(--onheri);padding:0 12px}
-.seg button[aria-pressed=true]{background:var(--onheri);color:#17392f}
-.mat{background:repeating-linear-gradient(0deg,transparent 0 3px,var(--weave) 3px 4px);padding:clamp(14px,2.4vw,30px) max(3vw,16px)}
-.mat.turned{background:repeating-linear-gradient(90deg,transparent 0 3px,var(--weave) 3px 4px)}
+/* 벽: 머리말, 줄 장식, 창문, Clawd, 소품 */
+.wall{position:relative;z-index:2}
+claude-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px max(3vw,16px) 6px;position:relative;z-index:2}
+claude-header h1{font-size:clamp(25px,3.2vw,36px);margin-right:auto}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px}
+.seg button{min-height:38px;background:none;padding:0 12px;border-radius:9px;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--pri);color:#fff}
+#gar{height:0}#gar svg{display:block;pointer-events:none}
+.stage,.play{display:grid;gap:18px clamp(16px,2.4vw,34px);max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr)}
+.stage{height:178px;padding-inline:max(3vw,16px);max-width:none;margin:0}
+.stage>.in{position:relative;width:100%;height:100%}
+#win{position:absolute;left:0;bottom:22px;width:172px}#win svg,#props svg,#clawd svg{display:block;width:100%;height:auto;overflow:visible}
+#clawd{position:absolute;left:50%;bottom:-24px;width:236px;min-height:0;margin-left:-114px;padding:0;background:none;box-shadow:none;border-radius:20px;translate:none}
+#bubble{position:absolute;left:calc(50% + 128px);right:0;bottom:44px;width:fit-content;max-width:300px;background:var(--card);border-radius:18px;padding:10px 14px;font:17px/1.38 Jua,sans-serif}
+#bubble::before{content:"";position:absolute;left:-11px;bottom:16px;border:7px solid transparent;border-right-color:var(--card);border-left:0;border-right-width:12px}
+#bubble p{margin:0;max-height:118px;overflow-y:auto;overflow-wrap:anywhere;word-break:keep-all}
+#bubble:empty,#bubble[hidden]{display:none}
+#props{display:none}
 
-.play{display:grid;gap:18px clamp(16px,2.4vw,34px);max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr)}
-.table{display:grid;gap:10px;justify-self:center;width:min(100%,calc((100dvh - 330px)*.93),700px);min-width:min(100%,328px)}
-.seat{display:flex;align-items:center;gap:8px;min-height:62px}
-.who{flex:none;width:92px;line-height:1.25}
-.who b{display:block;font-family:Hahmlet,serif;font-size:18px}
-.who span{font-size:13px}
-.dai{flex:1;display:flex;flex-wrap:wrap;gap:2px;min-height:58px;padding:4px 6px;background:var(--board);border-radius:3px;box-shadow:0 6px 0 var(--side)}
-.dai button{position:relative;width:42px;height:50px;min-height:0;padding:0;background:none;border-radius:4px}
-.dai button:disabled{opacity:1}
-.dai i{position:absolute;right:-1px;bottom:-1px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#1d130a;color:#fff;font:700 13px/19px "IBM Plex Sans KR",sans-serif;text-align:center}
-.dai .none{align-self:center;color:#3a2208;font-size:14px;padding-left:4px}
-
-.ban{position:relative;background:var(--board) repeating-linear-gradient(91deg,transparent 0 17px,var(--grain) 17px 18px,transparent 18px 31px,var(--grain) 31px 33px);
- padding:clamp(17px,3.6%,26px);border-radius:3px;box-shadow:0 12px 0 var(--side),7px 22px 0 rgb(0 0 0/.2);margin-bottom:22px}
-.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:2px solid var(--rule);position:relative}
-.grid>button{aspect-ratio:1/1.08;min-height:0;padding:0;border-radius:0;background:none;position:relative;border:0;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);cursor:default}
+/* 탁자보 */
+.cloth{position:relative;background:linear-gradient(90deg,rgb(255 255 255/.12) 50%,transparent 0) 0 0/44px 44px,linear-gradient(rgb(255 255 255/.12) 50%,transparent 0) 0 0/44px 44px,var(--cloth);border-top:7px solid color-mix(in srgb,var(--cloth),#fff 38%);padding:26px max(3vw,16px) clamp(18px,3vw,34px)}
+.table{display:grid;gap:10px;justify-self:center;align-content:start;width:min(100%,560px)}
+.seat{display:flex;align-items:center;gap:8px}
+.who{flex:none;width:66px;color:#fff;line-height:1.2;font-size:14px;background:color-mix(in srgb,var(--cloth),#000 34%);border-radius:10px;padding:4px 8px}
+.who b{display:block;font:17px Jua,sans-serif}
+.dai{flex:1;display:flex;flex-wrap:wrap;gap:2px;min-height:54px;padding:4px 6px;background:var(--board);border-radius:14px;box-shadow:0 5px 0 var(--side)}
+.dai button{position:relative;width:40px;height:46px;min-height:0;padding:0;background:none;border-radius:8px;box-shadow:none}
+.dai button:disabled{background:none}
+.dai i{position:absolute;right:-1px;bottom:-1px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:var(--pri);color:#fff;font:700 13px/19px "IBM Plex Sans KR",sans-serif;text-align:center}
+.dai .none{align-self:center;color:#5d3a12;font-size:14px;padding-left:4px}
+.ban{position:relative;background:var(--board);padding:clamp(17px,3.6%,24px);border-radius:20px;box-shadow:0 9px 0 var(--side),0 18px 0 rgb(40 0 20/.2);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:2px solid var(--grid);position:relative;border-radius:8px}
+.grid>button{aspect-ratio:1/1.05;min-height:0;padding:0;border-radius:0;background:none;position:relative;border:0;border-right:1.5px solid var(--grid);border-bottom:1.5px solid var(--grid);cursor:default;box-shadow:none;translate:none}
 .grid>button:nth-child(9n){border-right:0}.grid>button:nth-child(n+73){border-bottom:0}
 .grid>.mine,.grid>.can,.dai .mine{cursor:pointer}
-.grid>.star::before{content:"";position:absolute;right:-4px;bottom:-4px;width:7px;height:7px;border-radius:50%;background:var(--rule);z-index:1}
-.grid>.last{background:rgb(255 246 190/.62)}.grid>.from{background:rgb(255 246 190/.34)}
-.grid>.sel,.dai .sel{background:#fff6be;box-shadow:inset 0 0 0 2px var(--mark)}
-.grid>.hint{box-shadow:inset 0 0 0 4px #17392f}
-.dai .hint{box-shadow:inset 0 0 0 3px #17392f}
-.grid>.check{background:rgb(194 42 20/.55)}
-.grid>.can::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--mark)}
-.grid>.can.cap::after{inset:4%;background:none;border:3px solid var(--mark);border-radius:8px}
+.grid>.star::before{content:"";position:absolute;right:-4.5px;bottom:-4.5px;width:8px;height:8px;border-radius:50%;background:var(--grid);z-index:1}
+.grid>.last{background:#ffef8a}.grid>.from{background:rgb(255 239 138/.5)}
+.grid>.sel,.dai .sel{background:#fff;box-shadow:inset 0 0 0 3px var(--pri)}
+.grid>.hint{box-shadow:inset 0 0 0 4px #1f9d63}.dai .hint{box-shadow:inset 0 0 0 3px #1f9d63}
+.grid>.check{background:#ff8d80}
+.grid>.can::after{content:"";position:absolute;inset:35%;border-radius:50%;background:var(--pri)}
+.grid>.can.cap::after{inset:3%;background:none;border:3.5px solid var(--pri);border-radius:12px}
 .grid>button:focus-visible{outline-offset:-3px;z-index:2}
-.ban .f,.ban .r{position:absolute;display:grid;color:var(--rule);font-size:13px;font-weight:500;line-height:1;pointer-events:none}
-.ban .f{left:clamp(17px,3.6%,26px);right:clamp(17px,3.6%,26px);top:3px;grid-template-columns:repeat(9,1fr);text-align:center}
-.ban .r{top:clamp(17px,3.6%,26px);bottom:clamp(17px,3.6%,26px);right:2px;width:14px;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center}
+.ban .f,.ban .r{position:absolute;display:grid;color:#5d3a12;font:800 13px/1 "M PLUS Rounded 1c","IBM Plex Sans KR",sans-serif;pointer-events:none}
+.ban .f{left:clamp(17px,3.6%,24px);right:clamp(17px,3.6%,24px);top:3px;grid-template-columns:repeat(9,1fr);text-align:center}
+.ban .r{top:clamp(17px,3.6%,24px);bottom:clamp(17px,3.6%,24px);right:2px;width:14px;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center}
 .k{display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
-.k text{font:62px "Yuji Boku","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;text-anchor:middle;fill:#1d130a}
-.k text.h{font:800 50px Hahmlet,"Nanum Myeongjo",serif}.k text.h2{font:800 36px Hahmlet,"Nanum Myeongjo",serif}
-.k .pro{fill:#b4200f}
-.ask{position:absolute;z-index:5;display:flex;gap:4px;padding:6px;background:#1d130a;border-radius:8px;translate:-50% 0}
-.ask button{width:74px;height:92px;padding:4px 4px 0;background:var(--board);color:#1d130a;font-size:14px;line-height:1.2}
+.k text{font:800 54px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif;text-anchor:middle;fill:#2b1b18}
+.k text.h{font:54px Jua,sans-serif}.k text.h2{font:38px Jua,sans-serif}
+.k .pro{fill:#cf2230}
+.ask{position:absolute;z-index:5;display:flex;gap:4px;padding:6px;background:var(--pri);border-radius:16px;translate:-50% 0}
+.ask button{width:74px;height:92px;padding:4px 4px 0;background:var(--board);color:#2b1b18;font-size:14px;line-height:1.2}
 .ask svg{height:58px}
+#arm{position:absolute;left:0;top:0;z-index:30;pointer-events:none}
+#arm .bar{position:absolute;width:20px;margin-left:-10px;background:#d97757;transform-origin:50% 0}
+#arm .fist{position:absolute;width:32px;height:32px;margin:-16px;background:#d97757;border-radius:4px}
+#arm .got{position:absolute;margin-top:4px}
 
-.say{min-height:52px;padding:10px 14px;background:var(--paper);border-radius:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.say p{margin:0;flex:1 1 220px}
-.say button{background:var(--soft)}.say button.go{background:var(--heri)}
-.say.end{background:var(--heri);color:var(--onheri)}.say.end button{color:var(--ink)}
+.say{min-height:50px;padding:8px 14px;background:var(--card);border-radius:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.say p{margin:0;flex:1 1 200px}
+.say button{background:var(--soft)}.say button.go{background:var(--pri)}
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .acts button{padding:0 4px}
-
 .talk{display:grid;gap:14px;align-content:start}
-.card{background:var(--paper);border-radius:6px;padding:14px 16px;display:grid;gap:10px}
-.card h2{font-size:20px;font-weight:800}
+.card{background:var(--card);border-radius:20px;padding:14px 16px;display:grid;gap:10px}
+.card h2{font-size:22px}
 .card header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+#mode{font-size:14px}
 #log{height:300px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
-#log p{margin:0;max-width:92%;overflow-wrap:anywhere;white-space:pre-wrap}
-#log .claude,#log .engine{align-self:flex-start;background:var(--soft);padding:8px 12px;border-radius:2px 10px 10px 10px}
-#log .me{align-self:flex-end;background:var(--heri);color:var(--onheri);padding:8px 12px;border-radius:10px 2px 10px 10px}
+#log p{margin:0;word-break:keep-all;max-width:92%;overflow-wrap:anywhere;white-space:pre-wrap}
+#log .claude,#log .engine{align-self:flex-start;background:var(--soft);padding:8px 13px;border-radius:4px 16px 16px 16px}
+#log .me{align-self:flex-end;background:var(--pri);color:#fff;padding:8px 13px;border-radius:16px 4px 16px 16px}
 #log .sys{font-size:14px;align-self:center;text-align:center}
 #log small{display:block;font-size:13px;font-weight:700}
 form{display:flex;gap:8px}
-input[type=text]{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:var(--paper)}
-#kifu{height:176px;overflow-y:auto;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:0 6px;align-content:start}
-#kifu button{width:100%;min-height:34px;padding:0 6px;background:none;text-align:left;font-weight:400;white-space:nowrap;display:flex;align-items:center;gap:8px}
+input[type=text],input[type=number]{flex:1;width:100%;min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+#kifu{height:160px;overflow-y:auto;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:0 6px;align-content:start}
+#kifu button{width:100%;min-height:34px;padding:0 6px;background:none;text-align:left;font-weight:400;white-space:nowrap;display:flex;align-items:center;gap:8px;box-shadow:none}
 #kifu button span{min-width:2em;text-align:right;opacity:.75}
-#kifu button[aria-current=true]{background:var(--heri);color:var(--onheri)}
+#kifu button[aria-current=true]{background:var(--pri);color:#fff}
+#kifu:empty{height:auto}#kifu:empty::before{content:attr(data-empty);font-size:15px}
+.tip{align-self:flex-start;background:var(--soft);border-radius:4px 16px 16px 16px}
 .nav{display:flex;gap:6px}.nav button{background:var(--soft);min-width:44px;padding:0 10px}
 
-.guide{max-width:1240px;margin:auto;display:grid;gap:22px}
-.guide h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+.floor{padding:clamp(24px,4vw,44px) max(3vw,16px)}
+.guide{max-width:1240px;margin:auto;display:grid;gap:20px}
+.guide h2{font-size:clamp(25px,3vw,34px)}
 .koma{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
-.koma article{background:var(--paper);border-radius:6px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-content:start}
-.koma h3{grid-column:1/-1;font-size:18px;font-weight:800}
-.koma p{grid-column:1/-1;margin:0;font-size:15px}
-.koma p.beside{grid-column:2;align-self:center}
+.koma article{background:var(--card);border-radius:20px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-content:start}
+.koma h3{grid-column:1/-1;font-size:20px}
+.koma p{grid-column:1/-1;margin:0;font-size:15px}.koma p.beside{grid-column:2;align-self:center}
 .koma figure{margin:0}.koma figcaption{font-size:14px;text-align:center;padding-top:4px}
-.mini{display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border:1px solid var(--rule)}
-.mini span{aspect-ratio:1;display:grid;place-items:center;outline:.5px solid rgb(42 23 6/.45);position:relative}
+.mini{display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border-radius:10px;overflow:hidden}
+.mini span{aspect-ratio:1;display:grid;place-items:center;outline:.5px solid var(--grid);position:relative}
 .mini .k{position:absolute;inset:4%;width:92%;height:92%}
-.mini .st::after{content:"";width:42%;aspect-ratio:1;border-radius:50%;background:var(--mark)}
-.mini .sl::after{content:"";width:62%;height:62%;border:3px solid var(--mark);border-radius:50%}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 34px;margin:0}
-.rules div{border-top:2px solid var(--heri);padding:10px 0 18px}
-.rules dt{font:800 18px Hahmlet,serif}.rules dd{margin:4px 0 0}
+.mini .st::after{content:"";width:42%;aspect-ratio:1;border-radius:50%;background:var(--pri)}
+.mini .sl::after{content:"";width:62%;height:62%;border:3px solid var(--pri);border-radius:50%}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin:0}
+.rules div{background:var(--card);border-radius:20px;padding:14px 16px}
+.rules dt{font:20px/1.2 Jua,sans-serif}.rules dd{margin:6px 0 0}
 
-dialog{border:0;border-radius:8px;padding:0;width:min(94vw,470px);background:var(--paper);color:var(--ink)}
-dialog::backdrop{background:rgb(10 20 14/.6)}
-dialog h2{padding:16px 20px;font-size:24px}
-dialog .in{padding:18px 20px;display:grid;gap:16px}
+dialog{border:0;border-radius:22px;padding:0;width:min(94vw,480px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(30 10 30/.55)}
+dialog h2{padding:16px 20px;font-size:26px;background:var(--pri);color:#fff}
+dialog form{padding:18px 20px;display:grid;gap:16px}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
 legend,.t{display:block;font-weight:700;padding:0;margin-bottom:6px}
-.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:6px;background:var(--soft);cursor:pointer}
-.opt input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--heri2);flex:none}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:12px;background:var(--soft);cursor:pointer}
+.opt input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--pri);flex:none}
 .opt span{font-size:14px;display:block}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:0 8px}
-@media(max-width:600px){.who{width:74px}.dai button{width:36px;height:44px}.seat{min-height:54px}.dai{min-height:52px}#log{height:240px}claude-header{padding-inline:10px;gap:8px}claude-header h1{font-size:20px;padding-right:4px}.seg{padding:2px}.seg button{padding:0 8px}.mat{padding-inline:10px}.ban .r{right:1px}}
-@media(min-width:680px){
- .table{grid-template-columns:98px minmax(0,1fr) 98px;width:min(100%,calc((100dvh - 268px)*.93 + 216px),900px);min-width:min(100%,600px)}
- .table>*{grid-column:2}
- .seat{flex-direction:column;align-items:stretch;grid-row:1}.foe{grid-column:1;align-self:start}.own{grid-column:3;align-self:end;margin-bottom:22px;flex-direction:column-reverse}
- .who{width:auto}.dai{flex:none;min-height:166px;align-content:flex-start;padding:7px}.ban{grid-row:1}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.small{margin:0;font-size:14px}
+select{width:100%;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 8px}
+
+/* 움직임 */
+.torso{animation:bob 1.9s steps(2,jump-none) infinite}@keyframes bob{to{transform:translateY(1px)}}
+.face{transform-origin:27px 24px;animation:blink 4.3s infinite}@keyframes blink{0%,95%,100%{transform:none}96.5%,98%{transform:scaleY(.12)}}
+.fx-fan{transform-origin:12px 27px;animation:fan .42s ease-in-out infinite alternate}@keyframes fan{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.fx-spin{transform-origin:27px 7px;animation:spin .28s steps(2,jump-none) infinite alternate}@keyframes spin{to{transform:scaleX(.25)}}
+.fx-rotor{transform-origin:16px 15px;animation:rot .8s linear infinite}@keyframes rot{to{transform:rotate(1turn)}}
+.fx-steam,.fx-float{animation:float 2s steps(4) infinite}@keyframes float{from{transform:translateY(2px)}to{transform:translateY(-2px);opacity:.35}}
+.fx-pop{animation:pop .7s steps(2,jump-none) infinite alternate}@keyframes pop{to{transform:translateY(-1px);opacity:.7}}
+.fx-dots path{animation:pop .6s steps(2,jump-none) infinite alternate}.fx-dots path+path{animation-delay:.2s}.fx-dots path+path+path{animation-delay:.4s}
+.fx-drop{animation:drop 1.4s steps(5) infinite}@keyframes drop{to{transform:translateY(5px);opacity:.3}}
+.fx-lamp{animation:lamp 1.8s ease-in-out infinite alternate}@keyframes lamp{from{opacity:1}to{opacity:.45}}
+.fx-glow{animation:lamp 1.4s ease-in-out infinite alternate}
+.fall{animation:fall 7s linear infinite}.fall.rain{animation-duration:1.1s}.fall.drift{animation:drift 13s linear infinite}
+@keyframes fall{to{transform:translateY(72px)}}@keyframes drift{50%{transform:translate(9px,36px)}to{transform:translate(0,72px)}}
+.sip .hand{animation:sip 3s ease-in-out}@keyframes sip{0%,100%{transform:none}28%,72%{transform:translate(-18px,-5px)}}
+#clawd.enter{animation:walk 1.5s linear}@keyframes walk{from{transform:translateX(min(46vw,520px))}}
+.enter .legs{animation:leg .24s steps(2,jump-none) infinite alternate}.enter .two{animation-direction:alternate-reverse}@keyframes leg{to{transform:translateY(-2px)}}
+.poke svg{animation:poke .3s}@keyframes poke{40%{transform:scale(1.06,.9)}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important}}
+
+@media(max-width:679px){
+ claude-header{padding:8px 12px 4px}.seg button{padding:0 9px}#room .d{display:none}#room{padding:0 11px}
+ .stage{height:168px;padding-inline:10px}#win{width:122px;bottom:50px;left:2px}#clawd{left:0;margin:0 0 0 -8px;width:196px;bottom:-22px}#bubble{left:178px;bottom:34px;font-size:16px;padding:9px 12px}#bubble p{max-height:112px}
+ .cloth{padding-inline:10px}.dai button{width:36px;height:42px}.dai{min-height:50px}#log{height:240px}
 }
-@media(min-width:1000px){.play{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}#log{height:clamp(200px,calc(100dvh - 530px),460px)}}
+@media(max-width:379px){claude-header h1{font-size:20px}claude-header{gap:6px}.seg button{padding:0 7px}#room{padding:0 8px;font-size:15px}}
+@media(min-width:680px){
+ .table{grid-template-columns:98px minmax(0,1fr) 98px;width:min(100%,calc((100dvh - 346px)*.95 + 216px),880px);min-width:min(100%,650px)}
+ .table>*{grid-column:2}
+ .seat{flex-direction:column;align-items:stretch;grid-row:1;gap:6px}.foe{grid-column:1;align-self:start}.own{grid-column:3;align-self:end;margin-bottom:18px;flex-direction:column-reverse}
+ .who{width:auto}.dai{flex:none;min-height:112px;align-content:flex-start;padding:7px}.ban{grid-row:1}
+ .acts{grid-column:1;grid-row:1;align-self:end;grid-template-columns:1fr;margin-bottom:18px;gap:7px}
+}
+@media(min-width:1000px){
+ .play,.stage>.in{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}
+ .stage>.in{display:grid;gap:clamp(16px,2.4vw,34px);max-width:1240px;margin:auto}.stage .left{position:relative;height:100%}
+ #props{display:block;align-self:end;margin-bottom:-14px;max-width:430px}
+ #log{height:clamp(200px,calc(100dvh - 640px),420px)}
+}
 </style>
 </head>
-<body>
-<claude-header class="heri">
-  <h1>Claude와 쇼기</h1>
-  <div class="seg" role="group" aria-label="기물 글자"><button id="kan" aria-pressed="true">한자</button><button id="han" aria-pressed="false">한글</button></div>
-  <div class="seg"><button id="snd" aria-pressed="true">소리</button></div>
-</claude-header>
+<body data-season="winter">
+<div class="wall">
+  <claude-header>
+    <h1>Clawd와 쇼기</h1>
+    <button id="room" type="button" aria-haspopup="dialog"></button>
+    <div class="seg" role="group" aria-label="기물 글자"><button id="kan" aria-pressed="true">한자</button><button id="han" aria-pressed="false">한글</button></div>
+  </claude-header>
+  <div id="gar"></div>
+  <div class="stage"><div class="in">
+    <div class="left" style="height:100%"><div id="win"></div><button id="clawd" type="button" aria-label="Clawd 콕 찌르기"></button><div id="bubble" hidden aria-live="polite"><p id="words"></p></div></div>
+    <div id="props"></div>
+  </div></div>
+</div>
 
 <main>
-<section class="mat">
+<section class="cloth">
   <div class="play">
     <div class="table">
       <div class="seat foe"><div class="who" id="who1"></div><div class="dai" id="dai1"></div></div>
@@ -156,20 +210,19 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px
     </div>
     <div class="talk">
       <section class="card">
-        <header><h2>대화</h2><span id="mode"></span></header>
+        <header><h2>Clawd와 대화</h2><span id="mode"></span></header>
         <div id="log" tabindex="0" aria-label="대화 기록"></div>
-        <form id="chat"><input type="text" id="q" maxlength="500" autocomplete="off" placeholder="이 수의 의도는? 내 약점은?" aria-label="Claude에게 질문"><button class="go" id="send">묻기</button></form>
+        <form id="chat"><input type="text" id="q" maxlength="500" autocomplete="off" placeholder="Clawd에게 말 걸기" aria-label="Clawd에게 말 걸기"><button class="go" id="send">보내기</button></form>
       </section>
       <section class="card">
         <header><h2>기보</h2><div class="nav"><button id="first" aria-label="처음 국면">처음</button><button id="prev" aria-label="한 수 앞으로 돌아가기">이전</button><button id="next" aria-label="다음 수">다음</button><button id="copy">복사</button></div></header>
-        <ol id="kifu"></ol>
+        <ol id="kifu" data-empty="아직 둔 수가 없다."></ol>
       </section>
     </div>
   </div>
 </section>
 
-<div class="heri" style="height:26px"></div>
-<section class="mat turned">
+<section class="floor">
   <div class="guide">
     <h2>기물 움직임</h2>
     <div class="koma" id="koma"></div>
@@ -187,27 +240,45 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px
 </main>
 
 <dialog id="dlg" aria-labelledby="dt">
-  <h2 id="dt" class="heri">새 대국</h2>
-  <form method="dialog" class="in" id="setup" style="display:grid">
-    <fieldset><legend>상대</legend>
-      <label class="opt"><input type="radio" name="opp" id="o1" value="assist"><div>Claude, 엔진 검토 포함<span>엔진이 추린 후보 중에서 Claude가 고르고 이유를 말한다. 큰 실수가 적다.</span></div></label>
-      <label class="opt"><input type="radio" name="opp" id="o2" value="solo"><div>Claude 혼자<span>엔진 도움 없이 Claude가 판만 보고 고른다. 큰 실수가 나올 수 있다.</span></div></label>
-      <label class="opt"><input type="radio" name="opp" id="o3" value="engine"><div>엔진만<span>Claude를 부르지 않는다. 응답이 빠르고 사용량이 들지 않는다.</span></div></label>
+  <h2 id="dt">새 대국</h2>
+  <form id="setup">
+    <fieldset><legend>Clawd가 두는 방식</legend>
+      <label class="opt"><input type="radio" name="opp" id="o1" value="assist"><div>엔진과 상의하는 Clawd<span>엔진이 추린 후보 중에서 Claude가 고르고 이유를 말한다. 큰 실수가 적다.</span></div></label>
+      <label class="opt"><input type="radio" name="opp" id="o2" value="solo"><div>혼자 생각하는 Clawd<span>엔진 도움 없이 Claude가 판만 보고 고른다. 큰 실수가 나올 수 있다.</span></div></label>
+      <label class="opt"><input type="radio" name="opp" id="o3" value="engine"><div>말수 적은 Clawd<span>엔진이 두고 준비된 대사만 한다. 빠르고 Claude 사용량이 들지 않는다.</span></div></label>
     </fieldset>
     <div class="row">
       <label><span class="t">난이도</span><select id="lv"></select></label>
       <label><span class="t">내 자리</span><select id="me"><option value="0">선수(▲)</option><option value="1">후수(△)</option><option value="r">무작위</option></select></label>
     </div>
     <label><span class="t">기물 떼기</span><select id="hc"></select></label>
-    <p id="note" style="margin:0;font-size:15px"></p>
+    <p id="note" class="small"></p>
     <div class="row"><button type="button" id="cancel" style="background:var(--soft)">취소</button><button type="submit" class="go" id="start">대국 시작</button></div>
   </form>
 </dialog>
 
+<dialog id="rdlg" aria-labelledby="rt">
+  <h2 id="rt" tabindex="-1" autofocus style="outline:0">오늘의 방</h2>
+  <form id="rform">
+    <label><span class="t">Clawd가 부를 내 이름</span><input type="text" id="pname" maxlength="12" autocomplete="off" placeholder="비워 두면 이름 없이 부른다"></label>
+    <div class="row"><label><span class="t">사는 도시</span><input type="text" id="pcity" maxlength="30" autocomplete="off" placeholder="예: 서울"></label><button type="button" id="wget" class="go">지금 날씨 찾기</button></div>
+    <p class="small" id="wmsg"></p>
+    <div class="row">
+      <label><span class="t">날씨 직접 고르기</span><select id="wsky"><option value="">자동</option><option value="clear">맑음</option><option value="cloudy">흐림</option><option value="rain">비</option><option value="snow">눈</option></select></label>
+      <label><span class="t">기온(°C)</span><input type="number" id="wtemp" min="-30" max="45" step="1" inputmode="numeric"></label>
+    </div>
+    <label><span class="t">변장</span><select id="whats"></select></label>
+    <label class="opt"><input type="checkbox" id="pchat"><div>가끔 먼저 말 걸기<span>준비된 대사라서 Claude 사용량이 들지 않는다.</span></div></label>
+    <label class="opt"><input type="checkbox" id="snd"><div>기물 놓는 소리</div></label>
+    <button type="submit" class="go">닫기</button>
+  </form>
+</dialog>
+
 <script src="engine.js"></script>
+<script src="clawd.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id), core = ShogiCore(), KEY = 'shogi-v1';
+const $ = id => document.getElementById(id), core = ShogiCore(), art = ClawdArt(), KEY = 'shogi-v1';
 const KAN = ' 歩香桂銀金角飛玉と杏圭全 馬龍', KNAME = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '玉', 'と', '成香', '成桂', '成銀', '', '馬', '龍'];
 const HAN = ['', '보', '향', '계', '은', '금', '각', '비', '왕', '토', '성향', '성계', '성은', '', '용마', '용왕'];
 const FULL = ['', '보병', '향차', '계마', '은장', '금장', '각행', '비차', '왕', '토금(승격한 보)', '성향(승격한 향차)', '성계(승격한 계마)', '성은(승격한 은장)', '', '용마(승격한 각행)', '용왕(승격한 비차)'];
@@ -224,20 +295,25 @@ const HCAP = [
 
 // ---------- 상태 ----------
 // moves: USI 문자열 목록, by: 각 수를 누가 골랐나(me/claude/engine), ev: 그 수를 둔 뒤 내 기준 형세(있을 때만)
-const fresh = o => Object.assign({ v: 1, opp: 'assist', lv: 1, me: 0, hc: 0, moves: [], by: [], ev: [], log: [], end: null }, o);
-let G = fresh(), ui = { hangul: false, sound: true }, view = 0, sel = null, ask = null, hint = null, busy = null, notice = null, sample = null, asking = null, claudeOff = false, labels = [], epoch = 0;
+const fresh = o => Object.assign({ v: 1, opp: 'assist', lv: 1, me: 0, hc: 0, id: Date.now(), moves: [], by: [], ev: [], end: null }, o);
+// P: 대국이 바뀌어도 남는 것. rec는 내 전적, w는 날씨, log는 대화 기록
+const person = o => Object.assign({ name: '', city: '', rec: { w: 0, l: 0, d: 0 }, last: 0, w: null, hat: '', chat: true, log: [] }, o);
+let G = fresh(), P = person(), room = null, stamp = 0, acted = false, since = { t: 0, n: 0 }, ui = { hangul: false, sound: true }, view = 0, sel = null, ask = null, hint = null, busy = null, notice = null, sample = null, asking = null, claudeOff = false, labels = [], epoch = 0;
 const sideName = s => (s ? '△' : '▲') + (G.hc ? (s ? '상수' : '하수') : (s ? '후수' : '선수'));
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ G, ui })); } catch { /* 저장소가 막힌 환경 */ } };
+const pack = n => JSON.stringify({ G, ui, P: n ? { ...P, log: P.log.slice(-n) } : P, t: stamp });
+// 바뀐 것을 저장한다. quiet면 "내가 한 행동"으로 치지 않아 다른 기기의 새 기록을 덮지 않는다.
+function save(quiet) { if (!quiet) { stamp = Date.now(); acted = true; } try { localStorage.setItem(KEY, pack()); } catch { /* 저장소가 막힌 환경 */ } if (!quiet) cloud.push(); }
 const opp = () => claudeOff ? 'engine' : G.opp;                 // Claude를 못 부르는 동안은 엔진이 상대한다
 const live = () => view === G.moves.length;
 
 // ---------- 기물 그림 ----------
-const SHAPE = 'M50 5L80 20L93 105H7L20 20Z';
+const SHAPE = 'M50 9L77 22L88 98H12L23 22Z';
 function koma(p, up) {
   const t = p & 15, base = t > 8 ? t - 8 : t, z = SIZE[base], pro = t > 8 ? ' pro' : '', rot = up ? ' transform="rotate(180 50 55)"' : '';
   const word = ui.hangul ? HAN[t] : t === 8 && p > 16 ? '王' : KAN[t];
-  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="58">${word[0]}</text><text class="h2${pro}" x="50" y="94">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="82">${word}</text>` : `<text class="${pro}" x="50" y="84">${word}</text>`;
-  return `<svg class="k" viewBox="0 0 100 112" aria-hidden="true"><g transform="translate(${50 - 50 * z} ${57 - 57 * z}) scale(${z})"><g transform="translate(5 6)"><path d="${SHAPE}"${rot} fill="rgb(50 25 0/.38)"/></g><g${rot}><path d="${SHAPE}" fill="var(--koma)"/><path d="M8.5 97H91.5L93 105H7Z" fill="var(--foot)"/><path d="M20 20L50 5L80 20" fill="none" stroke="var(--shine)" stroke-width="3"/><path d="${SHAPE}" fill="none" stroke="#7a4d17" stroke-width="1.5"/>${txt}</g></g></svg>`;
+  const txt = word.length > 1 ? `<text class="h2${pro}" x="50" y="56">${word[0]}</text><text class="h2${pro}" x="50" y="91">${word[1]}</text>` : ui.hangul ? `<text class="h${pro}" x="50" y="81">${word}</text>` : `<text class="${pro}" x="50" y="82">${word}</text>`;
+  const face = up ? 'var(--his)' : 'var(--mine)';
+  return `<svg class="k" viewBox="0 0 100 112" aria-hidden="true"><g transform="translate(${50 - 50 * z} ${57 - 57 * z}) scale(${z})" stroke-linejoin="round" stroke-width="9"><path d="${SHAPE}" transform="translate(0 7)${up ? ' rotate(180 50 55)' : ''}" fill="#8a5224" stroke="#8a5224"/><g${rot}><path d="${SHAPE}" fill="${face}" stroke="${face}"/>${txt}</g></g></svg>`;
 }
 
 // ---------- 표기 ----------
@@ -292,15 +368,14 @@ function render() {
   for (const mine of [1, 0]) {
     const side = mine ? G.me : 1 - G.me, h = core.hand(side), box = $(mine ? 'dai0' : 'dai1');
     box.replaceChildren(...[7, 6, 5, 4, 3, 2, 1].filter(t => h[t]).map(t => {
-      const b = document.createElement('button'); b.type = 'button'; b.innerHTML = koma(t + side * 16, !mine) + (h[t] > 1 ? `<i>${h[t]}</i>` : '');
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.t = t; b.innerHTML = koma(t + side * 16, !mine) + (h[t] > 1 ? `<i>${h[t]}</i>` : '');
       b.ariaLabel = `${mine ? '내' : '상대'} 손기물 ${FULL[t]} ${h[t]}개`; b.disabled = !mine;
       b.className = mine ? 'mine' + (sel && sel.drop === t ? ' sel' : '') + (hi && hi.drop === t ? ' hint' : '') : '';
       b.onclick = () => { if (!myTurn()) return; sel = sel && sel.drop === t ? null : { drop: t }; ask = null; render(); };
       return b;
     }));
     if (!box.children.length) box.innerHTML = '<span class="none">손기물 없음</span>';
-    const on = !G.end && core.turn() === side;
-    $(mine ? 'who0' : 'who1').innerHTML = `<b>${mine ? '나' : opp() === 'engine' ? '엔진' : 'Claude'}</b><span>${sideName(side)}${on ? ', 차례' : ''}</span>`;
+    $(mine ? 'who0' : 'who1').innerHTML = `<b>${mine ? '나' : 'Clawd'}</b><span>${sideName(side)}</span>`;
   }
   $('kifu').replaceChildren(...labels.map((l, i) => {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('span');
@@ -309,9 +384,10 @@ function render() {
   const cur = $('kifu').querySelector('[aria-current=true]'); if (cur) $('kifu').scrollTop = cur.offsetTop - $('kifu').offsetTop - 70;
   $('first').disabled = $('prev').disabled = !view; $('next').disabled = live(); $('copy').disabled = !G.moves.length;
   $('undo').disabled = !G.by.includes('me'); $('hint').disabled = !myTurn(); $('quit').disabled = !!G.end || !G.moves.length;
-  $('mode').textContent = `${{ assist: 'Claude, 엔진 검토', solo: 'Claude 혼자', engine: '엔진만' }[opp()]}, ${core.LEVELS[G.lv].name}`;
+  $('mode').textContent = `${{ assist: '엔진과 상의', solo: '혼자 생각', engine: '준비된 대사만' }[opp()]}, ${core.LEVELS[G.lv].name}`;
   $('q').disabled = $('send').disabled = !sample || claudeOff;
-  $('kan').setAttribute('aria-pressed', !ui.hangul); $('han').setAttribute('aria-pressed', ui.hangul); $('snd').setAttribute('aria-pressed', ui.sound);
+  $('kan').setAttribute('aria-pressed', !ui.hangul); $('han').setAttribute('aria-pressed', ui.hangul);
+  $('q').placeholder = $('q').disabled && !busy ? 'Claude에 연결되면 대화할 수 있다' : 'Clawd에게 말 걸기';
   drawAsk(); say(can);
 }
 function drawAsk() {                                      // 승격 선택 상자
@@ -328,25 +404,83 @@ function drawAsk() {                                      // 승격 선택 상�
 }
 function say(can) {
   const el = $('say'), p = document.createElement('p'), bs = [], add = (t, f, go) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; if (go) b.className = 'go'; bs.push(b); };
-  el.classList.toggle('end', !!G.end && live());
+  
   if (!live()) { p.textContent = `${view}수까지의 국면을 보는 중.`; add('현재 국면으로', () => go(G.moves.length), true); }
   else if (G.end) { p.textContent = G.end.text; if (sample && !claudeOff) add('복기 부탁하기', () => talk('이 대국을 복기해줘. 형세가 크게 바뀐 수와 그때 두었어야 할 방향을 알려줘.')); }
   else if (notice) { p.textContent = notice.text; if (notice.retry) add(notice.retry, () => { notice = null; reply(true); }, true); if (notice.engine) add('엔진이 이 수를 두기', () => { notice = null; reply(false, true); }); }
-  else if (busy) { p.innerHTML = `${busy.who}가 생각하는 중 <span id="sec"></span>`; if (busy.who === 'Claude') add('엔진이 대신 두기', () => reply(false, true)); }
+  else if (busy) { p.innerHTML = `${busy.hint ? '좋은 수를 찾는 중' : 'Clawd가 생각하는 중'} <span id="sec"></span>`; if (busy.who === 'Claude') add('엔진이 대신 두기', () => reply(false, true)); }
   else if (ask) p.textContent = '승격할지 고르세요.';
   else if (sel) { const t = sel.drop || core.at(sel.r, sel.c) & 15; p.textContent = `${FULL[t]}: ${DESC[t]}` + (sel.drop ? ' 놓을 칸을 고르세요.' : targets().length ? '' : ' 지금은 움직일 수 없습니다.'); }
   else if (hint) p.textContent = hint.text;
-  else if (can) { p.textContent = core.inCheck() ? '장군입니다. 왕을 피하거나 막거나, 장군 부른 기물을 잡으세요.' : '내 차례입니다. 움직일 기물이나 손기물을 고르세요.'; if (!G.hc && core.declaration().ok) add('입옥 선언', () => finish(G.me, '입옥 선언으로 승리했습니다.'), true); }
+  else if (can) { p.textContent = core.inCheck() ? '장군입니다. 왕을 피하거나 막거나, 장군 부른 기물을 잡으세요.' : '내 차례. 움직일 기물이나 손기물을 고르세요.'; if (!G.hc && core.declaration().ok) add('입옥 선언', () => finish(G.me, '입옥 선언으로 승리했습니다.'), true); }
   el.replaceChildren(p, ...bs);
 }
 setInterval(() => { const s = $('sec'); if (s && busy) s.textContent = Math.round((Date.now() - busy.t0) / 1000) + '초'; }, 500);
 
+const TIPS = ['오늘 뭐 하고 지냈어?', '쇼기 처음인데 뭐부터 하면 돼?', '지금 판 어떻게 보여?'];
 function drawLog() {
-  const names = { claude: 'Claude', engine: '엔진' };
-  $('log').replaceChildren(...G.log.map(x => { const p = document.createElement('p'); p.className = x.who; if (names[x.who]) { const s = document.createElement('small'); s.textContent = names[x.who] + (x.at ? `, ${x.at}수 ${labels[x.at - 1] ? nm(labels[x.at - 1]) : ''}` : ''); p.append(s); } p.append(x.text); return p; }));
+  $('log').replaceChildren(...P.log.map(x => { const p = document.createElement('p'); p.className = x.who; if (x.who === 'claude' || x.who === 'engine') { const s = document.createElement('small'); s.textContent = 'Clawd' + (x.tag ? `, ${x.tag}` : ''); p.append(s); } p.append(x.text); return p; }));
+  if (!P.log.length) $('log').append(...TIPS.map(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tip'; b.textContent = t; b.disabled = !sample || claudeOff; b.onclick = () => talk(t); return b; }));
   $('log').scrollTop = 1e6;
 }
-const post = (who, text, at) => { const x = { who, text, at }; G.log.push(x); if (G.log.length > 300) G.log.shift(); drawLog(); return x; };
+// at이 있으면 그 수에 대한 말이다. 무르면 함께 지운다.
+function note(who, text, at) { const x = { who, text }; if (at) { x.at = at; x.g = G.id; x.tag = `${at}수 ${nm(labels[at - 1])}`; } P.log.push(x); while (P.log.length > 160) P.log.shift(); return x; }
+const post = (...a) => { const x = note(...a); drawLog(); return x; };
+
+// ---------- 방과 Clawd ----------
+const SKY = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈' }, SEASON = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+const HATNAME = { santa: '산타 모자', cone: '고깔모자', gat: '갓', witch: '마녀 모자', straw: '밀짚모자', rain: '노란 비 모자', beanie: '털모자', propeller: '프로펠러 모자', night: '잠잘 때 쓰는 모자', ribbon: '빨간 리본', blossom: '머리에 꽃', maple: '머리에 단풍잎', sejong: '세종대왕 모자' };
+let look = { mood: 'calm' }, base = 'calm', settle = 0, spoke = 0, touched = Date.now(), nextIdle = Date.now() + 25000;
+const weather = () => P.w && (P.w.by === 'manual' || Date.now() - P.w.at < 432e5) ? P.w : null;   // 검색한 날씨는 12시간까지만 쓴다
+function drawClawd() { $('clawd').innerHTML = art.clawd({ ...room, ...look }); }
+function drawRoom() {
+  const w = weather(); room = art.dress(new Date(), w, P.hat); document.body.dataset.season = room.season;
+  $('win').innerHTML = art.windowView(room); $('props').innerHTML = art.props(room); $('gar').innerHTML = art.garland(room.garland);
+  const d = document.createElement('span'); d.className = 'd'; d.textContent = `${room.month}월 ${room.day}일 ${room.note || room.dow}, `;
+  $('room').replaceChildren(d, `${w ? '' : '약 '}${Math.round(room.temp)}°C ${w ? SKY[room.sky] : SEASON[room.season]}`); drawClawd();
+}
+function feel(mood, ms = 7000) { look = { mood }; drawClawd(); clearTimeout(settle); if (ms) settle = setTimeout(() => { look = { mood: busy && !busy.hint ? 'think' : base }; drawClawd(); }, ms); }
+function speak(x, o = {}) {                              // x: {mood, text}. o.idle이면 화면 낭독기가 읽지 않는다
+  if (x.text) { $('bubble').setAttribute('aria-live', o.idle ? 'off' : 'polite'); $('bubble').hidden = false; $('words').textContent = x.text; $('words').scrollTop = 0; spoke = Date.now(); }
+  feel(x.mood, o.ms);
+}
+const chatter = (kind, v, o) => speak(art.line(kind, v), o);
+function sip(snack) {                                     // 음료나 간식을 입으로 가져간다
+  look = { mood: 'sip', drink: snack ? room.snack : room.drink }; drawClawd(); $('clawd').classList.add('sip'); clearTimeout(settle);
+  settle = setTimeout(() => { $('clawd').classList.remove('sip'); feel(busy && !busy.hint ? 'think' : base, 0); }, 3000);
+  return art.DRINK[look.drink][0];
+}
+setInterval(() => {                                       // 가만히 있을 때 하는 행동. Claude를 부르지 않는다
+  const now = Date.now(); if (now < nextIdle || document.hidden || talking || $('clawd').classList.contains('enter')) return;
+  nextIdle = now + 20000 + Math.random() * 25000;
+  if (busy) { if (!busy.hint) sip(Math.random() < .3); return; }
+  if (now - touched > 24e4) return feel('sleepy', 0);
+  const h = new Date().getHours(), talkable = P.chat && now - spoke > 24000 && !G.end, dice = Math.random();
+  if (dice < .45) { const d = sip(dice < .15); if (talkable && Math.random() < .5) { const l = art.line('sip', { d }); $('bubble').hidden = false; $('bubble').setAttribute('aria-live', 'off'); $('words').textContent = l.text; spoke = now; } return; }
+  const kinds = ['idle', room.hot && 'hot', room.temp <= 3 && 'cold', room.sky === 'rain' && 'rain', room.sky === 'snow' && 'snow', (h >= 23 || h < 5) && 'late'].filter(Boolean);
+  const l = art.line(kinds[Math.random() * kinds.length | 0], { t: room.known ? Math.round(room.temp) : null }); if (!talkable) l.text = ''; speak(l, { idle: true });
+}, 1000);
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (Date.now() - touched > 24e4) chatter('back', null, { idle: true }); touched = Date.now(); }, true);
+$('clawd').onclick = () => { const c = $('clawd'); c.classList.remove('poke'); void c.offsetWidth; c.classList.add('poke'); if (!busy) chatter('poke', null, { ms: 3500 }); };
+$('clawd').addEventListener('animationend', e => { if (e.animationName === 'walk') $('clawd').classList.remove('enter'); });
+const moodOf = (ev, was) => { if (ev == null) return 'calm'; const s = -ev; return was != null && ev - was > 600 ? 'surprised' : s > 1500 ? 'smug' : s > 350 ? 'happy' : s > -400 ? 'calm' : s > -1500 ? 'worried' : 'sad'; };
+
+// Clawd가 팔을 뻗어 기물을 집고 옮긴다. 수를 확정하기 전에 화면에서만 움직인다.
+async function reach(u, my) {
+  if (document.hidden || !live() || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const i = core.info(core.parse(u)), from = i.drop ? $('dai1').querySelector(`[data-t="${i.drop}"]`) : cells[ix(...i.from)], to = cells[ix(...i.to)]; if (!from) return;
+  const mid = (e, dy = .5) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2 + scrollX, b.y + b.height * dy + scrollY]; };
+  const A = mid($('clawd'), .74), B = mid(from), C = mid(to), size = from.getBoundingClientRect().width; A[0] -= $('clawd').offsetWidth * .1;
+  const arm = document.createElement('div'); arm.id = 'arm'; arm.innerHTML = '<div class="bar"></div><div class="got"></div><div class="fist"></div>'; document.body.append(arm);
+  const [bar, got, fist] = arm.children;
+  const at = ([x, y]) => { const dx = x - A[0], dy = y - A[1]; bar.style.cssText = `left:${A[0]}px;top:${A[1]}px;height:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(-dx, dy)}rad)`; fist.style.left = got.style.left = x + 'px'; fist.style.top = got.style.top = y + 'px'; };
+  const go = (p, q, ms) => new Promise(ok => { const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / ms), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; at([p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e]); k < 1 && my === epoch ? requestAnimationFrame(f) : ok(); }; f(); });
+  const pic = from.querySelector('svg');
+  await go(A, B, 330); if (my !== epoch) return arm.remove();
+  got.innerHTML = koma(i.piece, true); got.style.cssText += `;width:${size}px;height:${size * 1.05}px;margin:${-size * .5}px`; if (pic && !(i.drop && core.hand(1 - G.me)[i.drop] > 1)) pic.style.visibility = 'hidden';
+  await go(B, C, 380); if (pic) pic.style.visibility = ''; if (my !== epoch) return arm.remove();
+  return () => { got.remove(); go(C, A, 260).then(() => arm.remove()); };
+}
 
 // ---------- 진행 ----------
 let audio;
@@ -358,22 +492,26 @@ function clack() {                                        // 기물 놓는 소�
     const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.4; g.gain.value = .9; s.buffer = buf; s.connect(f).connect(g).connect(audio.destination); s.start();
   } catch { /* 소리를 못 내도 대국은 계속된다 */ }
 }
-function commit(u, who, ev) {
+function commit(u, who, ev, text) {
   G.moves.push(u); G.by.push(who); if (ev !== undefined) G.ev[G.moves.length - 1] = ev;
-  replay(); view = G.moves.length; sel = ask = hint = null; clack();
+  replay(); view = G.moves.length; sel = ask = hint = null; clack(); if (text) note(who, text, G.moves.length);
   const t = core.turn(), rep = core.repetition();
   if (rep !== null) finish(rep === 'draw' ? null : rep ^ 1, rep === 'draw' ? '천일수로 무승부입니다.' : `연속 장군 천일수입니다. ${rep === G.me ? '장군을 계속 부른 내가 졌습니다.' : '장군을 계속 부른 상대가 졌습니다.'}`);
   else if (!core.legal().length) finish(t ^ 1, `${core.inCheck() ? '외통' : '둘 수 있는 수 없음'}. ${G.moves.length}수 만에 ${t === G.me ? '졌습니다.' : '이겼습니다.'}`);
   else if (G.moves.length >= 500) finish(null, '500수에 이르러 무승부입니다.');
   save();
 }
-function finish(win, text) { stopThinking(); notice = null; G.end = { win, text }; sel = ask = hint = null; post('sys', text); save(); render(); }
-function slide(l, p) {                                    // 상대 기물이 출발칸에서 미끄러져 온다
-  if (!l.from || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  const a = cells[ix(...l.from)].getBoundingClientRect(), to = cells[ix(...l.to)], b = to.getBoundingClientRect();
-  to.style.zIndex = 3; const an = to.firstElementChild?.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); if (an) an.onfinish = () => to.style.zIndex = '';
+function finish(win, text) {
+  stopThinking(); notice = null; const k = win === null ? 'd' : win === G.me ? 'w' : 'l'; P.rec[k]++; G.end = { win, text, k }; sel = ask = hint = null;
+  base = { w: 'sad', l: 'win', d: 'calm' }[k]; note('sys', `${text} 전적 ${P.rec.w}승 ${P.rec.l}패${P.rec.d ? ` ${P.rec.d}무` : ''}.`); chatter({ w: 'lose', l: 'win', d: 'draw' }[k], null, { ms: 0 }); drawLog(); save(); render();
 }
-function mine(m) { commit(core.usi(m), 'me'); render(); if (!G.end) reply(); }
+function mine(m) {
+  const i = core.info(m), cap = i.cap & 15; commit(core.usi(m), 'me'); render(); if (G.end) return;
+  const base8 = cap > 8 ? cap - 8 : cap, v = { p: cap }, r = Math.random();
+  const kind = core.inCheck() ? 'check' : base8 >= 4 ? 'bigcap' : i.pro ? 'promo' : cap && r < .5 ? 'smallcap' : r < .3 ? 'ponder' : null;   // 바로 나오는 첫 반응
+  if (P.w?.by === 'search' && Date.now() - P.w.at > 108e5 && opp() !== 'engine' && !refreshed) { refreshed = true; findWeather(true); }
+  reply(); if (kind) chatter(kind, v, { ms: 2600 });
+}
 function tapCell(i) {
   if (!myTurn()) return;
   const [r, c] = rc(i), p = core.at(r, c);
@@ -406,12 +544,19 @@ function boardText() {
   return `${rows.join('\n')}\n(v가 붙은 기물은 △ 후수, 아래로 전진. 杏圭全と馬龍은 승격한 향·계·은·보·각·비)\n▲ 손기물: ${h(0)}\n△ 손기물: ${h(1)}\nSFEN: ${core.sfen()}\n${core.inCheck() ? `지금 ${core.turn() ? '△' : '▲'}가 장군에 걸려 있다.` : '장군 상태가 아니다.'}`;
 }
 const evText = v => Math.abs(v) > core.MATE - 500 ? (v > 0 ? '외통 승리 수순' : '외통 패배 수순') : (v > 0 ? '+' : '') + (v / 100).toFixed(1);
-const VOICE = '한국어로 쓴다. 칭찬, 감탄, 격려, 이모지 없이 사실과 근거만 쓴다. 기물은 보·향차·계마·은장·금장·각행·비차·왕으로 부르고, 칸은 "76"처럼 세로줄과 가로줄 숫자로 쓴다. 판에 없는 기물이나 불가능한 수를 말하지 않는다. 확실하지 않은 판단은 확실하지 않다고 쓴다.';
+const VOICE = `말투: 한국어 반말. 짧고 자연스럽게, 가끔 장난도 친다. 빈말 칭찬은 하지 않고 쇼기 판단은 솔직하고 정확하게 말한다. 기물은 보·향차·계마·은장·금장·각행·비차·왕으로 부르고, 칸은 "76"처럼 세로줄과 가로줄 숫자로 쓴다. 판에 없는 기물이나 불가능한 수를 말하지 않는다. 모르는 것은 모른다고 한다. 이모지와 마크다운은 쓰지 않는다.`;
+const who = () => `너는 Clawd다. Claude Code에 나오는 작은 주황색 픽셀 캐릭터이고, 지금 사용자${P.name ? `(${P.name})` : ''} 집에 놀러 와 탁자에 마주 앉아 쇼기(일본 장기)를 두는 친구다.`;
+function scene() {
+  const d = new Date(), wear = [HATNAME[room.hat], { glasses: '안경', shades: '선글라스', groucho: '콧수염 달린 장난감 안경' }[room.face], { scarf: '목도리', hanbok: '한복', cape: '망토' }[room.neck], room.fan && '부채', room.ears && '귀마개'].filter(Boolean).join(', ');
+  return `방 상황: ${room.month}월 ${room.day}일 ${'일월화수목금토'[d.getDay()]}요일 ${d.getHours()}시 ${d.getMinutes()}분, ${SEASON[room.season]}${room.event ? ', 오늘은 ' + art.EVENTS[room.event].name : ''}. ${weather() ? `바깥 날씨 ${SKY[room.sky]}, ${Math.round(room.temp)}도` : '바깥 날씨는 모른다'}. 네 차림: ${wear || '평소 모습'}. 네 앞에 있는 것: ${art.DRINK[room.drink][0]}. 전적은 사용자 기준 ${P.rec.w}승 ${P.rec.l}패 ${P.rec.d}무.`;
+}
 function movePrompt(cands) {
   const me = 1 - G.me, mk = me ? '△' : '▲', n = G.moves.length;
   const list = cands ? cands.map(c => `${c.usi} = ${lineText([c.usi])} | 평가 ${evText(c.score)} | 예상 수순 ${lineText(c.pv)}`).join('\n') : core.legal().map(m => core.usi(m)).join(' ');
-  return `너는 쇼기(일본 장기)를 두는 Claude다. 너는 ${mk}, 상대인 사용자는 ${me ? '▲' : '△'}다. 이제 네 차례다.${G.hc ? ` 기물 떼기 대국이고 △가 ${HCAP[G.hc][3]} 뗐다.` : ''}
+  const said = P.log.filter(x => x.who === 'claude').slice(-3).map(x => x.text).join(' / ');
+  return `${who()} 너는 ${mk}, 사용자는 ${me ? '▲' : '△'}다. 이제 네 차례다.${G.hc ? ` 기물 떼기 대국이고 △가 ${HCAP[G.hc][3]} 뗐다.` : ''}
 난이도: ${core.LEVELS[G.lv].name}
+${scene()}
 
 ${boardText()}
 
@@ -419,10 +564,12 @@ ${boardText()}
 
 ${cands ? `탐색 엔진이 추린 후보수(평가는 네 기준, 보 1개가 1.0):\n${list}\n\n이 후보 중 하나를 골라라. 평가 차이가 작으면 네가 두고 싶은 구상에 맞는 수를 고르면 된다.` : `둘 수 있는 모든 수(USI 표기. 7g7f = 77에서 76으로, a~i가 1~9번 가로줄, 끝의 +는 승격, P*5e = 55에 보 놓기):\n${list}\n\n이 목록에서 하나를 골라라. 상대가 다음에 잡을 수 있는 기물, 장군, 공짜로 잡히는 칸을 먼저 확인하라.`}
 
-comment에는 이 수를 고른 이유를 1~2문장으로 쓴다. 사용자의 직전 수에 뚜렷한 약점이 있으면 그것을 먼저 짚는다. ${G.lv < 2 ? '사용자가 배우는 중이니 다음에 노리는 것도 밝힌다.' : '다음에 노리는 것은 밝히지 않는다.'} ${VOICE}
-다음 JSON만 답하라: {"move":"고른 수의 USI","comment":"이유"}`;
+comment는 탁자 너머로 건네는 말이다. 70자 안에서 한두 문장으로, 이 수를 고른 이유를 말한다. 사용자의 직전 수에 뚜렷한 약점이 있으면 그것을 먼저 말한다. ${G.lv < 2 ? '사용자가 배우는 중이니 다음에 노리는 것도 알려준다.' : '다음에 노리는 것은 숨긴다.'} 방 상황은 네 번에 한 번 정도만 자연스럽게 섞는다.${said ? ` 최근에 한 말과 겹치지 않게 한다: ${said}` : ''}
+mood는 지금 네 표정이다. calm, happy, smug, wink, surprised, worried, sad, think 중 하나.
+${VOICE}
+다음 JSON만 답하라: {"move":"고른 수의 USI","mood":"표정","comment":"말"}`;
 }
-const FAIL = { rate_limited: 'Claude 사용량 한도나 호출 빈도 제한에 걸렸습니다.', session_expired: 'Claude 로그인이 만료됐습니다. 다시 로그인한 뒤 시도하세요.', not_granted: '이 페이지의 Claude 사용이 허용되지 않았습니다.', invalid_json: 'Claude의 답을 수로 읽지 못했습니다.' };
+const FAIL = { rate_limited: 'Claude 사용량 한도나 호출 빈도 제한에 걸렸습니다.', session_expired: 'Claude 로그인이 만료됐습니다. 다시 로그인한 뒤 시도하세요.', not_granted: '이 페이지의 Claude 사용이 허용되지 않았습니다.', invalid_json: 'Clawd의 답을 수로 읽지 못했습니다.' };
 const GONE = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 function failed(e) {
   if (GONE.includes(e?.code)) { claudeOff = true; return { text: `${FAIL[e.code] || '이 계정에서는 Claude를 부를 수 없습니다.'} 엔진과 계속 두거나, 페이지를 새로 열어 다시 시도할 수 있습니다.`, engine: true }; }
@@ -439,61 +586,126 @@ async function reply(again, engineOnly) {
   busy = { who: engineOnly || opp() === 'engine' ? '엔진' : 'Claude', t0, ctl }; render();
   if (!sample && !engineOnly && opp() !== 'engine') { await asking; if (my !== epoch) return; }   // 연결 확인이 끝날 때까지 기다린다
   const byEngine = engineOnly || opp() === 'engine'; busy.who = byEngine ? '엔진' : 'Claude';
-  let u, text, who = 'engine', ev;
+  let u, text, by = 'engine', ev, mood; const was = G.ev[G.moves.length - 2];
+  if (look.mood !== 'think') feel('think', 0);
   try {
     const cands = byEngine || G.opp === 'assist' ? (await think(lv)).cands : null;
     if (my !== epoch) return;
     core.load(HCAP[G.hc][1], G.moves);
     if (cands) ev = -cands[0].score;
-    if (byEngine) { const c = core.pick(cands, lv.margin, Math.random); u = c.usi; if (opp() !== 'engine') text = '이 수는 Claude가 아니라 엔진이 골랐습니다.'; }
+    if (byEngine) { const c = core.pick(cands, lv.margin, Math.random); u = c.usi; if (opp() !== 'engine') text = '이번 수는 엔진한테 물어보고 뒀어.'; }
     else {
       const ans = await sample.json(movePrompt(cands), { signal: ctl.signal, ...(again ? { cache: false } : {}) });
       if (my !== epoch) return;
       core.load(HCAP[G.hc][1], G.moves);                  // 기다리는 동안 기보를 넘겨 봤을 수 있다
       u = String(ans?.move ?? '').trim();
       const ok = cands ? cands.some(c => c.usi === u) : core.parse(u);
-      if (!ok) { busy = null; notice = { text: `Claude가 둘 수 없는 수(${u.slice(0, 12) || '빈 답'})를 골랐습니다.`, retry: '다시 고르게 하기', engine: true }; return render(); }
+      if (!ok) { busy = null; notice = { text: `Clawd가 둘 수 없는 수(${u.slice(0, 12) || '빈 답'})를 골랐습니다.`, retry: '다시 고르게 하기', engine: true }; feel('worried', 0); return render(); }
       if (cands) ev = -cands.find(c => c.usi === u).score;
-      who = 'claude'; text = String(ans.comment ?? '').trim().slice(0, 600);
+      by = 'claude'; text = String(ans.comment ?? '').trim().slice(0, 400); mood = art.MOOD[ans.mood] ? ans.mood : null;
     }
   } catch (e) {
     if (my !== epoch) return;
-    busy = null; notice = failed(e); return render();
+    busy = null; notice = failed(e); feel('worried', 0); return render();
   }
   const wait = 450 - (Date.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   if (my !== epoch) return;
-  busy = null; commit(u, who, ev);
-  if (text) { const x = { who, text, at: G.moves.length }; G.end ? G.log.splice(-1, 0, x) : G.log.push(x); }
-  drawLog(); save(); render(); slide(labels[labels.length - 1]);
+  const info = core.info(core.parse(u)), let_go = await reach(u, my);
+  if (my !== epoch) { let_go?.(); return; }
+  core.load(HCAP[G.hc][1], G.moves); busy = null;
+  commit(u, by, ev, text); let_go?.();
+  if (!G.end) {
+    base = moodOf(ev, null); const cap = info.cap & 15, big = cap && (cap > 8 ? cap - 8 : cap) >= 4;
+    if (text) speak({ mood: mood || moodOf(ev, was), text }, { ms: 12000 });
+    else if (core.inCheck()) chatter('myCheck'); else if (big) chatter('myBig', { p: cap }); else feel(moodOf(ev, was));
+  }
+  drawLog(); save(); render();
 }
 
 let talking = null;
 async function talk(q) {
   if (!sample || claudeOff || talking) return;
-  post('me', q); const out = post('claude', '생각하는 중…'); talking = new AbortController(); $('send').textContent = '중지'; save();
-  const game = G; core.load(HCAP[G.hc][1], G.moves);
+  post('me', q); const out = post('claude', '음…'); clearTimeout(settle); look = { mood: 'think' }; drawClawd(); talking = new AbortController(); $('send').textContent = '중지'; save();
+  core.load(HCAP[G.hc][1], G.moves);
   const evs = G.ev.map((v, i) => v == null || !isFinite(v) ? '' : `${i + 1}수 ${evText(v)}`).filter(Boolean).join(', ');
   let facts = '';
   try {
     if (!G.end && core.turn() === G.me && !busy) { const r = await think({ time: 1200, depth: 20, margin: 60, max: 3 }); core.load(HCAP[G.hc][1], G.moves); facts = `\n엔진이 본 사용자의 후보수: ${r.cands.map(c => `${lineText([c.usi])} ${evText(c.score)} (${lineText(c.pv)})`).join(' / ')}`; }
-    const past = G.log.slice(0, -2).filter(x => x.who === 'me' || x.who === 'claude').slice(-8).map(x => ({ role: x.who === 'me' ? 'user' : 'assistant', content: x.text + (x.at ? ` (${x.at}수에 대한 설명)` : '') }));
-    const rules = `너는 사용자와 쇼기(일본 장기)를 두고 있는 Claude다. 너는 ${G.me ? '▲' : '△'}, 사용자는 ${G.me ? '△' : '▲'}다. 사용자의 질문에 4문장 안에서 답한다(복기 요청이면 8문장까지). 마크다운을 쓰지 않는다. ${VOICE}`;
-    const now = `현재 국면(${G.moves.length}수):\n${boardText()}\n전체 수순: ${labels.map((l, i) => i + 1 + l.han).join(' ') || '없음'}\n${evs ? `엔진 형세(사용자 기준, 보 1개가 1.0): ${evs}` : ''}${facts}\n${G.end ? '대국 결과: ' + G.end.text : ''}\n\n사용자의 질문: ${q}`;
-    const r = await sample([{ role: 'user', content: rules }, ...past, { role: 'user', content: now }], { cache: false, signal: talking.signal, onText: ({ text }) => { out.text = text; if (G === game) drawLog(); } });
-    out.text = r.text + (r.truncated ? '\n(답이 길이 제한으로 잘렸습니다.)' : '');
-  } catch (e) { out.text = e?.code === 'cancelled' ? (e.text || '중지했습니다.') : (e?.text ? e.text + '\n' : '') + failed(e).text; }
-  talking = null; $('send').textContent = '묻기'; if (G === game) { drawLog(); save(); } render();
+    const past = P.log.slice(0, -2).filter(x => x.who === 'me' || x.who === 'claude').slice(-14).map(x => ({ role: x.who === 'me' ? 'user' : 'assistant', content: x.text + (x.tag ? ` (${x.tag}를 두고 한 말)` : '') }));
+    const rules = `${who()} 너는 ${G.me ? '▲' : '△'}, 사용자는 ${G.me ? '△' : '▲'}다. 사용자가 말을 걸면 친구로서 대답한다. 쇼기 얘기면 아래 국면과 엔진 정보로 정확히 답하고, 일상 얘기면 쇼기로 돌리지 말고 그 얘기를 이어간다. 3문장 안에서 답한다(복기 요청이면 7문장까지). 앞 대화에서 들은 것은 기억하고 이어서 말한다. 사람인 척하지 않는다. 사용자가 힘들거나 외롭다고 하면 차분히 들어주고, 너만 있으면 된다는 식으로 말하지 않는다. 위험한 상황으로 보이면 109(한국 자살예방 상담전화)나 주변 사람에게 연락하도록 분명히 권한다. ${VOICE}`;
+    const now = `${scene()}
+
+현재 국면(${G.moves.length}수):\n${boardText()}\n전체 수순: ${labels.map((l, i) => i + 1 + l.han).join(' ') || '없음'}\n${evs ? `엔진 형세(사용자 기준, 보 1개가 1.0): ${evs}` : ''}${facts}\n${G.end ? '대국 결과: ' + G.end.text : ''}\n\n사용자가 한 말: ${q}`;
+    const r = await sample([{ role: 'user', content: rules }, ...past, { role: 'user', content: now }], { cache: false, signal: talking.signal, onText: ({ text }) => { out.text = text; drawLog(); } });
+    out.text = r.text + (r.truncated ? '\n(답이 길이 제한으로 잘렸습니다.)' : ''); speak({ mood: G.end ? 'calm' : 'happy', text: r.text }, { ms: 9000 });
+  } catch (e) { out.text = e?.code === 'cancelled' ? (e.text || '중지했습니다.') : (e?.text ? e.text + '\n' : '') + failed(e).text; feel('worried'); }
+  talking = null; $('send').textContent = '보내기'; drawLog(); save(); render();
 }
+
+// ---------- 날씨: 사용자가 적은 도시를 Claude의 웹 검색으로 찾는다 ----------
+let finding = false, refreshed = false;                    // refreshed: 자동 갱신은 페이지를 연 뒤 한 번만 한다
+async function findWeather(quiet) {
+  const say = t => $('wmsg').textContent = t; if (finding) return;
+  if (!P.city) return say('도시 이름을 먼저 적어 주세요.');
+  if (!sample || claudeOff) return say('여기서는 검색할 수 없습니다. 아래에서 직접 골라 주세요.');
+  finding = true; $('wget').disabled = true; say('찾는 중. 1분쯤 걸릴 수 있습니다.');
+  try {
+    if (!(await sample.limits().catch(() => null))?.webSearch) throw { code: 'nosearch' };
+    const d = new Date(), a = await sample.json(`"${P.city}"의 현재 날씨를 웹에서 검색해라. 지금은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시다. 오늘 날짜의 관측값이나 예보만 쓰고, 찾지 못하면 temp를 null로 한다.\n다음 JSON만 답하라: {"temp":섭씨 정수 또는 null,"sky":"clear|cloudy|rain|snow","source":"확인한 페이지의 https 주소"}`, { webSearch: true, cache: { gcTime: 36e5 } });
+    if (typeof a?.temp !== 'number' || a.temp < -60 || a.temp > 60 || !SKY[a.sky]) throw { code: 'nodata' };
+    P.w = { by: 'search', temp: a.temp, sky: a.sky, src: /^https:\/\//.test(a.source) ? String(a.source).slice(0, 300) : '', at: Date.now() }; save(); drawRoom(); roomForm();
+    if (!quiet) chatter(room.hot ? 'hot' : room.sky === 'rain' ? 'rain' : room.sky === 'snow' ? 'snow' : room.temp <= 3 ? 'cold' : 'idle', { t: Math.round(room.temp) });
+  } catch (e) { say({ nosearch: '이 계정에서는 웹 검색을 쓸 수 없습니다. 아래에서 직접 골라 주세요.', nodata: '오늘 날씨를 찾지 못했습니다. 아래에서 직접 골라 주세요.' }[e?.code] || failed(e).text); }
+  finding = false; $('wget').disabled = false;
+}
+function roomForm() {
+  const w = weather(), m = $('wmsg'); $('pname').value = P.name; $('pcity').value = P.city; $('whats').value = P.hat; $('pchat').checked = P.chat; $('snd').checked = ui.sound;
+  $('wsky').value = w?.by === 'manual' ? w.sky : ''; $('wtemp').value = Math.round(room.temp); $('wtemp').disabled = w?.by !== 'manual';
+  if (w?.by === 'search') { const t = new Date(w.at); m.textContent = `${P.city} ${Math.round(w.temp)}°C ${SKY[w.sky]} (${t.getHours()}시 ${t.getMinutes()}분에 검색) `; if (w.src) { const a = document.createElement('a'); a.href = w.src; a.textContent = '출처'; m.append(a); } }
+  else m.textContent = w ? '직접 고른 날씨입니다.' : '날씨를 모르면 서울의 이맘때 낮 기온을 어림해서 씁니다. 도시 이름은 Claude의 웹 검색에 쓰이고, 찾은 지 3시간이 지나면 수를 둘 때 한 번 다시 찾습니다.';
+}
+$('whats').innerHTML = '<option value="">날짜와 날씨에 맞춰 자동</option>' + Object.entries(art.EVENTS).map(([k, e]) => `<option value="${k}">${e.name}</option>`).join('');
+$('room').onclick = () => { roomForm(); $('rdlg').showModal(); };
+$('rform').onsubmit = e => { e.preventDefault(); $('rdlg').close(); };
+$('rform').onchange = e => {
+  const id = e.target.id; P.name = $('pname').value.trim(); P.city = $('pcity').value.trim(); P.chat = $('pchat').checked; ui.sound = $('snd').checked; P.hat = $('whats').value;
+  if (id === 'wsky' || id === 'wtemp') P.w = $('wsky').value ? { by: 'manual', sky: $('wsky').value, temp: Math.max(-30, Math.min(45, +$('wtemp').value || 0)), at: Date.now() } : null;
+  if (id === 'snd') clack(); save(); drawRoom(); roomForm(); if (id === 'whats') speak(P.hat ? { mood: 'happy', text: art.EVENTS[P.hat].line } : { mood: 'calm', text: '원래대로 갈아입었어.' });
+};
+$('wget').onclick = () => { P.city = $('pcity').value.trim(); findWeather(); };
+
+// ---------- 다른 기기와 맞추기: 이 사람만 볼 수 있는 자리에 저장한다 ----------
+const cloud = {
+  doc: null, ready: false,  timer: 0, writing: false, again: false,
+  async open() {
+    const use = n => Promise.resolve(window.claude?.use ? window.claude.use(n) : null).catch(() => null), [db, user] = await Promise.all([use('db'), use('user')]);
+    if (!db || !user) return; const id = await user.id(); if (!id) return; this.doc = db.doc(`data/users/${id}/save`); await this.pull(true);
+  },
+  async pull(first) {                                     // 저장된 것이 더 새것이면 가져온다
+    if (!this.doc || busy || talking) return; let s; try { s = await this.doc.get(); } catch { return; }
+    if (s.metadata?.fromCache) return; let r = null; try { r = s.exists ? JSON.parse(s.data().json) : null; } catch { r = null; }
+    if (r?.t > stamp && !(first && acted) && !busy && !talking) { adopt(r); if (first) hello(); }
+    else if (r?.P && first && r.t > since.t) {             // 불러오기 전에 이미 두기 시작했다: 판은 지금 것을, 사람 정보는 저장된 것을 쓴다
+      const said = P.log.slice(since.n), mineName = P.name; P = person({ ...r.P, log: [...(r.P.log || []), ...said] }); P.name ||= mineName; drawRoom(); drawLog();
+    }
+    this.ready = true; if (first && (acted || !r && stamp)) this.push();
+  },
+  push() { clearTimeout(this.timer); if (this.doc && this.ready) this.timer = setTimeout(() => this.write(), 900); },
+  async write() { if (this.writing) { this.again = true; return; } this.writing = true; try { await this.doc.set({ json: pack(60), t: stamp }); } catch { /* 이 기기에는 저장돼 있다 */ } this.writing = false; if (this.again) { this.again = false; this.push(); } }
+};
+setInterval(() => { if (!document.hidden && look.mood !== 'sip') drawRoom(); }, 6e5);   // 켜 둔 채로 저녁이 되거나 날짜가 바뀌는 경우
+addEventListener('visibilitychange', () => { if (!document.hidden) { drawRoom(); cloud.pull(); } });
 
 // ---------- 조작 ----------
 $('chat').onsubmit = e => { e.preventDefault(); if (talking) return talking.abort(); const q = $('q').value.trim(); if (q) { $('q').value = ''; talk(q); } };
 $('undo').onclick = () => {                               // 내 마지막 수 직전으로 돌아간다
   stopThinking(); notice = null; const n = G.by.lastIndexOf('me'); if (n < 0) return;
-  G.moves.length = G.by.length = n; G.ev.length = Math.min(G.ev.length, n); G.end = null; G.log = G.log.filter(x => !(x.at > n)); post('sys', `${n + 1}수부터 물렀습니다.`);
-  sel = ask = hint = null; replay(); view = n; save(); render();
+  if (G.end?.k) P.rec[G.end.k]--;                         // 끝난 대국을 무르면 전적도 되돌린다
+  G.moves.length = G.by.length = n; G.ev.length = Math.min(G.ev.length, n); G.end = null; P.log = P.log.filter(x => !(x.g === G.id && x.at > n)); base = 'calm';
+  sel = ask = hint = null; replay(); view = n; chatter('undo'); drawLog(); save(); render();
 };
 $('hint').onclick = async () => {
-  stopThinking(); const my = epoch; busy = { who: '엔진', t0: Date.now() }; render();
+  stopThinking(); const my = epoch; busy = { who: '엔진', hint: true, t0: Date.now() }; render();
   const r = await think({ time: 1500, depth: 20, margin: 0, max: 1 }); if (my !== epoch) return;
   busy = null; core.load(HCAP[G.hc][1], G.moves); const c = r.cands[0]; sel = null;
   hint = { usi: c.usi, text: `엔진 추천: ${lineText([c.usi])}. 형세 ${evText(c.score)}(내 기준, 보 1개가 1.0). 예상 수순 ${lineText(c.pv)}` }; render();
@@ -501,10 +713,9 @@ $('hint').onclick = async () => {
 let arm = 0;
 $('quit').onclick = () => { if (Date.now() - arm > 3000) { arm = Date.now(); $('quit').textContent = '정말 기권?'; setTimeout(() => $('quit').textContent = '기권', 3000); return; } arm = 0; $('quit').textContent = '기권'; view = G.moves.length; finish(1 - G.me, `${G.moves.length}수에서 기권했습니다.`); };
 $('first').onclick = () => go(0); $('prev').onclick = () => go(view - 1); $('next').onclick = () => go(view + 1);
-$('kan').onclick = $('han').onclick = e => { ui.hangul = e.target.id === 'han'; save(); render(); drawLog(); guide(); };
-$('snd').onclick = () => { ui.sound = !ui.sound; save(); render(); clack(); };
+$('kan').onclick = $('han').onclick = e => { ui.hangul = e.target.id === 'han'; save(); render(); guide(); };
 $('copy').onclick = async () => {                         // 일본 표준 기보 형식(KIF)
-  const n = [G.hc ? '下手' : '先手', G.hc ? '上手' : '後手'], foe = G.by.includes('claude') ? 'Claude' : 'Engine';
+  const n = [G.hc ? '下手' : '先手', G.hc ? '上手' : '後手'], foe = 'Clawd';
   const kif = `手合割：${HCAP[G.hc][2]}\n${n[G.me]}：Player\n${n[1 - G.me]}：${foe}\n手数----指手---------消費時間--\n` + labels.map((l, i) => `${String(i + 1).padStart(4)} ${l.kif}`).join('\n') + (G.end && /기권/.test(G.end.text) ? `\n${String(labels.length + 1).padStart(4)} 投了` : '') + '\n';
   let t = '복사됨'; try { await navigator.clipboard.writeText(kif); } catch { t = '복사 실패'; } $('copy').textContent = t; setTimeout(() => $('copy').textContent = '복사', 1500);
 };
@@ -514,7 +725,7 @@ $('lv').innerHTML = core.LEVELS.map((l, i) => `<option value="${i}">${l.name}</o
 $('hc').innerHTML = HCAP.map((h, i) => `<option value="${i}">${h[0]}</option>`).join('');
 const F = $('setup');
 F.onchange = () => {
-  const h = +$('hc').value, me = $('me').value, o = F.opp.value === 'engine' ? '엔진' : 'Claude';
+  const h = +$('hc').value, me = $('me').value, o = 'Clawd';
   $('note').textContent = !h ? '선수가 먼저 둔다.' : me === 'r' ? `후수 쪽이 ${HCAP[h][3]} 떼고 먼저 둔다.` : me === '0' ? `${o} 쪽이 ${HCAP[h][3]} 떼고 먼저 둔다. 내가 유리하다.` : `내가 ${HCAP[h][3]} 떼고 먼저 둔다. ${o} 쪽이 유리하다.`;
 };
 $('new').onclick = () => { F.opp.value = !sample || claudeOff ? 'engine' : G.opp; $('o1').disabled = $('o2').disabled = !sample || claudeOff; $('lv').value = G.lv; $('me').value = G.me; $('hc').value = G.hc; F.onchange(); $('dlg').showModal(); };
@@ -522,7 +733,7 @@ $('cancel').onclick = () => $('dlg').close();
 F.onsubmit = e => {
   e.preventDefault(); $('dlg').close(); stopThinking(); talking?.abort(); notice = null;
   G = fresh({ opp: F.opp.value, lv: +$('lv').value, me: $('me').value === 'r' ? Math.random() * 2 | 0 : +$('me').value, hc: +$('hc').value });
-  sel = ask = hint = null; view = 0; replay(); post('sys', `${HCAP[G.hc][0]} 대국 시작. 나는 ${sideName(G.me)}.`); save(); render();
+  sel = ask = hint = null; view = 0; replay(); post('sys', `새 대국. 기물 떼기 ${HCAP[G.hc][0]}, 나는 ${sideName(G.me)}.`); base = 'calm'; speak({ mood: 'happy', text: core.turn() === G.me ? '좋아, 네가 먼저야.' : '내가 먼저 둘게.' }); save(); render();
   if (core.turn() !== G.me) reply();
 };
 
@@ -538,22 +749,31 @@ function guide() {
 }
 
 // ---------- 시작 ----------
-function boot(d) {
-  let s = d && d.G ? d : null;
-  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
-  if (s?.G?.v === 1) { G = fresh(s.G); ui = { ...ui, ...s.ui }; }
+function adopt(s) {
+  if (s?.G?.v !== 1) return; const { log, ...g } = s.G; G = fresh(g); P = person({ log: log || [], ...s.P }); ui = { ...ui, ...s.ui }; stamp = s.t || 0;
   try { replay(); } catch { G = fresh(); replay(); }       // 저장된 기보가 깨졌으면 새로 시작
-  view = G.moves.length;
-  if (!G.log.length) post('sys', '나는 ▲선수. 판에서 첫 수를 두면 시작합니다.');
-  if (!G.end && core.turn() !== G.me) notice = { text: '상대 차례에서 멈춘 대국입니다.', retry: '이어서 두기' };
-  guide(); drawLog(); render();
+  sel = ask = hint = notice = null; view = G.moves.length; base = G.end ? { w: 'sad', l: 'win', d: 'calm' }[G.end.k] || 'calm' : moodOf(G.ev[G.moves.length - 1]);
+  if (!G.end && core.turn() !== G.me) notice = { text: 'Clawd 차례에서 멈춘 대국입니다.', retry: '이어서 두기' };
+  drawRoom(); drawLog(); render();
+}
+function hello() {                                        // 문을 열고 들어와 인사한다
+  const g = art.greet(new Date(), room, P); if (G.moves.length && !G.end) g.text += ` 두던 판은 그대로 있어.`;
+  P.last = Date.now(); save(true); speak(g, { ms: 9000 });
+}
+function boot(d) {
+  let s = d && d.G ? d : null, back = !!s;
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch { s = null; }
+  replay(); drawRoom(); guide(); s?.G?.v === 1 ? adopt(s) : (drawLog(), render());
+  if (!back) { $('clawd').classList.add('enter'); setTimeout(() => $('clawd').classList.remove('enter'), 1700); hello(); }   // 새 버전으로 다시 그려진 것이면 인사를 건너뛴다
+  since = { t: stamp, n: P.log.length };
   asking = Promise.resolve(window.claude?.use ? window.claude.use('sample') : null).catch(() => null).then(f => {
     sample = f;
-    if (!sample) { claudeOff = true; if (G.opp !== 'engine') post('sys', '여기서는 Claude를 부를 수 없어 엔진이 상대합니다. claude.ai에서 이 페이지를 열면 Claude와 둘 수 있습니다.'); }
-    render();
+    if (!sample) { claudeOff = true; if (G.opp !== 'engine' && !P.log.some(x => x.off)) { note('sys', '여기서는 Claude에 연결되지 않아 Clawd가 준비된 대사만 하고, 수는 엔진이 고릅니다.').off = 1; drawLog(); } }
+    if (!P.log.length) drawLog(); render();
   });
+  cloud.open().catch(() => {});
 }
-window.claude?.hot?.snapshot?.(() => ({ G, ui }));
+window.claude?.hot?.snapshot?.(() => ({ G, ui, P, t: stamp }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

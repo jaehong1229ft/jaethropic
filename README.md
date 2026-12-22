@@ -28,15 +28,18 @@ cd jaethropic
 
 ## 쇼기(일본 장기) 게임
 
-`shogi/` 폴더에 Claude를 상대로 두는 쇼기 게임이 있습니다.
+`shogi/` 폴더에 픽셀 캐릭터 Clawd와 마주 앉아 두는 쇼기 게임이 있습니다. Clawd는 형세에 따라 표정을 바꾸고, 팔을 뻗어 기물을 옮기고, 날짜와 날씨에 맞춰 옷과 음료를 바꿉니다.
 
-- `shogi/index.html`: 화면과 진행. 브라우저로 열면 바로 실행됩니다. 로컬에서 열면 내장 엔진이 상대하고, claude.ai에 게시한 페이지에서는 Claude가 상대합니다.
+- `shogi/index.html`: 화면과 진행. 브라우저로 열면 바로 실행됩니다. 로컬에서 열면 내장 엔진이 수를 고르고 Clawd는 준비된 대사만 합니다. claude.ai의 페이지에서는 Claude가 수를 고르고 대화합니다.
+- `shogi/clawd.js`: Clawd의 표정, 변장, 방 소품, 기념일 계산(음력 포함), 준비된 대사.
 - `shogi/engine.js`: 규칙 판정과 수 탐색. 외부 라이브러리를 쓰지 않습니다.
-- `shogi/tests/`: 규칙 시험, `python-shogi`와의 대조, 난이도 측정, 브라우저 시험.
+- `shogi/tests/`: 규칙 시험, 변장·대사 시험, `python-shogi`와의 대조, 난이도 측정, 브라우저 시험.
 
 ```bash
-node --test shogi/tests/rules.test.js
+node --test shogi/tests/rules.test.js shogi/tests/clawd.test.js
 ```
+
+날씨를 모를 때 쓰는 기온은 서울의 월별 낮 기온을 어림한 값이며 공식 평년값과 대조하지 않았습니다.
 
 ## 라이선스
 

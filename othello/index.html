@@ -3,105 +3,162 @@
 <head>
 <meta charset="utf-8">
 <title>Claude와 오셀로</title>
-<meta name="claude:search" content="Othello (Reversi, 오셀로, 리버시) board game played against Claude. The person taps a square to place a disc, and Claude answers with its own move and a short reason in Korean. It can also be played against a built-in engine at three strengths, with undo, hints and a move record. Green tabletop, black and white discs with faces.">
+<meta name="claude:search" content="Othello (Reversi, 오셀로, 리버시) board game against Clawd, the coral pixel mascot, whose moves are chosen by Claude. The person taps a glass square to place a glass disc; Clawd answers with a move, a short Korean remark and a facial expression, sips tea, and changes costume with the season, Korean holidays and the weather. Frosted glass board over black and white op art. Also has a built-in engine at three strengths, undo, hints and a move record.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
+/* 화면은 전부 흑백, 색은 Clawd와 "지금 봐야 할 곳" 표시에만 씁니다. 유리는 판·돌·패널, Clawd와 그 방은 불투명합니다. */
 :root{color-scheme:light dark;
-  --table:light-dark(#146a45,#0a3423);--on:#fff;--felt:light-dark(#2ba36b,#1d7d50);--line:light-dark(#12573a,#0b3f29);
-  --case:light-dark(#10241b,#04110b);--card:light-dark(#fff,#10271d);--ink:light-dark(#13231c,#eaf4ee);--soft:light-dark(#4c5f56,#a9c2b5);
-  --rule:light-dark(#d9e2dd,#28483a);--hot:#ff8b5e;--hotink:#2a0f04}
+  --paper:light-dark(#fff,#0c0c0d);--mark:light-dark(#0c0c0d,#f1f1f3);
+  --ink:light-dark(#0e0e10,#f6f6f8);--soft:light-dark(#46464d,#c3c3cc);
+  --pane:light-dark(rgb(255 255 255/.76),rgb(24 24 27/.74));--rim:light-dark(rgb(255 255 255/.95),rgb(255 255 255/.32));
+  --rule:light-dark(rgb(0 0 0/.14),rgb(255 255 255/.18));--btn:light-dark(#0e0e10,#f6f6f8);--btnink:light-dark(#fff,#0e0e10);--hot:#da7758}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--table);color:var(--on);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
-h1,h2,.score,.face+div b{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-weight:400;margin:0}
-claude-header{display:flex;align-items:center;gap:8px;max-width:1160px;margin:auto;padding:12px 16px 4px;--claude-color:#fff}
-h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin-right:auto}
-main{display:grid;gap:14px;max-width:1160px;margin:auto;padding:8px 16px 32px;grid-template-areas:"opp" "board" "me" "side"}
-#opp{grid-area:opp}#board{grid-area:board}#me{grid-area:me}#side{grid-area:side}
-#opp,#me,#board{width:100%;max-width:600px;justify-self:center}#board{margin-bottom:8px}
+body{margin:0;min-height:100vh;word-break:keep-all;background:var(--paper);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+#art{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+#art .p{fill:var(--paper)}#art .i{fill:var(--mark)}#art line{stroke:var(--mark)}
+h1,h2{margin:0;font-weight:800;letter-spacing:-.02em}
+.glass{background:var(--pane);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid var(--rim);border-radius:22px;
+  box-shadow:inset 0 1px 0 var(--rim),inset 0 -10px 20px -14px rgb(0 0 0/.25),0 22px 44px -18px rgb(0 0 0/.5)}
+claude-header{display:flex;align-items:center;gap:8px;width:calc(100% - 32px);max-width:1180px;margin:12px auto 0;padding:8px 18px;min-height:52px}
+h1{font-size:clamp(21px,3vw,26px);line-height:1.1;margin-right:auto}
+main{display:grid;gap:14px;max-width:1212px;margin:auto;padding:14px 16px 40px;grid-template-columns:clamp(136px,40vw,240px) minmax(0,1fr);grid-template-areas:"scene say" "board board" "score score" "side side"}
+#scene{grid-area:scene}#say{grid-area:say}#board{grid-area:board}#score{grid-area:score}#side{grid-area:side}
+#board,#score{width:100%;max-width:620px;justify-self:center}
 
-/* 선수 */
-.who{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center}
-.face{width:64px;height:64px;border-radius:50%;position:relative;transition:background .4s}
-.face.bk{background:radial-gradient(circle at 35% 25%,#46534d,#141a17 60%);box-shadow:0 5px 0 #f3f5f0;color:#fff}
-.face.wh{background:radial-gradient(circle at 35% 25%,#fff,#e3e8e1 75%);box-shadow:0 5px 0 #161c19;color:#161c19}
-.face svg{position:absolute;inset:0;width:100%;height:100%}
-.face .eyes{transition:transform .3s}
-.think .eyes{transform:translate(5px,-6px)}
-.score{font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
-.say{background:var(--card);color:var(--ink);border-radius:16px;padding:10px 14px;min-height:96px;position:relative}
-.say::before{content:"";position:absolute;left:-9px;top:24px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
-.say b,#me b{font-size:18px;display:block;line-height:1.3}
-.say p{margin:2px 0 0}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.acts:empty{display:none}
-#mesay{margin:0;opacity:.92}
+/* Clawd의 방: 유리가 아니라 창밖이 보이는 불투명한 방 */
+#scene{appearance:none;border:0;padding:0;font:inherit;color:#0e0e10;display:block;position:relative;overflow:hidden;border-radius:22px;min-height:150px;cursor:pointer;
+  background:linear-gradient(#e3e3e8 0 92.4%,#fff 0);box-shadow:0 22px 44px -18px rgb(0 0 0/.5)}
+#scene.wet{background:linear-gradient(#a2a5ae 0 92.4%,#d6d8dd 0)}
+#scene.dim{background:linear-gradient(#c6c8d0 0 92.4%,#f1f1f4 0)}
+#scene.night{background:linear-gradient(#3b3d47 0 92.4%,#1b1c21 0);color:#fff}
+#scene.night.snowy{background:linear-gradient(#4a4d59 0 92.4%,#f3f4f7 0)}
+#sky{position:absolute;right:9%;top:9%;width:15%;max-width:56px;aspect-ratio:1;border-radius:50%;background:#fff}
+.wet #sky,.dim #sky{display:none}.fullmoon #sky{display:block}.night #sky{background:none;box-shadow:inset -.5em -.15em 0 0 #fff}
+.fullmoon #sky{background:#fff;box-shadow:none;width:38%;max-width:130px;right:8%;top:6%}
+#sprite,#sprite svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.eyes{animation:blink 4.6s infinite;transform-box:fill-box;transform-origin:50% 60%}
+@keyframes blink{0%,95.5%,100%{transform:none}96%,98.5%{transform:scaleY(.12)}}
+.bob{animation:bob 2.6s steps(1) infinite}@keyframes bob{50%{transform:translateY(1px)}}
+.cup{display:none}.sip .cup{display:inline}.sip .armL,.sip .armR,.sip .prop.fan{display:none}
+.prop.fan{transform-origin:53px 36px;animation:fan .7s steps(2,jump-none) infinite alternate}@keyframes fan{from{transform:rotate(-16deg)}to{transform:rotate(14deg)}}
+.glance .eyes{animation:glance 2.4s steps(1)}@keyframes glance{0%{transform:translateX(-2px)}45%{transform:translateX(3px)}90%{transform:none}}
+.cheer .armL,.cheer .armR,.play .armL{transform:translateY(-7px)}
+.cheer .hop,.play .hop{animation:hop .42s ease-out}@keyframes hop{40%{transform:translateY(-6px)}}
+.shiver .hop{animation:shiver .16s steps(2) 9}@keyframes shiver{50%{transform:translateX(1px)}}
+.stone{display:none}.play .stone{display:inline;animation:toss .5s ease-in forwards}@keyframes toss{35%{transform:translateY(-6px)}to{transform:translateY(-22px);opacity:0}}
+#emo{position:absolute;left:8px;top:8px;background:#fff;color:#0e0e10;font:700 15px/1.3 Galmuri11,Pretendard,sans-serif;padding:4px 8px;border:2px solid #0e0e10;border-radius:4px}
+#emo:empty{display:none}
+#air i{position:absolute;top:-8%;left:var(--x);width:6px;height:6px;animation:fall var(--t) linear var(--d) infinite}
+@keyframes fall{to{transform:translate(var(--s,14px),340px)}}
+#air .rain{width:2px;height:14px;background:#fff;opacity:.8;--s:-10px}#air .snow{background:#fff}#air .petal{background:#f5a3b7}#air .leaf{background:#ee8427}
+#air .confetti:nth-child(3n){background:#da7758}#air .confetti:nth-child(3n+1){background:#0e0e10}#air .confetti:nth-child(3n+2){background:#f4c542}
+.night #air .confetti:nth-child(3n+1){background:#fff}
 
-/* 판 */
-#board{display:grid;grid-template-columns:1.1em repeat(8,minmax(0,1fr));gap:2px;background:var(--case);border-radius:20px;padding:6px 16px 16px 6px;
-  box-shadow:0 10px 0 rgb(0 0 0/.28);font-size:14px;color:#b9cfc3;touch-action:manipulation}
-#board>span{display:grid;place-items:center;line-height:1.6}
-.c{appearance:none;border:0;padding:0;aspect-ratio:1;background:var(--felt);position:relative;display:grid;place-items:center;cursor:default;border-radius:3px;perspective:300px}
-.star::after{content:"";position:absolute;left:-5px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--case);z-index:1}
-.d{width:80%;height:80%;position:relative;transform-style:preserve-3d;transition:transform .45s ease-in-out var(--w,0s);visibility:hidden}
-.bk .d,.wh .d{visibility:visible}.c.wh .d{transform:rotateY(180deg)}
+/* 말풍선 */
+#say{padding:12px 16px;display:flex;flex-direction:column;justify-content:center}
+#say b{font-weight:800;font-size:16px}
+#oppsay{margin:2px 0 0;font:700 16px/1.55 Galmuri11,Pretendard,sans-serif;overflow-wrap:anywhere}
+#acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#acts:empty{display:none}
+
+/* 유리 판: contrast()로 뒤 배경의 흑백을 중간 회색으로 눌러, 검은 돌과 흰 돌이 어디서나 구분되게 합니다. */
+#board{display:grid;grid-template-columns:1.1em repeat(8,minmax(0,1fr));gap:clamp(3px,.6vw,5px);padding:6px 20px 20px 8px;border-radius:30px;position:relative;color:#0e0e10;font-size:14px;font-weight:600;touch-action:manipulation;
+  background:linear-gradient(135deg,rgb(255 255 255/.5),rgb(255 255 255/.06) 38%,rgb(255 255 255/.02) 62%,rgb(255 255 255/.34));
+  -webkit-backdrop-filter:blur(15px) contrast(.42) brightness(1.12);backdrop-filter:blur(15px) contrast(.42) brightness(1.12);
+  border:1px solid rgb(255 255 255/.85);
+  box-shadow:inset 0 2px 1px rgb(255 255 255/.95),inset 2px 0 1px rgb(255 255 255/.5),inset 0 -9px 0 rgb(255 255 255/.28),inset 0 -10px 0 rgb(0 0 0/.12),inset 0 0 34px rgb(255 255 255/.4),0 44px 70px -28px rgb(0 0 0/.75),0 10px 22px -8px rgb(0 0 0/.4)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#board{background:#a6a8b0}.glass{background:var(--paper)}}
+@media(prefers-reduced-transparency:reduce){#board{background:#a6a8b0}.glass{background:var(--paper)}}
+#board>span{display:grid;place-items:center;line-height:1.7}
+.c{appearance:none;border:0;padding:0;aspect-ratio:1;position:relative;display:grid;place-items:center;cursor:default;border-radius:22%;perspective:320px;
+  background:linear-gradient(145deg,rgb(255 255 255/.4),rgb(255 255 255/.1) 55%,rgb(255 255 255/.24));
+  box-shadow:inset 1px 1px 0 rgb(255 255 255/.8),inset -1px -1px 0 rgb(0 0 0/.12),inset 0 -6px 12px -8px rgb(0 0 0/.35),0 1px 2px rgb(0 0 0/.18)}
+.d{width:82%;height:82%;position:relative;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.4,0,.2,1) var(--w,0s);visibility:hidden}
+.bk .d,.wh .d{visibility:visible}.wh .d{transform:rotateY(180deg)}
 .d i{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden}
-.d i:first-child{background:radial-gradient(circle at 35% 25%,#4b5852,#141a17 60%);box-shadow:0 .16em 0 #eef1ec}
-.d i:last-child{background:radial-gradient(circle at 35% 25%,#fff,#dfe5dd 80%);box-shadow:0 .16em 0 #161c19;transform:rotateY(180deg)}
-.new .d{transition:none;animation:drop .25s ease-out}
-@keyframes drop{from{scale:.3}}
+.d i::before{content:"";position:absolute;left:17%;top:9%;width:46%;height:27%;border-radius:50%;transform:rotate(-24deg)}
+.d i:first-child{background:radial-gradient(circle at 68% 82%,rgb(255 255 255/.42),transparent 34%),radial-gradient(circle at 45% 38%,#3a3a41,#0b0b0d 58%,#000);box-shadow:inset 0 0 0 1px rgb(255 255 255/.3),inset 0 -2px 5px rgb(255 255 255/.3),0 5px 10px -2px rgb(0 0 0/.65)}
+.d i:first-child::before{background:linear-gradient(rgb(255 255 255/.75),rgb(255 255 255/.04))}
+.d i:last-child{transform:rotateY(180deg);background:radial-gradient(circle at 70% 84%,#fff,transparent 40%),radial-gradient(circle at 42% 34%,#fff 20%,#eceef2 60%,#c3c7d0);box-shadow:inset 0 0 0 1px #fff,inset 0 -3px 7px rgb(40 44 60/.28),0 5px 10px -2px rgb(0 0 0/.55)}
+.d i:last-child::before{background:linear-gradient(#fff,rgb(255 255 255/.1));box-shadow:0 1px 3px rgb(40 44 60/.16)}
+.new .d{transition:none;animation:drop .3s cubic-bezier(.3,1.5,.6,1)}@keyframes drop{from{scale:1.7;opacity:.2}}
 .can{cursor:pointer}
-.can::before{content:"";width:30%;height:30%;border-radius:50%;background:var(--case);opacity:.38;position:absolute;transition:.15s}
-.can:hover::before,.can:focus-visible::before{width:76%;height:76%;opacity:.5}
-.tip::before{background:var(--hot);opacity:1;width:44%;height:44%}
-.last .d::after{content:"";position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:var(--hot)}
+.can::before{content:"";width:28%;height:28%;border-radius:50%;background:rgb(0 0 0/.2);box-shadow:inset 0 1px 3px rgb(0 0 0/.55),0 1px 0 rgb(255 255 255/.8);position:absolute;transition:.16s}
+.can:hover::before,.can:focus-visible::before{width:78%;height:78%}
+.tip::before{background:var(--hot);width:46%;height:46%}
+.last .d::after{content:"";position:absolute;inset:37%;border-radius:50%;background:var(--hot)}
 .last.bk .d::after{transform:translateZ(1px)}.last.wh .d::after{transform:rotateY(180deg) translateZ(1px)}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px;z-index:2}
 
+/* 점수 */
+#score{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 18px}
+.p{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;line-height:1.1}
+.p b{font-size:38px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.p .d{width:30px;height:30px;flex:none}
+#mesay{margin:0;text-align:center;font-size:15px;line-height:1.35}
+
 /* 조작 */
-button.b{font-family:inherit;font-weight:600;font-size:16px;line-height:1.2;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--case);color:#fff;cursor:pointer}
-button.b:disabled{opacity:.4;cursor:default}
-button.hot{background:var(--hot);color:var(--hotink)}
-#side{background:var(--card);color:var(--ink);border-radius:20px;padding:18px;display:grid;gap:16px;align-content:start}
-h2{font-size:20px;line-height:1.2;margin-bottom:8px}
+button.b,select{font-family:inherit;font-weight:700;font-size:16px;line-height:1.2;min-height:44px;padding:8px 14px;border-radius:13px;cursor:pointer}
+button.b{border:0;background:var(--btn);color:var(--btnink)}
+button.b:disabled{opacity:.35;cursor:default}
+button.hot{background:var(--hot);color:#1d0a03}
+select{width:100%;border:1px solid var(--rule);background:light-dark(#fff,#1d1d21);color:var(--ink)}
+#side{padding:18px;display:grid;gap:20px;align-content:start}
+h2{font-size:17px;line-height:1.2;margin-bottom:8px}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 fieldset{border:0;margin:0;padding:0}legend{padding:0}
-.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--rule);border-radius:12px;padding:4px}
-.opts label{position:relative;display:grid;place-items:center;text-align:center;min-height:44px;border-radius:9px;cursor:pointer;font-weight:600;font-size:15px;line-height:1.2}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border:1px solid var(--rule);border-radius:15px;padding:4px}
+.opts label{position:relative;display:grid;place-items:center;text-align:center;min-height:44px;border-radius:11px;cursor:pointer;font-weight:700;font-size:15px;line-height:1.2}
 .opts input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;font-size:16px}
-.opts label:has(:checked){background:var(--case);color:#fff}
-.opts label:has(:focus-visible){outline:3px solid var(--hot)}
-.note{margin:8px 0 0;font-size:14px;color:var(--soft)}
-#log{list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto}
-#log li{display:grid;grid-template-columns:2em 16px 3em minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--rule);font-size:15px;align-items:baseline}
-#log u{width:14px;height:14px;border-radius:50%;border:2px solid #161c19;background:#fff;margin-top:4px;align-self:start}#log .k{background:#161c19;border-color:light-dark(#161c19,#a9c2b5)}
+.opts label:has(:checked){background:var(--btn);color:var(--btnink)}.opts label:has(:focus-visible){outline:3px solid var(--hot)}
+.note{margin:8px 0 0;font-size:14px;color:var(--soft)}.note a{color:inherit}
+.row label:not(.tick){font-size:14px;font-weight:600;display:grid;gap:4px}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}.tick input{width:22px;height:22px;accent-color:var(--hot);margin:0}
+.row .b{align-self:end}
+#log{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto}
+#log li{display:grid;grid-template-columns:2em 14px 2.6em minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--rule);font-size:15px;align-items:baseline}
+#log u{width:14px;height:14px;border-radius:50%;border:1.5px solid light-dark(#0e0e10,#fff);background:#fff;margin-top:4px;align-self:start}#log .k{background:#0e0e10}
 #log em{font-style:normal;color:var(--soft);font-variant-numeric:tabular-nums}
 #log:empty::before{content:"첫 수를 두면 여기에 쌓입니다.";color:var(--soft)}
 
 @media(min-width:900px){
-  main{grid-template-columns:minmax(0,calc(100vh - 100px)) minmax(330px,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"board opp" "board me" "board side";column-gap:32px;justify-content:center}
-  #opp,#me,#board{max-width:none}#board{align-self:start}#log{max-height:max(110px,calc(100vh - 590px))}
+  main{grid-template-columns:minmax(0,calc(100vh - 100px)) minmax(350px,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"board scene" "board say" "board score" "board side";column-gap:24px;justify-content:center}
+  #board,#score{max-width:none}#board{align-self:start;position:sticky;top:14px}
+  #scene{height:clamp(200px,34vh,320px)}#say{min-height:104px}
 }
-@media(max-width:420px){.who{grid-template-columns:52px minmax(0,1fr) auto;gap:12px}.face{width:52px;height:52px}.score{font-size:42px}#board{padding:4px 10px 10px 4px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){#board{padding:4px 12px 14px 4px;border-radius:24px}#say{padding:10px 12px}main{gap:12px}#score{padding:10px 14px}.p b{font-size:32px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air{display:none}}
 </style>
 </head>
 <body>
-<claude-header><h1>Claude와 오셀로</h1></claude-header>
+<svg id="art" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="v" width="64" height="64" patternUnits="userSpaceOnUse"><rect class="i" width="32" height="64"/></pattern>
+    <pattern id="h" width="64" height="64" patternUnits="userSpaceOnUse"><rect class="i" width="64" height="32"/></pattern>
+    <clipPath id="lens"><circle cx="560" cy="600" r="350"/></clipPath>
+  </defs>
+  <rect class="p" width="1600" height="1000"/>
+  <rect width="832" height="1000" fill="url(#v)"/>
+  <g clip-path="url(#lens)"><rect class="p" width="1600" height="1000"/><rect width="1600" height="1000" fill="url(#h)"/></g>
+  <circle class="i" cx="1010" cy="250" r="215"/>
+  <path class="p" d="M1010 35a215 215 0 0 1 0 430z"/><circle class="i" cx="1010" cy="357" r="107"/>
+  <circle class="i" cx="1600" cy="1000" r="640"/><circle class="p" cx="1600" cy="1000" r="560"/><circle class="i" cx="1600" cy="1000" r="480"/><circle class="p" cx="1600" cy="1000" r="400"/><circle class="i" cx="1600" cy="1000" r="320"/><circle class="p" cx="1600" cy="1000" r="240"/>
+  <line x1="1240" y1="0" x2="1600" y2="360" stroke-width="5"/><line x1="1290" y1="0" x2="1600" y2="310" stroke-width="16"/><line x1="1370" y1="0" x2="1600" y2="230" stroke-width="40"/>
+</svg>
+<claude-header class="glass"><h1>Claude와 오셀로</h1></claude-header>
 <main>
-  <section id="opp" class="who" aria-label="상대">
-    <div class="face" id="oppface"></div>
-    <div class="say" aria-live="polite"><b id="oppname">Claude</b><p id="oppsay"></p><div class="acts" id="acts"></div></div>
-    <div class="score" id="oppscore">2</div>
-  </section>
+  <button id="scene" type="button" aria-label="Clawd 쓰다듬기"><span id="sky"></span><span id="air" aria-hidden="true"></span><span id="sprite"></span><span id="emo" aria-hidden="true"></span></button>
+  <section id="say" class="glass" aria-label="Clawd의 말"><b>Clawd</b><p id="oppsay" aria-live="polite"></p><div id="acts"></div></section>
   <div id="board" role="group" aria-label="오셀로 판. 방향키로 칸을 옮기고 Enter로 둡니다."></div>
-  <section id="me" class="who" aria-label="나">
-    <div class="face" id="meface"></div>
-    <div><b>나</b><p id="mesay" aria-live="polite"></p></div>
-    <div class="score" id="mescore">2</div>
+  <section id="score" class="glass" aria-label="점수">
+    <div class="p" id="mep"><span class="d"><i></i><i></i></span><span>나</span><b id="mescore">2</b></div>
+    <p id="mesay" aria-live="polite"></p>
+    <div class="p" id="oppp"><b id="oppscore">2</b><span>Clawd</span><span class="d"><i></i><i></i></span></div>
   </section>
-  <section id="side">
+  <section id="side" class="glass">
     <div class="row">
       <button class="b" id="undo">무르기</button>
       <button class="b" id="hint">힌트</button>
@@ -109,29 +166,155 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0}
       <button class="b" id="neww">백으로 새 판</button>
     </div>
     <fieldset>
-      <legend><h2>상대</h2></legend>
+      <legend><h2>Clawd의 두뇌</h2></legend>
       <div class="opts" id="opts"></div>
       <p class="note" id="optnote"></p>
     </fieldset>
+    <div>
+      <h2>Clawd의 옷장과 날씨</h2>
+      <div class="row">
+        <label>옷차림<select id="pick"></select></label>
+        <label>날씨<select id="mood"><option value="">자동</option><option value="hot">더운 날</option><option value="cold">추운 날</option><option value="rain">비 오는 날</option><option value="snow">눈 오는 날</option></select></label>
+        <label>지역<select id="city"></select></label>
+        <button class="b" id="wx">지금 날씨 확인</button>
+      </div>
+      <p class="note" id="wxnote" aria-live="polite"></p>
+      <label class="tick"><input type="checkbox" id="auto">열 때마다 날씨 확인 (3시간에 한 번)</label>
+    </div>
     <div><h2>기보</h2><ol id="log" tabindex="0" aria-label="기보"></ol></div>
   </section>
 </main>
 <script src="engine.js"></script>
+<script src="clawd.js"></script>
 <script>
 {
-const O = Othello, $ = id => document.getElementById(id), KEY = 'othello-v1';
+const O = Othello, $ = id => document.getElementById(id), KEY = 'othello-v1', CKEY = 'clawd-v1';
 const OPP = {
-  claude: ['Claude', 'Claude가 직접 수를 고릅니다. 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다.'],
+  claude: ['Claude', 'Claude가 직접 수와 표정을 고릅니다. 한 수마다 내 Claude 사용량을 쓰고, 보통 수 초에서 1분 걸립니다.'],
   easy: ['엔진 약', '한 수 앞만 보고 일부러 실수를 섞습니다. Claude 사용량을 쓰지 않습니다.'],
   mid: ['엔진 중', '세 수 앞까지 봅니다. Claude 사용량을 쓰지 않습니다.'],
   hard: ['엔진 강', '1.5초 동안 볼 수 있는 데까지 깊게 봅니다. Claude 사용량을 쓰지 않습니다.'],
 };
-const color = s => (s === 1 ? '흑' : '백');
-const fresh = me => ({ me, opp: S?.opp || 'claude', log: [] });
+const color = s => (s === 1 ? '흑' : '백'), any = a => a[Math.floor(Math.random() * a.length)];
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const sampler = window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
 
+// ======== Clawd ========
+const CITY = ['서울', '인천', '수원', '용인', '춘천', '강릉', '청주', '대전', '전주', '광주', '대구', '포항', '울산', '부산', '창원', '제주'];
+const SKY = { clear: '맑음', cloud: '흐림', rain: '비', snow: '눈' };
+const MOOD = { hot: { temp: 32, sky: 'clear' }, cold: { temp: -5, sky: 'cloud' }, rain: { temp: 17, sky: 'rain' }, snow: { temp: -2, sky: 'snow' } };
+const C = { city: '서울', auto: false, w: null, pick: '', mood: '', ...load(CKEY) };
+const scene = $('scene'), FRESH = 3 * 36e5;
+let look = null, base = 'calm', faceT = 0, actT = 0, emoT = 0, touched = Date.now();
+
+const measured = () => (C.w && C.w.city === C.city && Date.now() - C.w.at < FRESH ? C.w : null);
+const weather = () => MOOD[C.mood] || measured();
+
+function dress() {
+  look = Clawd.look(new Date(), weather(), C.pick);
+  scene.className = [look.night && 'night', look.air === 'rain' && 'wet', look.air === 'snow' && 'wet snowy', look.sky === 'cloud' && 'dim', look.moon && 'fullmoon'].filter(Boolean).join(' ');
+  $('sprite').innerHTML = Clawd.svg(look);
+  $('air').innerHTML = look.air ? Array.from({ length: look.air === 'rain' ? 26 : 16 }, (_, i) => {
+    const t = look.air === 'rain' ? 0.9 + (i % 5) * 0.12 : 6 + (i * 7 % 5);
+    return `<i class="${look.air}" style="--x:${(i * 37 + 5) % 100}%;--t:${t}s;--d:-${(i * 1.7) % t}s"></i>`;
+  }).join('') : '';
+  paint(base);
+  const w = measured(), n = $('wxnote');
+  n.textContent = C.mood ? `날씨를 직접 골랐습니다. 지금 옷차림: ${look.name}.`
+    : w ? `${w.city} ${w.temp}°, ${SKY[w.sky]} (${w.when || '시각 미상'}, 웹 검색). 지금 옷차림: ${look.name}. `
+    : `실제 날씨를 아직 모릅니다. 서울 ${new Date().getMonth() + 1}월 평년 기온 ${Clawd.NORMAL[new Date().getMonth()]}°로 짐작한 옷차림입니다: ${look.name}.`;
+  if (!C.mood && w?.url) {
+    const a = document.createElement('a');
+    a.href = w.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '출처';
+    n.append(a);
+  }
+}
+function paint(f) { const g = $('sprite').querySelector('.face'); if (g) g.innerHTML = Clawd.face(f); }
+function face(f, ms) {
+  clearTimeout(faceT);
+  if (!ms) base = f;
+  paint(f);
+  if (ms) faceT = setTimeout(() => paint(base), ms);
+}
+function emo(t, ms = 1800) { clearTimeout(emoT); $('emo').textContent = t; emoT = setTimeout(() => { $('emo').textContent = ''; }, ms); }
+function act(cls, ms) {
+  clearTimeout(actT);
+  scene.classList.remove('sip', 'glance', 'cheer', 'play', 'shiver');
+  void scene.offsetWidth; // 같은 동작을 연달아 해도 애니메이션이 다시 시작되게
+  scene.classList.add(cls);
+  actT = setTimeout(() => scene.classList.remove(cls), ms);
+}
+const ACTS = {
+  sip() { act('sip', 3200); face('sip', 3200); emo(look.cup === 'ice' ? '쪼로록' : '후루룩', 2200); setTimeout(() => emo(look.cup === 'ice' ? '시원하다' : '따뜻하다', 1500), 3300); },
+  glance() { act('glance', 2400); },
+  hum() { act('cheer', 900); emo('♪', 2000); },
+  weather() {
+    if (look.feel === 'cold') { act('shiver', 1500); emo('으, 추워'); }
+    else if (look.feel === 'hot') { face('sad', 1800); emo('덥다…'); }
+    else if (look.sky === 'rain') emo('비 온다');
+    else { face('happy', 1800); emo('날 좋다'); }
+  },
+};
+(function idle() {
+  setTimeout(() => {
+    if (!document.hidden && !scene.classList.contains('play')) {
+      const g = S && replay(S.log);
+      if (g && !g.over && g.side === S.me && Date.now() - touched > 9e4) { face('sleep', 9000); emo('zzz', 6000); }
+      else ACTS[any(['sip', 'sip', 'glance', 'hum', 'weather'])]();
+    }
+    idle();
+  }, 10000 + Math.random() * 10000);
+})();
+scene.onclick = () => { touched = Date.now(); act('cheer', 700); face('love', 1700); emo(any(['왜 불러?', '간지러워', '나 여기 있어', '집중하는 중이야', '히히'])); };
+addEventListener('pointerdown', () => { touched = Date.now(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dress(); });
+
+$('pick').innerHTML = '<option value="">자동</option>' + Object.entries(Clawd.OUTFITS).map(([k, o]) => `<option value="${k}">${o.name}</option>`).join('');
+$('city').innerHTML = CITY.map(c => `<option>${c}</option>`).join('');
+if (!CITY.includes(C.city)) C.city = '서울';
+for (const k of ['pick', 'mood', 'city']) {
+  $(k).value = C[k] || (k === 'city' ? '서울' : '');
+  $(k).onchange = e => { C[k] = e.target.value; store(CKEY, C); dress(); act('cheer', 700); face('happy', 1500); };
+}
+$('auto').checked = !!C.auto;
+$('auto').onchange = e => { C.auto = e.target.checked; store(CKEY, C); if (C.auto && !measured()) lookUp(); };
+$('wx').onclick = () => lookUp(true);
+
+// 페이지는 기상 API에 직접 접속할 수 없어서, Claude의 웹 검색으로 오늘 날씨를 찾습니다.
+let looking = false;
+async function lookUp(again = false) {
+  if (looking) return;
+  looking = true;
+  const btn = $('wx'), city = C.city, now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  btn.disabled = true; $('wxnote').textContent = `${city} 날씨를 찾는 중입니다.`; emo('창밖 좀 볼게', 2500); act('glance', 2400);
+  try {
+    const sample = await sampler;
+    if (!sample) throw { code: 'none' };
+    if (!(await sample.limits().catch(() => null))?.webSearch) throw { code: 'nosearch' };
+    const r = await sample.json(`웹을 검색해 대한민국 ${city}의 지금 날씨를 찾으세요. 지금은 ${day} ${now.getHours()}시(한국 시각)입니다.
+${day}의 관측값이나 예보만 쓰고, 다른 날짜의 값이나 평년값은 쓰지 마세요. 찾지 못하면 {"found":false}만 답하세요.
+sky는 clear, cloud, rain, snow 중 하나이고, temp는 섭씨 숫자, when은 그 값의 기준 시각(예: "14시 관측", "오늘 예보"), url은 근거 페이지 주소입니다.
+JSON만 답하세요: {"found":true,"temp":-3,"sky":"cloud","when":"14시 관측","url":"https://..."}`, { webSearch: true, cache: !again });
+    const temp = Number(r?.temp);
+    if (!r?.found || r.temp === null || !(temp > -40 && temp < 50) || !SKY[r.sky]) throw { code: 'nofind' };
+    C.w = { city, temp: Math.round(temp), sky: r.sky, when: String(r.when || '').slice(0, 30), url: /^https:\/\//.test(r.url) ? String(r.url) : '', at: Date.now() };
+    C.mood = $('mood').value = '';
+    store(CKEY, C); dress(); ACTS.weather();
+  } catch (e) {
+    dress();
+    $('wxnote').prepend((WHY[e?.code] || '날씨를 확인하지 못했습니다.') + ' ');
+  }
+  looking = false; btn.disabled = false;
+}
+
+// ======== 오셀로 ========
 // 상태는 "둔 수의 목록"뿐입니다. 판은 매번 처음부터 다시 두어 계산하므로 무르기는 목록을 자르기만 하면 됩니다.
 // log 항목: {m: 칸 번호(패스는 -1), by: 'me'|'claude'|'engine', note: 설명}
-let S = null, prev = null, job = 0, ctl = null, say = '', tip = -1, clock = 0;
+var S = null;
+let prev = null, job = 0, ctl = null, say = '', tip = -1, clock = 0;
+const fresh = me => ({ me, opp: S?.opp || 'claude', log: [] });
 
 function replay(log) {
   let b = O.start(), side = 1;
@@ -144,7 +327,6 @@ function replay(log) {
   return { b, side, list, over: !list.length && !O.moves(b, -side).length };
 }
 
-// ---- 화면 ----
 const cells = [];
 {
   const bd = $('board');
@@ -164,8 +346,6 @@ const cells = [];
     cells.push(c); bd.append(c);
   }
 }
-const FACE = mouth => `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><g class="eyes" fill="currentColor"><ellipse cx="23" cy="28" rx="3.6" ry="5"/><ellipse cx="41" cy="28" rx="3.6" ry="5"/></g><path d="${mouth}" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="#ff8b5e"><circle cx="15" cy="38" r="4"/><circle cx="49" cy="38" r="4"/></g></svg>`;
-const MOUTH = { flat: 'M27 42h10', smile: 'M24 40q8 8 16 0', sad: 'M25 45q7-7 14 0' };
 $('opts').innerHTML = Object.entries(OPP).map(([k, [n]]) => `<label><input type="radio" name="opp" id="opp-${k}" value="${k}">${n}</label>`).join('');
 
 let shown = null;
@@ -177,25 +357,23 @@ function draw() {
     const dist = last < 0 ? 0 : Math.max(Math.abs((sq >> 3) - (last >> 3)), Math.abs((sq & 7) - (last & 7)));
     el.style.setProperty('--w', was === -v && v ? dist * 0.06 + 's' : '0s');
     el.className = 'c' + (v ? (v === 1 ? ' bk' : ' wh') : '') + (can ? ' can' : '') + (v && !was ? ' new' : '') +
-      (sq === last ? ' last' : '') + (sq === tip && can ? ' tip' : '') + ([18, 22, 50, 54].includes(sq) ? ' star' : '');
+      (sq === last ? ' last' : '') + (sq === tip && can ? ' tip' : '');
     el.ariaLabel = `${O.name(sq)} ${v ? color(v) : can ? '둘 수 있음' : '빈칸'}${sq === last ? ', 마지막 수' : ''}`;
     el.ariaDisabled = String(!can);
     el.tabIndex = can || (!g.list.length || !mine) && sq === 27 ? 0 : -1;
   });
   shown = g.b;
-  const lead = n[S.me] - n[-S.me], mood = d => (g.over ? (d > 0 ? 'smile' : d < 0 ? 'sad' : 'flat') : 'flat');
-  $('oppface').className = 'face ' + (S.me === 1 ? 'wh' : 'bk') + (!g.over && !mine ? ' think' : '');
-  $('meface').className = 'face ' + (S.me === 1 ? 'bk' : 'wh') + (mine ? ' think' : '');
-  $('oppface').innerHTML = FACE(MOUTH[mood(-lead)]);
-  $('meface').innerHTML = FACE(MOUTH[mood(lead)]);
+  const lead = n[S.me] - n[-S.me];
+  $('mep').className = 'p ' + (S.me === 1 ? 'bk' : 'wh');
+  $('oppp').className = 'p ' + (S.me === 1 ? 'wh' : 'bk');
   $('oppscore').textContent = n[-S.me];
   $('mescore').textContent = n[S.me];
-  $('oppname').textContent = `${OPP[S.opp][0]} (${color(-S.me)})`;
   $('oppsay').textContent = say;
-  $('mesay').textContent = g.over ? (lead > 0 ? `${lead}개 차로 이겼습니다.` : lead < 0 ? `${-lead}개 차로 졌습니다.` : '비겼습니다.')
-    : !mine ? `${color(S.me)}. 상대 차례입니다.` : g.list.length ? `${color(S.me)}. 내 차례, 둘 수 있는 곳 ${g.list.length}개.` : '둘 곳이 없어 패스합니다.';
-  $('undo').textContent = !S.log.some(x => x.by === 'me' && x.m >= 0) && prev ? '이전 판 복구' : '무르기';
-  $('undo').disabled = !S.log.some(x => x.by === 'me' && x.m >= 0) && !prev;
+  $('mesay').textContent = g.over ? (lead > 0 ? `${lead}개 차로 이겼습니다` : lead < 0 ? `${-lead}개 차로 졌습니다` : '비겼습니다')
+    : !mine ? 'Clawd 차례' : g.list.length ? `내 차례, 둘 곳 ${g.list.length}개` : '둘 곳이 없어 패스';
+  const moved = S.log.some(x => x.by === 'me' && x.m >= 0);
+  $('undo').textContent = !moved && prev ? '이전 판 복구' : '무르기';
+  $('undo').disabled = !moved && !prev;
   $('hint').disabled = !mine || !g.list.length;
   $('opp-' + S.opp).checked = true;
   $('optnote').textContent = OPP[S.opp][1];
@@ -208,7 +386,7 @@ function draw() {
     return li;
   }));
   $('log').scrollTop = 1e6;
-  return g;
+  return { ...g, lead };
 }
 function acts(...list) {
   $('acts').replaceChildren(...list.map(([t, f], i) => {
@@ -217,9 +395,7 @@ function acts(...list) {
     return b;
   }));
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-
-// ---- 진행 ----
+const save = () => store(KEY, S);
 function cancel() { job++; ctl?.abort(); ctl = null; clearInterval(clock); acts(); tip = -1; }
 
 function put(m, by, note = '') {
@@ -230,38 +406,60 @@ function put(m, by, note = '') {
 // auto=false: 저장된 판을 다시 열었을 때. 사용자가 누르기 전에는 Claude를 부르지 않습니다.
 function step(auto = true) {
   const g = draw(), id = job;
-  if (g.over) { say ||= ''; acts([`${color(S.me)}으로 한 판 더`, () => reset(S.me)]); return; }
+  if (g.over) {
+    const n = Math.abs(g.lead);
+    say = g.lead > 0 ? `졌다. ${n}개 차네. 한 판 더 해.` : g.lead < 0 ? `${n}개 차로 내가 이겼어. 한 판 더?` : '비겼네. 이건 한 판 더 해야지.';
+    $('oppsay').textContent = say;
+    face(g.lead > 0 ? 'sad' : g.lead < 0 ? 'happy' : 'calm');
+    if (g.lead < 0) act('cheer', 900);
+    acts([`${color(S.me)}으로 한 판 더`, () => reset(S.me)]);
+    return;
+  }
   if (!g.list.length) {
-    if (g.side !== S.me) { say = '둘 곳이 없어 패스합니다.'; draw(); }
+    if (g.side !== S.me) { say = '둘 데가 없네. 패스할게.'; face('worry'); draw(); }
     setTimeout(() => id === job && put(-1, g.side === S.me ? 'me' : S.opp === 'claude' ? 'claude' : 'engine', '둘 곳 없음'), 1400);
     return;
   }
   if (g.side === S.me) return;
   if (S.opp !== 'claude') return engineTurn(g, S.opp);
   if (auto) return claudeTurn(g);
-  say = '제 차례에서 멈춰 있습니다.'; draw();
+  say = '내 차례에서 멈춰 있었어.'; draw();
   acts(['이어서 두기', () => claudeTurn(replay(S.log))]);
 }
 
 function tap(sq) {
   const g = replay(S.log);
-  if (g.side === S.me && g.list.includes(sq)) put(sq, 'me', `${O.flips(g.b, g.side, sq).length}개 뒤집음`);
+  if (g.side !== S.me || !g.list.includes(sq)) return;
+  const n = O.flips(g.b, g.side, sq).length;
+  base = 'think';
+  put(sq, 'me', `${n}개 뒤집음`);
+  if (O.isCorner(sq)) { face('shock', 1500); emo('귀를…!'); }
+  else if (n >= 6) face('worry', 1300);
 }
 
 function reset(me) {
   if (S.log.length) prev = S;
   cancel(); shown = null; S = fresh(me);
-  say = me === 1 ? '흑이 먼저입니다. 두세요.' : '제가 먼저 둡니다.';
+  face('calm');
+  say = me === 1 ? '흑이 먼저야. 둬 봐.' : '내가 먼저 둘게.';
   save(); step();
 }
 
 function undo() {
   const i = S.log.findLastIndex(x => x.by === 'me' && x.m >= 0);
   if (i < 0 && !prev) return;
-  cancel();
-  if (i < 0) { S = prev; prev = null; say = '이전 판으로 돌아왔습니다.'; }
-  else { say = `${O.name(S.log[i].m)}를 물렀습니다.`; S.log.length = i; }
+  cancel(); face('calm');
+  if (i < 0) { S = prev; prev = null; say = '아까 그 판으로 돌아왔어.'; }
+  else { say = `${O.name(S.log[i].m)}는 없던 걸로 할게.`; S.log.length = i; }
   shown = null; save(); step(false);
+}
+
+// Clawd가 돌을 던지는 동작을 한 뒤 판에 놓습니다.
+async function throwStone(id, side, f) {
+  $('sprite').querySelector('.stone').innerHTML = Clawd.stone(side);
+  face(f); act('play', 520);
+  await new Promise(r => setTimeout(r, 430));
+  return id === job;
 }
 
 // ---- 엔진 (Web Worker, 안 되면 화면 스레드에서 계산) ----
@@ -280,20 +478,21 @@ function think(b, side, level) {
     worker.postMessage({ id: seq, board: b, side, level });
   });
 }
-async function engineTurn(g, level, by = 'engine') {
+const mood = f => (f.corner ? 'proud' : f.gives.length ? 'worry' : f.reply < 4 ? 'happy' : 'calm');
+async function engineTurn(g, level) {
   cancel();
   const id = job;
-  say = '계산 중입니다.'; draw();
+  say = '음, 계산 중이야.'; base = 'think'; paint('think'); draw();
   const [sq] = await Promise.all([think(g.b, g.side, level), new Promise(r => setTimeout(r, 750))]);
   if (id !== job) return;
   const f = O.facts(g.b, g.side, sq);
-  say = `${O.name(sq)}. ${f.flips}개 뒤집고, 상대가 둘 수 있는 곳은 ${f.reply}개입니다.`;
-  put(sq, by, (S.opp === 'claude' ? '엔진 대신 둠, ' : '') + `${f.flips}개 뒤집음`);
+  if (!await throwStone(id, g.side, mood(f))) return;
+  say = `${O.name(sq)}에 뒀어. ${f.flips}개 뒤집었고, 네가 둘 곳은 ${f.reply}개야.`;
+  put(sq, 'engine', (S.opp === 'claude' ? '엔진 대신 둠, ' : '') + `${f.flips}개 뒤집음`);
 }
 
 // ---- Claude ----
-const sampler = window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
-const WHY = {
+var WHY = {
   not_granted: 'Claude 사용이 허용되지 않았습니다.',
   sampling_disabled: '이 계정에서는 Claude를 부를 수 없습니다.',
   rate_limited: 'Claude 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.',
@@ -301,18 +500,22 @@ const WHY = {
   invalid_json: '답을 읽지 못했습니다.',
   illegal: '둘 수 없는 자리를 골랐습니다.',
   none: '이 화면에서는 Claude를 부를 수 없습니다. claude.ai에서 열어야 합니다.',
+  nosearch: '이 화면에서는 웹 검색을 쓸 수 없습니다.',
+  nofind: '오늘 날씨를 찾지 못했습니다.',
 };
+const MOODS = ['calm', 'focus', 'happy', 'proud', 'worry', 'shock', 'sad'];
 
 function prompt(g) {
   const dot = v => (v === 1 ? 'X' : v === -1 ? 'O' : '.');
   const rows = Array.from({ length: 8 }, (_, r) => `${r + 1} ${[...g.b.slice(r * 8, r * 8 + 8)].map(dot).join(' ')}`);
-  const c = O.count(g.b), my = `${color(g.side)}(${dot(g.side)})`;
+  const c = O.count(g.b), my = `${color(g.side)}(${dot(g.side)})`, w = weather(), now = new Date();
   const table = g.list.map(sq => {
     const f = O.facts(g.b, g.side, sq);
     return `${O.name(sq)} | 뒤집는 수 ${f.flips} | 둔 뒤 상대가 둘 수 있는 곳 ${f.reply}${f.reply ? '' : '(상대 패스)'} | 둔 뒤 내 이동성 ${f.mine}` +
       (f.corner ? ' | 귀' : '') + (f.zone ? ` | 빈 귀 옆 ${f.zone}칸` : '') + (f.gives.length ? ` | 상대가 바로 귀를 둘 수 있음: ${f.gives.map(O.name).join(', ')}` : '');
   });
-  return `당신은 지금 사람과 오셀로를 두고 있습니다. 당신은 ${my}이고 당신 차례입니다. 이기는 것이 목표이며 봐주지 않습니다.
+  const said = S.log.filter(x => x.by === 'claude' && x.note && x.m >= 0).slice(-3).map(x => `- ${x.note}`);
+  return `당신은 Clawd입니다. 산호색 픽셀 캐릭터이고, 사람 친구와 오셀로를 두고 있습니다. 당신은 ${my}이고 당신 차례입니다. 이기는 것이 목표이며 봐주지 않습니다.
 
 현재 판 (X=흑, O=백, .=빈칸, 가로 a~h, 세로 1~8)
   a b c d e f g h
@@ -326,20 +529,21 @@ ${table.join('\n')}
 
 이 표의 자리 중 하나를 고르세요. 초반과 중반에는 돌 수보다 귀와 이동성이 중요하고, 종반에는 최종 돌 수가 중요합니다.
 
-comment에는 한국어 존댓말로 1~2문장, 100자 이내로 쓰세요. 이 자리를 고른 이유, 또는 상대의 직전 수에 약점이 있었다면 그 약점을 좌표를 들어 말합니다. 위의 판과 표로 확인되는 것만 말하고, 칭찬, 감탄, 이모지는 쓰지 않습니다.
+지금 상황: ${now.getMonth() + 1}월 ${now.getDate()}일, 옷차림 주제는 ${look.name}. 당신은 ${look.note}. ${w ? `날씨는 ${w.temp}도, ${SKY[w.sky]}.` : '실제 날씨는 모름(날씨를 단정하지 말 것).'}
+${said.length ? `당신이 최근에 한 말 (되풀이하지 말 것)\n${said.join('\n')}\n` : ''}
+comment는 친한 친구에게 하는 한국어 반말로 1~2문장, 60자 이내입니다. 이 자리를 고른 이유나 상대의 직전 수에 있던 약점을 좌표를 들어 말하세요. 네 번에 한 번쯤은 옷차림, 마시는 것, 날씨 이야기를 짧게 곁들여도 됩니다. 판에 대한 말은 위의 판과 표로 확인되는 것만 하고, 근거 없는 칭찬과 이모지는 쓰지 않습니다.
+face는 지금 형세에 솔직한 표정으로 ${MOODS.join(', ')} 중 하나입니다.
 
-다음 형식의 JSON만 답하세요: {"move":"${O.name(g.list[0])}","comment":"..."}`;
+다음 형식의 JSON만 답하세요: {"move":"${O.name(g.list[0])}","face":"focus","comment":"..."}`;
 }
 
 async function claudeTurn(g, retry = false) {
   cancel();
   const id = job, t0 = Date.now(), my = ctl = new AbortController();
-  const swap = ['엔진이 대신 두기', () => engineTurn(g, 'hard')];
-  const tick = () => { $('oppsay').textContent = `생각 중입니다. ${Math.round((Date.now() - t0) / 1000)}초`; };
-  say = '생각 중입니다.'; draw(); acts(swap);
+  say = '생각 중이야.'; base = 'think'; paint('think'); draw();
+  acts(['엔진이 대신 두기', () => engineTurn(g, 'hard')]);
   $('acts').firstChild.classList.remove('hot');
-  $('oppsay').ariaLive = 'off';
-  clock = setInterval(tick, 1000);
+  clock = setInterval(() => { $('oppsay').textContent = `생각 중이야. ${Math.round((Date.now() - t0) / 1000)}초`; }, 1000);
   try {
     const sample = await sampler;
     if (id !== job) return;
@@ -349,13 +553,15 @@ async function claudeTurn(g, retry = false) {
     if (id !== job) return;
     const sq = O.parse(r?.move);
     if (!g.list.includes(sq)) throw { code: 'illegal' };
-    say = String(r.comment || '').slice(0, 300) || `${O.name(sq)}에 둡니다.`;
+    clearInterval(clock); acts();
+    if (!await throwStone(id, g.side, MOODS.includes(r.face) ? r.face : mood(O.facts(g.b, g.side, sq)))) return;
+    say = String(r.comment || '').slice(0, 200) || `${O.name(sq)}에 둘게.`;
     put(sq, 'claude', say);
   } catch (e) {
     if (id !== job) return;
     cancel();
     say = WHY[e?.code] || 'Claude에게서 답을 받지 못했습니다.';
-    draw();
+    face('worry'); draw();
     acts(['다시 묻기', () => claudeTurn(g, true)], ['엔진이 대신 두기', () => engineTurn(g, 'hard')]);
   }
 }
@@ -387,11 +593,10 @@ function valid(d) {
   } catch { return null; }
 }
 function boot(d) {
-  let old = null;
-  try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  S = valid(d) || valid(old) || fresh(1);
-  say = S.log.length ? S.log.findLast(x => x.by !== 'me')?.note || '두던 판입니다.' : S.me === 1 ? '흑이 먼저입니다. 두세요.' : '제가 먼저 둡니다.';
-  step(false);
+  S = valid(d) || valid(load(KEY)) || fresh(1);
+  say = S.log.length ? S.log.findLast(x => x.by !== 'me')?.note || '두던 판이야.' : S.me === 1 ? '흑이 먼저야. 둬 봐.' : '내가 먼저 둘게.';
+  dress(); step(false);
+  if (C.auto && !measured()) lookUp();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => S);

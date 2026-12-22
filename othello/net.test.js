@@ -35,7 +35,7 @@ async function shogiMatch(level, games, sims) {
       C.load(C.START, moves); const rep = C.repetition();
       if (rep !== null) { res = rep === 'draw' ? 0 : rep === me ? -1 : 1; break; } if (!C.legal().length) { res = C.turn() === me ? -1 : 1; break; } if (moves.length > 300) { res = 0; break; }
       if (C.turn() === me) { const game = N.GAMES.shogi(C.START, moves); moves.push(game.name((await N.think(game, { evaluate: ev, ms: 1e9, max: sims })).m)); }
-      else moves.push(C.pick(C.think({ ...lv, time: Math.min(lv.time, 1200) }).cands, lv.margin, () => rnd(1000) / 1000).usi);
+      else moves.push(C.pick(C.think(lv).cands, lv.margin, () => rnd(1000) / 1000).usi);
     }
     res > 0 ? w++ : res < 0 ? l++ : d++; plies += moves.length;
   }

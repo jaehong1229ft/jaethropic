@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 모니터</title>
+<style>
+/* 색: 밝은 테마는 실버 알루미늄, 어두운 테마는 미드나이트.
+   CPU 파랑, GPU 주황, NPU 청록은 화면 어디서나 같은 뜻이다. 보라는 메모리에만 쓴다. */
+:root{
+  color-scheme:light;
+  --page:#e3e7eb; --die:#c5ccd4; --tile:#ffffff; --ink:#18202b; --ink2:#566070; --line:#dde2e7; --track:#e8ebef;
+  --cpu:#257de0; --gpu:#f47230; --npu:#00b894; --rest:#9aa4b1;
+  --m-wired:#4a31b5; --m-comp:#6a4ce2; --m-app:#9079ec; --m-cache:#b3a3f4;
+  --good:#0aac23; --warn:#fbb315; --bad:#dc3c3d;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#161c25; --die:#0e131a; --tile:#222934; --ink:#e9edf3; --ink2:#a0aab8; --line:#343d4a; --track:#303947;
+  --cpu:#338ced; --gpu:#e76624; --npu:#00a888; --rest:#6d7889;
+  --m-wired:#c3b7fa; --m-comp:#9887ef; --m-app:#7762d9; --m-cache:#5b47b4;
+}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--page);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:1360px;margin:0 auto;padding:28px 28px 48px}
+h1{font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.2}
+h2{font-size:17px;font-weight:620;letter-spacing:-.01em}
+.dim{color:var(--ink2)}
+.small{font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.range{display:flex;background:var(--die);border-radius:9px;padding:2px}
+.range button{font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:7px;padding:5px 15px;cursor:pointer}
+.range button[aria-pressed=true]{background:var(--tile);font-weight:600}
+:focus-visible{outline:2px solid var(--cpu);outline-offset:2px}
+.notice{background:var(--tile);border-left:4px solid var(--warn);border-radius:4px;padding:12px 16px;margin-bottom:14px}
+.notice code{font:13px ui-monospace,Menlo,monospace}
+body.off .board{opacity:.45}
+body.basic #groups path+path{fill-opacity:.14!important}
+body.basic .power{display:none}
+body.basic .battery{grid-template-columns:auto minmax(0,1fr)}
+
+/* 칩 평면도: 하나의 판 위에 2px 틈으로 나뉜 구획들 */
+.board{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:16px;transition:opacity .2s}
+.die{background:var(--die);border-radius:16px;padding:2px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:2px;overflow:hidden}
+.cpu{display:flex;flex-direction:column;gap:2px;min-width:0}
+.side{display:grid;grid-template-rows:1fr 1fr;gap:2px;min-width:0}
+.block{background:var(--tile);padding:14px 16px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:6px 18px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.key{width:16px;height:2px;background:var(--c);flex:none}
+.key.area{height:10px;border-radius:2px;opacity:.42}
+.key.box{width:10px;height:10px;border-radius:3px}
+.group{display:grid;gap:2px;flex:1}
+.group .block{display:flex;flex-direction:column}
+.fast{grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:1.35}
+.slow{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.who{display:flex;justify-content:space-between;gap:8px;align-items:baseline;white-space:nowrap}
+.who b{font-weight:600}
+.big{font-size:38px;font-weight:600;letter-spacing:-.03em;line-height:1.15;margin-top:4px}
+.big small{font-size:.5em;font-weight:500;letter-spacing:0;margin-left:2px;color:var(--ink2)}
+.slow .block{padding:11px 13px;container-type:inline-size}
+@container (max-width:118px){.max{display:none}}
+.slow .big{font-size:26px}
+.slow .who{font-size:14px}
+.plot{position:relative;flex:1;min-height:var(--h,64px);margin-top:10px;cursor:crosshair;border-block:1px solid var(--line)}
+.fast .plot{--h:84px}.slow .plot{--h:46px}.side .plot{--h:84px}
+#npu .plot,.power .plot{margin-top:22px}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot path{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.plot .cap{position:absolute;right:0;bottom:100%;font-size:12px;color:var(--ink2);line-height:1;padding-bottom:4px}
+.hovering .plot::after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--hover)*100%);width:1px;background:var(--ink2)}
+.side .block{display:flex;flex-direction:column}
+.status{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--s,var(--rest))}
+.status[data-level="1"]::before{border-radius:2px;transform:rotate(45deg)}
+.status[data-level="2"]::before{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);height:10px;width:11px}
+
+.memory{background:var(--tile);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column}
+.stack{display:flex;gap:18px;flex:1;margin:16px 0 14px;min-height:230px}
+.tower{width:28px;display:flex;flex-direction:column;gap:2px;flex:none}
+.tower i{display:block;border-radius:4px;background:var(--c);flex:var(--f) 0 0;min-height:0}
+.parts{display:flex;flex-direction:column;justify-content:space-between;flex:1;list-style:none;padding:0}
+.parts li{display:grid;grid-template-columns:10px 1fr auto;gap:9px;align-items:center}
+
+.battery{grid-column:1/-1;background:var(--tile);border-radius:16px;padding:18px 20px;display:grid;grid-template-columns:auto minmax(260px,1fr) minmax(300px,1.35fr);gap:18px 44px}
+.drain{font-size:56px;font-weight:620;letter-spacing:-.04em;line-height:1.05;margin:8px 0 6px}
+.drain small{font-size:.42em;font-weight:500;letter-spacing:0;color:var(--ink2);margin-left:4px}
+.bar{display:flex;gap:2px;height:28px;margin:14px 0 12px}
+.bar i{display:block;background:var(--c);border-radius:4px;flex:var(--f) 0 0;min-width:0}
+.shares{list-style:none;padding:0;display:grid;gap:5px}
+.shares li{display:grid;grid-template-columns:10px 1fr auto 46px;gap:9px;align-items:center}
+.shares li span:nth-child(n+3){text-align:right}
+.power{display:flex;flex-direction:column}
+.power .plot{--h:120px}
+
+details{margin-top:16px;background:var(--tile);border-radius:12px;padding:12px 18px}
+summary{cursor:pointer;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:10px}
+th,td{text-align:right;padding:6px 10px;border-top:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--ink2)} th:first-child,td:first-child{text-align:left;padding-left:0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--page);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.5;min-width:120px}
+#tip div{display:flex;align-items:center;gap:8px} #tip b{font-weight:650}
+
+@media (max-width:1100px){
+  .board{grid-template-columns:minmax(0,1fr)}
+  .stack{min-height:170px}
+  .battery{grid-template-columns:auto minmax(0,1fr)} .power{grid-column:1/-1}
+}
+@media (max-width:820px){
+  .die{grid-template-columns:minmax(0,1fr)} .side{grid-template-rows:none;grid-template-columns:1fr 1fr}
+  .fast,.slow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  main{padding:18px 12px 36px} h1{font-size:25px}
+  .battery{grid-template-columns:minmax(0,1fr)}
+  .side{grid-template-columns:minmax(0,1fr)}
+  .block{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1 id="machine">Mac</h1><p class="dim" id="spec">측정을 시작하는 중입니다.</p></div>
+    <div class="range" role="group" aria-label="그래프 기간">
+      <button data-range="60" aria-pressed="true">1분</button><button data-range="300" aria-pressed="false">5분</button><button data-range="900" aria-pressed="false">15분</button>
+    </div>
+  </header>
+  <p class="notice" id="lost" hidden>측정 프로그램이 응답하지 않습니다. 터미널에서 <code>python3 monitor.py</code>를 다시 실행하면 이어집니다.</p>
+  <p class="notice" id="basic" hidden>암호 없이 실행 중이라 코어 클럭과 전력이 비어 있습니다. 보려면 터미널에서 Ctrl+C로 끈 뒤 <code>python3 monitor.py</code>를 실행하고 맥 암호를 넣으세요.</p>
+
+  <div class="board">
+    <section class="die" aria-label="칩">
+      <div class="cpu">
+        <div class="block">
+          <div class="head"><h2>CPU 코어별 스트레스</h2><span class="status" id="thermal"></span></div>
+          <div class="legend small dim" style="--c:var(--cpu)">
+            <span><i class="key"></i>사용률: 코어가 일한 시간의 비율</span>
+            <span id="load-key"><i class="key area"></i>스트레스: 사용률 × 현재 클럭 ÷ 최대 클럭</span>
+            <span>그래프의 맨 위가 100%</span>
+          </div>
+        </div>
+        <div id="groups" style="display:contents"></div>
+      </div>
+      <div class="side">
+        <div class="block" id="gpu"></div>
+        <div class="block" id="npu"></div>
+      </div>
+    </section>
+
+    <section class="memory" aria-label="메모리">
+      <div class="head"><h2>메모리</h2><span class="status" id="pressure"></span></div>
+      <p class="big" id="mem-used"></p><p class="dim small" id="mem-total"></p>
+      <div class="stack"><div class="tower" id="tower"></div><ul class="parts" id="parts"></ul></div>
+      <p class="dim small" id="swap"></p>
+    </section>
+
+    <section class="battery" aria-label="배터리와 전력">
+      <div>
+        <h2 id="bat-title">배터리</h2>
+        <p class="drain" id="drain"></p>
+        <p id="rate"></p><p id="left"></p><p class="dim small" id="fresh"></p>
+      </div>
+      <div>
+        <h2 id="split-title">어디에 쓰고 있나</h2>
+        <div class="bar" id="bar" role="img"></div>
+        <ul class="shares" id="shares"></ul>
+        <p class="dim small" id="split-note" style="margin-top:8px"></p>
+      </div>
+      <div class="power">
+        <div class="head"><h2>칩이 쓰는 전력</h2>
+          <div class="legend small dim" style="margin:0"><span style="--c:var(--cpu)"><i class="key box"></i>CPU</span><span style="--c:var(--gpu)"><i class="key box"></i>GPU</span><span style="--c:var(--npu)"><i class="key box"></i>NPU</span></div>
+        </div>
+        <div class="plot" id="power-plot"></div>
+      </div>
+    </section>
+  </div>
+
+  <details><summary>모든 값을 표로 보기</summary><div class="scroll"><table>
+    <thead><tr><th>항목</th><th>지금</th><th id="avg-head">평균</th><th>최고</th><th>지금 클럭</th></tr></thead><tbody id="rows"></tbody>
+  </table></div></details>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const put = (id, text) => { $(id).textContent = text ?? ''; };
+
+let run = 0, info = null, precise = true, samples = [], range = 60, fails = 0;
+const plots = [];                // 화면의 모든 그래프: {box, series(sample)=>[값], ...}
+
+// ── 숫자를 글자로 ──
+const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+const watt = v => v == null ? '–' : v.toFixed(v < 9.95 ? 2 : 1) + ' W';
+const ghz = v => v == null ? null : (v / 1000).toFixed(2);
+const gb = v => v == null ? '–' : (v / 2 ** 30).toFixed(1) + ' GB';
+const clock = c => c.mhz == null ? '' : `${ghz(c.mhz)}${c.max ? ' / ' + ghz(c.max) : ''} GHz`;
+function putClock(node, c) { node.replaceChildren(ghz(c.mhz) ?? ' ', c.max ? el('span', 'max', ` / ${ghz(c.max)}`) : '', c.mhz == null ? '' : ' GHz'); }
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const known = a => a.filter(v => v != null);
+function duration(hours) { const m = Math.round(hours * 60); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; }
+function big(node, value, unit) { node.replaceChildren(value, el('small', '', unit)); }
+
+// 스트레스 = 사용률 × 클럭 비율. 클럭을 모르면(암호 없이 실행) 사용률만 쓴다.
+const load = c => c.mhz && c.max ? c.use * Math.min(1, c.mhz / c.max) : c.use;
+function mood(v) { return v == null ? '' : v < .1 ? '쉼' : v < .5 ? '여유' : v < .85 ? '바쁨' : '한계'; }
+function status(id, level, text) {
+  const s = $(id); s.textContent = text; s.dataset.level = level ?? '';
+  s.style.setProperty('--s', ['var(--good)', 'var(--warn)', 'var(--bad)'][level] ?? 'var(--rest)');
+}
+
+// ── 그래프 ──
+function addPlot(box, spec) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 1000 100'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+  spec.paths = spec.series.map(s => {
+    const p = document.createElementNS(NS, 'path');
+    if (s.area) { p.style.fill = s.color; p.style.fillOpacity = s.opacity ?? .42; if (s.stack) { p.style.stroke = 'var(--tile)'; p.style.strokeWidth = 1; } }
+    else { p.style.fill = 'none'; p.style.stroke = s.color; p.style.strokeWidth = 2; }
+    svg.append(p); return p;
+  });
+  box.append(svg);
+  if (spec.unit === 'W') box.append(spec.cap = el('span', 'cap'));
+  box.tabIndex = 0; box.setAttribute('role', 'img');
+  box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); hover(spec, (e.clientX - r.left) / r.width); });
+  box.addEventListener('pointerleave', unhover); box.addEventListener('blur', unhover);
+  box.addEventListener('focus', () => box.matches(':focus-visible') && hover(spec, 1));
+  box.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!step) return;
+    e.preventDefault(); hover(spec, Math.min(1, Math.max(0, (hovered?.at ?? 1) + step * Math.max(1, range / 60) / range)));
+  });
+  spec.box = box; plots.push(spec);
+}
+
+function windowed() { const end = samples.at(-1).t; return samples.filter(s => s.t >= end - range); }
+
+// 점이 너무 많으면 칸마다 평균을 내서 그린다.
+function thin(list, spec) {
+  const end = samples.at(-1).t, size = Math.max(1, range / 180), out = [];
+  for (const s of list) {
+    const slot = Math.floor((end - s.t) / size), last = out.at(-1), values = spec.read(s);
+    if (last && last.slot === slot && size > 1) last.group.push(values); else out.push({ slot, t: s.t, group: [values] });
+  }
+  return out.map(o => ({ x: 1000 * (1 - (end - o.t) / range), t: o.t, v: o.group[0].map((_, i) => mean(known(o.group.map(g => g[i])))) }));
+}
+
+function drawPlot(spec, list) {
+  const points = thin(list, spec), stacked = spec.series.some(s => s.stack);
+  const peak = Math.max(0, ...points.map(p => stacked ? p.v.reduce((a, b) => a + (b ?? 0), 0) : Math.max(...p.v.map(v => v ?? 0))));
+  const top = spec.max ?? [1, 2, 5, 10, 20, 50, 100, 200, 500].find(m => m >= peak * 1.05) ?? peak;
+  if (spec.unit === 'W') spec.cap.textContent = points.some(p => p.v[0] != null) ? `${top} W` : '';
+  const y = v => (100 - 100 * Math.min(1, v / top)).toFixed(2);
+  const gap = 3000 / range * Math.max(1, range / 180) + 1;      // 이보다 벌어지면 측정이 끊긴 것
+  spec.series.forEach((s, i) => {
+    const below = p => s.stack ? p.v.slice(0, i).reduce((a, b) => a + (b ?? 0), 0) : 0;
+    const pieces = []; let piece = [];
+    for (const p of points) {
+      if (p.v[i] == null || (piece.length && p.x - piece.at(-1).x > gap)) { if (piece.length) pieces.push(piece); piece = []; }
+      if (p.v[i] != null) piece.push(p);
+    }
+    if (piece.length) pieces.push(piece);
+    spec.paths[i].setAttribute('d', pieces.map(ps => {
+      const line = ps.map((p, k) => `${k ? 'L' : 'M'}${p.x.toFixed(1)} ${y(p.v[i] + below(p))}`).join('');
+      return s.area ? line + [...ps].reverse().map(p => `L${p.x.toFixed(1)} ${y(below(p))}`).join('') + 'Z' : line;
+    }).join(''));
+  });
+  const main = known(points.map(p => p.v[0]));
+  spec.box.setAttribute('aria-label', main.length ? `${spec.name} 그래프. ${spec.series[0].name} 평균 ${spec.show(mean(main))}, 최고 ${spec.show(Math.max(...main))}` : `${spec.name} 그래프. 값 없음`);
+}
+
+// ── 가리킨 시각의 값. 모든 그래프에 같은 시각의 세로선이 선다. ──
+let hovered = null;
+function hover(spec, at) {
+  if (!samples.length) return;
+  const end = samples.at(-1).t, want = end - range * (1 - at);
+  const near = samples.reduce((a, b) => Math.abs(b.t - want) < Math.abs(a.t - want) ? b : a);
+  const tip = $('tip'); tip.hidden = true;
+  hovered = { spec, at };
+  document.documentElement.style.setProperty('--hover', at); document.body.classList.add('hovering');
+  if (Math.abs(near.t - want) > Math.max(3, range / 100)) return;
+  tip.replaceChildren(el('div', '', Math.round(end - near.t) < 1 ? '지금' : `${duration2(end - near.t)} 전`));
+  spec.read(near).forEach((v, i) => {
+    if (v == null || spec.series[i].quiet || (!precise && spec.series[i].name === '스트레스')) return;
+    const row = el('div'), key = el('i', spec.series[i].area ? 'key area' : 'key'); key.style.setProperty('--c', spec.series[i].color);
+    row.append(key, el('b', '', spec.show(v)), spec.series[i].name); tip.append(row);
+  });
+  const extra = spec.extra?.(near); if (extra) tip.append(el('div', '', extra));
+  tip.hidden = false;
+  const r = spec.box.getBoundingClientRect(), x = r.left + r.width * at, w = tip.offsetWidth;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, x + 14 + w > innerWidth ? x - w - 14 : x + 14)) + 'px';
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 6) + 'px';
+}
+const duration2 = s => s >= 60 ? `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초` : `${Math.round(s)}초`;
+function unhover() { hovered = null; $('tip').hidden = true; document.body.classList.remove('hovering'); }
+
+// ── 화면 만들기 (처음 한 번) ──
+function tile(box, name) {
+  const who = el('div', 'who'), state = el('span', 'small dim'), value = el('p', 'big'), sub = el('p', 'small dim'), plot = el('div', 'plot');
+  who.append(el('b', '', name), state); box.replaceChildren(who, value, sub, plot);
+  return { state, value, sub, plot };
+}
+let coreTiles = [], gpuTile, npuTile;
+function build() {
+  plots.length = 0; coreTiles = []; $('groups').replaceChildren(); $('power-plot').replaceChildren();
+  put('machine', info.machine);
+  put('spec', [info.chip, `메모리 ${Math.round(info.memory / 2 ** 30)}GB`, `macOS ${info.macos}`].filter(Boolean).join(', '));
+  const kinds = [...new Set(info.cores.map(c => c.kind))].sort((a, b) => ['Super', 'Performance', 'Efficiency'].indexOf(a) - ['Super', 'Performance', 'Efficiency'].indexOf(b));
+  kinds.forEach((kind, rank) => {
+    const members = info.cores.map((c, i) => [c, i]).filter(([c]) => c.kind === kind);
+    const slow = kinds.length > 1 && rank === kinds.length - 1, group = el('div', 'group ' + (slow ? 'slow' : 'fast'));
+    group.style.setProperty('--n', members.length <= 6 ? members.length : Math.ceil(members.length / Math.ceil(members.length / 6)));
+    for (const [core, i] of members) {
+      const box = el('div', 'block'); group.append(box);
+      coreTiles[i] = tile(box, core.name);
+      addPlot(coreTiles[i].plot, {
+        name: core.name, max: 1, show: pct, read: s => [s.cores[i]?.use, s.cores[i] && load(s.cores[i])],
+        series: [{ name: '사용률', color: 'var(--cpu)' }, { name: '스트레스', color: 'var(--cpu)', area: true }],
+        extra: s => clock(s.cores[i] ?? {}) || null });
+    }
+    $('groups').append(group);
+  });
+  gpuTile = tile($('gpu'), 'GPU'); npuTile = tile($('npu'), 'NPU');
+  addPlot(gpuTile.plot, { name: 'GPU', max: 1, show: pct, read: s => [s.gpu.use, s.gpu.use], series: [{ name: '사용률', color: 'var(--gpu)' }, { name: '사용률', color: 'var(--gpu)', area: true, opacity: .14, quiet: true }], extra: s => s.watts.gpu == null ? null : `전력 ${watt(s.watts.gpu)}` });
+  addPlot(npuTile.plot, { name: 'NPU', unit: 'W', show: watt, read: s => [s.watts.npu, s.watts.npu], series: [{ name: '전력', color: 'var(--npu)' }, { name: '전력', color: 'var(--npu)', area: true, opacity: .14, quiet: true }] });
+  addPlot($('power-plot'), { name: '칩 전력', unit: 'W', show: watt, read: s => [s.watts.cpu, s.watts.gpu, s.watts.npu],
+    series: [['CPU', '--cpu'], ['GPU', '--gpu'], ['NPU', '--npu']].map(([name, c]) => ({ name, color: `var(${c})`, area: true, stack: true, opacity: 1 })) });
+}
+
+// ── 새 값 채우기 (1초마다) ──
+function render() {
+  if (!samples.length) return;
+  const now = samples.at(-1), list = windowed(), recent = samples.slice(-10), half = samples.slice(-30);
+  document.body.classList.toggle('basic', !precise); $('basic').hidden = precise; $('load-key').hidden = !precise;
+
+  now.cores.forEach((c, i) => {
+    const t = coreTiles[i]; if (!t) return;
+    big(t.value, Math.round(c.use * 100), '%');
+    putClock(t.sub, c);
+    t.state.textContent = mood(mean(recent.map(s => load(s.cores[i]))));
+  });
+  if (now.gpu.use == null) t2(gpuTile, '읽지 못함'); else big(gpuTile.value, Math.round(now.gpu.use * 100), '%');
+  gpuTile.sub.textContent = [now.gpu.mhz == null ? '' : `${Math.round(now.gpu.mhz)} MHz`, now.watts.gpu == null ? '' : watt(now.watts.gpu)].filter(Boolean).join(', ') || ' ';
+  gpuTile.state.textContent = mood(mean(known(recent.map(s => s.gpu.use))));
+  if (now.watts.npu == null) { t2(npuTile, '–'); npuTile.sub.textContent = precise ? '이 Mac은 NPU 전력을 알려 주지 않습니다.' : '암호를 넣고 실행하면 전력이 보입니다.'; npuTile.state.textContent = ''; }
+  else { big(npuTile.value, now.watts.npu.toFixed(2), 'W'); npuTile.sub.textContent = 'macOS는 사용률을 공개하지 않습니다.'; npuTile.state.textContent = mean(known(recent.map(s => s.watts.npu))) > .01 ? '일하는 중' : '쉼'; }
+
+  const heat = { Nominal: [0, '발열 압박 없음'], Moderate: [1, '발열 압박 보통: 클럭이 낮아질 수 있음'], Heavy: [2, '발열 압박 심함: 클럭을 낮추는 중'], Trapping: [2, '발열 압박 매우 심함'], Sleeping: [2, '과열로 잠자기 직전'] }[now.thermal];
+  status('thermal', heat?.[0], heat?.[1] ?? '발열 압박을 읽지 못함');
+  renderMemory(now.memory); renderBattery(now, half);
+  for (const p of plots) drawPlot(p, list);
+  renderTable(now, list);
+  if (hovered) hover(hovered.spec, hovered.at);
+}
+const t2 = (t, text) => t.value.replaceChildren(text);
+
+function renderMemory(m) {
+  if (!m) { put('mem-used', '–'); return status('pressure', null, '읽지 못함'); }
+  const used = m.app + m.wired + m.compressed;
+  big($('mem-used'), (used / 2 ** 30).toFixed(1), 'GB 사용 중'); put('mem-total', `전체 ${gb(info.memory)}의 ${pct(used / info.memory)}`);
+  status('pressure', m.pressure, ['여유 있음', '부족해지는 중', '부족함'][m.pressure] ?? '압박 단계 없음');
+  const parts = [['비어 있음', m.free, '--track'], ['캐시', m.cache, '--m-cache'], ['앱', m.app, '--m-app'], ['압축', m.compressed, '--m-comp'], ['시스템 고정', m.wired, '--m-wired']];
+  $('tower').replaceChildren(...parts.filter(p => p[1] > 0).map(([, v, c]) => { const i = el('i'); i.style.cssText = `--c:var(${c});--f:${v / info.memory}`; return i; }));
+  $('parts').replaceChildren(...parts.map(([name, v, c]) => { const li = el('li'), k = el('i', 'key box'); k.style.setProperty('--c', `var(${c})`); li.append(k, el('span', '', name), el('span', '', gb(v))); return li; }));
+  put('swap', `캐시는 필요하면 바로 비워져 사용량에서 뺐습니다.${m.swap ? ` 메모리가 모자라 저장장치로 옮긴 양(스왑)은 ${gb(m.swap)}입니다.` : ''}`);
+}
+
+function renderBattery(now, half) {
+  const b = now.battery, avg = k => mean(known(half.map(s => s.watts[k]))), chip = [['CPU', avg('cpu'), '--cpu'], ['GPU', avg('gpu'), '--gpu'], ['NPU', avg('npu'), '--npu']];
+  const chipTotal = chip.reduce((a, p) => a + (p[1] ?? 0), 0), draining = b?.watts > 0;
+  put('bat-title', !b ? '배터리 없음' : `배터리 ${b.percent ?? '–'}%`);
+  put('rate', ''); put('left', ''); put('fresh', '');
+  if (!b) put('drain', '–');
+  else if (b.watts == null) put('drain', '–');
+  else {
+    big($('drain'), Math.abs(b.watts).toFixed(1), draining ? 'W 소모 중' : b.watts < 0 ? 'W 충전 중' : 'W');
+    if (draining && b.rate) { put('rate', `한 시간에 ${b.rate}%씩 줄어드는 속도`); if (b.hours) put('left', `이대로면 ${duration(b.hours)} 남음`); }
+    else if (b.plugged) put('rate', b.charging ? '전원 어댑터로 충전하고 있습니다.' : '전원 어댑터로 작동해 배터리를 쓰지 않습니다.');
+    const age = b.updated ? Math.round(now.t - b.updated) : null;
+    if (age != null && age >= 0 && age < 3600) put('fresh', `macOS가 ${duration2(age)} 전에 잰 값`);
+  }
+  const have = chip.some(p => p[1] != null), parts = chip.map(p => [p[0], p[1] ?? 0, p[2]]);
+  put('split-title', draining ? '배터리를 어디에 쓰고 있나' : '칩 전력의 구성');
+  if (draining && have) parts.push(['화면, 무선, 메모리 등 나머지', Math.max(0, b.watts - chipTotal), '--rest']);
+  const total = parts.reduce((a, p) => a + p[1], 0);
+  const show = have && total > 0;
+  $('bar').hidden = $('shares').hidden = !show;
+  put('split-note', !have ? '암호를 넣고 실행하면 CPU, GPU, NPU가 쓰는 몫이 보입니다.' : draining ? '최근 30초 평균. 나머지는 배터리 소모에서 칩 전력을 뺀 추정값입니다.' : '최근 30초 평균');
+  if (!show) return;
+  $('bar').setAttribute('aria-label', parts.map(p => `${p[0]} ${pct(p[1] / total)}`).join(', '));
+  $('bar').replaceChildren(...parts.filter(p => p[1] / total > .002).map(p => { const i = el('i'); i.style.cssText = `--c:var(${p[2]});--f:${p[1] / total}`; return i; }));
+  $('shares').replaceChildren(...parts.map(p => { const li = el('li'), k = el('i', 'key box'); k.style.setProperty('--c', `var(${p[2]})`); li.append(k, el('span', '', p[0]), el('span', '', watt(p[1])), el('span', 'dim', pct(p[1] / total))); return li; }));
+}
+
+function renderTable(now, list) {
+  if (!document.querySelector('details').open) return;
+  put('avg-head', `평균 (최근 ${range / 60}분)`);
+  const rows = [...info.cores.map((c, i) => [`${c.name} 사용률`, s => s.cores[i]?.use, pct, clock(now.cores[i] ?? {})]),
+    ...(precise ? info.cores.map((c, i) => [`${c.name} 스트레스`, s => s.cores[i] && load(s.cores[i]), pct, '']) : []),
+    ['GPU 사용률', s => s.gpu.use, pct, now.gpu.mhz == null ? '' : `${Math.round(now.gpu.mhz)} MHz`],
+    ['CPU 전력', s => s.watts.cpu, watt, ''], ['GPU 전력', s => s.watts.gpu, watt, ''], ['NPU 전력', s => s.watts.npu, watt, ''],
+    ['메모리 사용', s => s.memory && s.memory.app + s.memory.wired + s.memory.compressed, gb, ''],
+    ['배터리 소모', s => s.battery?.watts > 0 ? s.battery.watts : null, watt, '']];
+  $('rows').replaceChildren(...rows.map(([name, read, show, extra]) => {
+    const all = known(list.map(read)), tr = el('tr');
+    [name, show(read(now)), show(mean(all)), show(all.length ? Math.max(...all) : null), extra].forEach(t => tr.append(el('td', '', t))); return tr;
+  }));
+}
+
+// ── 서버에서 새 표본 받기 ──
+let busy = false;
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch(`/api/samples?run=${run}&after=${samples.at(-1)?.id ?? 0}`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (d.run !== run) { run = d.run; samples = []; info = d.info; build(); }
+    precise = d.precise; samples = samples.concat(d.samples).slice(-900); fails = 0;
+    if (d.samples.length) render();
+  } catch (e) { fails++; }
+  busy = false;
+  $('lost').hidden = fails < 3; document.body.classList.toggle('off', fails >= 3);
+}
+// 탭이 가려져 있으면 쉬고, 돌아오면 밀린 것을 한꺼번에 받는다.
+async function loop() { if (!document.hidden) await poll(); setTimeout(loop, 1000); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+document.querySelectorAll('.range button').forEach(b => b.onclick = () => {
+  range = +b.dataset.range; document.querySelectorAll('.range button').forEach(x => x.setAttribute('aria-pressed', x === b)); render();
+});
+document.querySelector('details').ontoggle = render;
+loop();
+</script>
+</body>
+</html>

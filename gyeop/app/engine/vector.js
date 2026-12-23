@@ -23,28 +23,29 @@ export function layoutText(t) {
   const width = s => Math.max(0, g.measureText(s).width - (s ? sp : 0)), rows = [];
   if (t.dir === 'v') {                    // 세로쓰기: 오른쪽 줄부터 한 글자씩 내려쓴다
     const cell = t.size * (1 + t.track / 1000), max = t.box ? Math.max(1, Math.floor(t.box.h / cell)) : Infinity, cols = [];
-    for (const p of t.str.split('\n')) { const c = graphemes(p); if (!c.length) cols.push([]); for (let i = 0; i < c.length; i += max === Infinity ? c.length : max) cols.push(c.slice(i, i + (max === Infinity ? c.length : max))); }
+    let P = 0; const at = [];
+    for (const p of t.str.split('\n')) { const c = graphemes(p); let k = P; if (!c.length) { cols.push([]); at.push(k); } for (let i = 0; i < c.length; i += max === Infinity ? c.length : max) { const q = c.slice(i, i + (max === Infinity ? c.length : max)); cols.push(q); at.push(k); k += q.join('').length; } P += p.length + 1; }
     const W = t.box ? t.box.w : 0, H = Math.max(0, ...cols.map(c => c.length * cell));
     cols.forEach((c, i) => {
       const h = c.length * cell, room = t.box ? t.box.h : H, y = t.align === 'center' ? (room - h) / 2 : t.align === 'right' ? room - h : 0;
-      rows.push({ chars: c, x: (t.box ? W - step / 2 : 0) - i * step, y, h });
+      rows.push({ chars: c, i: at[i], x: (t.box ? W - step / 2 : 0) - i * step, y, h });
     });
     const x1 = (t.box ? W : step / 2), x0 = x1 - Math.max(1, cols.length) * step;
     return { rows, asc, desc, step, cell, box: t.box ? { x: 0, y: 0, w: t.box.w, h: t.box.h } : { x: x0, y: 0, w: x1 - x0, h: H || t.size } };
   }
-  const push = (s, end) => rows.push({ s, w: width(s), end });
+  const push = (s, end, i) => rows.push({ s, w: width(s), end, i });   // i: 줄이 시작하는 글자 번호
+  let P = 0;
   for (const p of t.str.split('\n')) {
-    if (!t.box) { push(p, true); continue; }
-    let cur = '';
+    if (!t.box) { push(p, true, P); P += p.length + 1; continue; }
+    let cur = '', cs = 0, k = 0;
+    const long = w => { for (const c of graphemes(w)) { if (cur && width(cur + c) > t.box.w) { push(cur, false, P + cs); cs += cur.length; cur = ''; } cur += c; } };   // 상자보다 긴 낱말은 글자 단위로 끊는다
     for (const w of p.match(/\s+|[^\s]+/g) || ['']) {
-      if (width(cur + w.trimEnd()) <= t.box.w || !cur) {
-        if (!cur && width(w) > t.box.w) {   // 상자보다 긴 낱말은 글자 단위로 끊는다
-          for (const c of graphemes(w)) { if (cur && width(cur + c) > t.box.w) { push(cur, false); cur = ''; } cur += c; }
-        } else cur += w;
-      } else if (/^\s/.test(w)) cur += w;
-      else { push(cur.trimEnd(), false); cur = ''; if (width(w) > t.box.w) for (const c of graphemes(w)) { if (cur && width(cur + c) > t.box.w) { push(cur, false); cur = ''; } cur += c; } else cur = w; }
+      if (!cur || width(cur + w.trimEnd()) <= t.box.w) { if (!cur) cs = k; if (!cur && width(w) > t.box.w) long(w); else cur += w; }
+      else if (/^\s/.test(w)) cur += w;
+      else { push(cur.trimEnd(), false, P + cs); cur = ''; cs = k; if (width(w) > t.box.w) long(w); else cur = w; }
+      k += w.length;
     }
-    push(cur.trimEnd(), true);
+    push(cur.trimEnd(), true, P + cs); P += p.length + 1;
   }
   const W = t.box ? t.box.w : Math.max(0, ...rows.map(r => r.w)), y0 = t.box ? asc : 0;
   rows.forEach((r, i) => {
@@ -55,6 +56,29 @@ export function layoutText(t) {
   const left = t.box ? 0 : t.align === 'center' ? -W / 2 : t.align === 'right' ? -W : 0;
   return { rows, asc, desc, step, box: t.box ? { x: 0, y: 0, w: t.box.w, h: t.box.h } : { x: left, y: -asc, w: W, h: asc + desc + (rows.length - 1) * step } };
 }
+/* 글자를 고칠 때 쓰는 자리 계산. 모두 글상자 안쪽 좌표다 */
+const rowOf = (L, n) => { let k = 0; L.rows.forEach((r, i) => { if (r.i <= n) k = i; }); return k; };
+const upTo = (t, r, k) => { const g = meas; g.font = fontCss(t); g.letterSpacing = t.track / 1000 * t.size + 'px'; const s = r.s.slice(0, k); return g.measureText(s).width + (r.word || 0) * (s.match(/ /g) || []).length; };
+/** n번째 글자 앞의 커서 자리: 선분 [x0, y0, x1, y1] */
+export function caretAt(t, L, n) {
+  const k = rowOf(L, n), r = L.rows[k]; if (!r) return [0, -L.asc, 0, L.desc];
+  if (t.dir === 'v') { let m = 0, q = r.i; while (m < r.chars.length && q < n) q += r.chars[m++].length; const y = r.y + m * L.cell; return [r.x - t.size * .55, y, r.x + t.size * .55, y]; }
+  const x = r.x + upTo(t, r, n - r.i); return [x, r.y - L.asc, x, r.y + L.desc];
+}
+/** 안쪽 좌표에서 가장 가까운 글자 사이 */
+export function indexAt(t, L, x, y) {
+  if (!L.rows.length) return 0;
+  if (t.dir === 'v') { let k = 0, m = 1e9; L.rows.forEach((r, i) => { const d = Math.abs(r.x - x); if (d < m) { m = d; k = i; } }); const r = L.rows[k], j = Math.max(0, Math.min(r.chars.length, Math.round((y - r.y) / L.cell))); return r.i + r.chars.slice(0, j).join('').length; }
+  const r = L.rows[Math.max(0, Math.min(L.rows.length - 1, Math.floor((y - L.rows[0].y + L.asc) / L.step)))]; let n = 0, best = 1e9, at = 0; for (const c of ['', ...graphemes(r.s)]) { n += c.length; const d = Math.abs(r.x + upTo(t, r, n) - x); if (d < best) { best = d; at = n; } } return r.i + at;
+}
+/** 선택한 글자 범위를 덮는 네모들 */
+export function rangeRects(t, L, a, b) {
+  const o = []; if (a > b) [a, b] = [b, a]; if (a === b) return o;
+  for (const r of L.rows) { const len = r.chars ? r.chars.join('').length : r.s.length, s = Math.max(a, r.i), e = Math.min(b, r.i + len); if (e < s || (e === s && !(b > r.i + len && a <= r.i + len))) continue; const p = caretAt(t, { ...L, rows: [r] }, s), q = caretAt(t, { ...L, rows: [r] }, e); if (t.dir === 'v') o.push({ x: p[0], y: p[1], w: p[2] - p[0], h: Math.max(4, q[1] - p[1]) }); else o.push({ x: p[0], y: p[1], w: Math.max(t.size * .12, q[0] - p[0]), h: p[3] - p[1] }); }
+  return o;
+}
+/** 글자 안쪽 좌표 → 레이어 좌표 행렬 [a, b, c, d, e, f] */
+export const textMatrix = t => [...mat(t), t.x, t.y];
 const mat = t => [t.m[0] * (t.sx || 1), t.m[1] * (t.sx || 1), t.m[2], t.m[3]];
 /** 글상자 네 모서리(레이어 안쪽 좌표) */
 export function textQuad(t, L = layoutText(t)) {

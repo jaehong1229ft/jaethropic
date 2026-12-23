@@ -80,8 +80,8 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);float s=texelFetch(uS,p,0).a;
   float k=uOutR>0.?cov(texelFetch(uOutD,p,0),uOutR)*(1.-s):0.;if(uInR>0.)k+=cov(texelFetch(uInD,p,0),uInR)*s;k=clamp(k,0.,1.)*uCol.a;o=vec4(uCol.rgb*k,k);}`;
 
 const SCREEN_FS = `
-uniform sampler2D uImg,uSel;uniform mat3 uToDoc;uniform vec2 uDoc,uSelPos,uSelSize;uniform vec3 uView,uBg,uCk1,uCk2,uQuickC;uniform float uH,uZoom,uTime;uniform bool uHasSel,uAnts,uQuick,uGrid,uSharp;uniform int uChan;
-float selAt(vec2 d){vec2 p=d-uSelPos;if(any(lessThan(p,vec2(0.)))||any(greaterThanEqual(p,uSelSize)))return 0.;return texture(uSel,p/uSelSize).r;}
+uniform sampler2D uImg,uSel;uniform mat3 uToDoc;uniform vec2 uDoc,uSelPos,uSelSize;uniform vec3 uView,uBg,uCk1,uCk2,uQuickC;uniform float uH,uZoom,uTime,uSelFill;uniform bool uHasSel,uAnts,uQuick,uGrid,uSharp;uniform int uChan;
+float selAt(vec2 d){vec2 p=d-uSelPos;if(any(lessThan(p,vec2(0.)))||any(greaterThanEqual(p,uSelSize)))return uSelFill;return texture(uSel,p/uSelSize).r;}
 void main(){
   vec2 s=vec2(gl_FragCoord.x,uH-gl_FragCoord.y),d=(uToDoc*vec3(s,1.)).xy;float px=1./uZoom;
   vec2 e=clamp(d/px+.5,0.,1.)*clamp((uDoc-d)/px+.5,0.,1.);float in_=e.x*e.y;
@@ -399,7 +399,7 @@ export class Compositor {
     const toScr = M3.mul(M3.move(vw / 2, vh / 2), M3.mul([c, -s, 0, s, c, 0, 0, 0, 1], M3.mul(M3.scale(z), M3.move(-view.cx, -view.cy))));
     const toDoc = M3.inv(toScr);
     const vis = interRect(M3.box(toDoc, { x: 0, y: 0, w: vw, h: vh }), { x: 0, y: 0, w: state.w, h: state.h });
-    let img = null, V = null;
+    let img = null, V = null, drew = false;
     if (vis) {
       const sc = Math.min(1, z);
       if (sc < 1 && !view.rot) {         // 축소해서 볼 때는 기기 픽셀에 맞춰 합친다
@@ -414,6 +414,7 @@ export class Compositor {
       const k = this.cache, same = k && k.V.x === V.x && k.V.y === V.y && k.V.w === V.w && k.V.h === V.h && k.V.s === V.s;
       if (same && k.layers === p.layers && !p.force) img = k.T;
       else {
+        drew = true;
         if (same && p.dirty) {           // 붓질 중에는 바뀐 곳만 다시 합친다
           const m = 2 + (p.dirtyMargin || 0) * V.s;
           const cl = interRect(outRect({ x: (p.dirty.x - V.x) * V.s - m, y: (p.dirty.y - V.y) * V.s - m, w: p.dirty.w * V.s + 2 * m, h: p.dirty.h * V.s + 2 * m }), V.clip);
@@ -429,14 +430,16 @@ export class Compositor {
       img.used = g.frame;
     }
     let sel = null;
-    if (p.sel) sel = g.rasterTex('sel', p.sel.r);
+    const off = p.selOff || [0, 0];     // 마스크를 붉게 겹쳐 볼 때는 마스크의 위치만큼 옮긴다
+    if (p.sel) sel = g.rasterTex(p.selKey || 'sel', p.sel.r);
     g.draw(SCREEN_FS, null, {
       uImg: img ? { t: img.tex, s: z >= 2 ? 'near' : 'linear' } : g.clear, uToDoc: toDoc, uDoc: vis ? [state.w, state.h] : [0, 0], uView: V ? [V.x, V.y, V.s] : [0, 0, 1],
       uBg: p.bg, uCk1: p.ck1, uCk2: p.ck2, uH: vh, uZoom: z, uTime: p.time || 0, uGrid: !!p.grid, uChan: p.chan || 0,
       uHasSel: !!p.sel, uAnts: p.ants !== false, uQuick: !!p.quick, uQuickC: [.95, .42, .38],
-      uSel: sel ? { t: sel.tex, s: z >= 2 ? 'near' : 'linear' } : null, uSelPos: sel ? [sel.x0 * TS, sel.y0 * TS] : [0, 0], uSelSize: sel ? [sel.w, sel.h] : [0, 0],
+      uSel: sel ? { t: sel.tex, s: z >= 2 ? 'near' : 'linear' } : null, uSelPos: sel ? [sel.x0 * TS + off[0], sel.y0 * TS + off[1]] : [0, 0], uSelSize: sel ? [sel.w, sel.h] : [0, 0],
+      uSelFill: p.sel ? p.sel.r.fill / 255 : 0,
     });
-    this.tick();
+    if (drew) this.tick();              // 합치지 않은 화면 갱신은 세지 않는다(그림을 메모리에서 일찍 지우지 않도록)
   }
 }
 

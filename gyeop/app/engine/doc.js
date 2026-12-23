@@ -107,7 +107,7 @@ export class Doc {
       w, h, dpi, layers,
       active: active || (layers.length ? [layers[layers.length - 1].id] : []),
       target: 'px',                     // 'px' 또는 'mask'
-      sel: null, guides: { h: [], v: [] }, paths: [],
+      sel: null, guides: { h: [], v: [] }, paths: [], path: null, saved: [],
     };
     this.history = [{ label: '열기', state: this.state, by: 'me', t: Date.now(), bytes: 0 }];
     this.hi = 0;
@@ -116,7 +116,12 @@ export class Doc {
     this.live = null;                   // 확정 전 미리보기
     this.listeners = new Set();
     this.limit = { count: 120, bytes: 1.5e9 };
+    this.actors = {};                   // Claude와 GPT가 따로 가지는 '고른 레이어'와 '선택 영역'
+    this.lastSel = null;
   }
+
+  /** AI의 작업 자리. 처음 쓸 때 사용자가 고른 것을 그대로 물려받는다 */
+  actor(by) { return this.actors[by] ||= { active: this.state.active, sel: this.state.sel }; }
 
   get dirty() { return this.savedState !== this.state; }
   get active() { return this.state.active.length ? findLayer(this.state.layers, this.state.active[0]) : null; }
@@ -180,6 +185,7 @@ function rastersOf(state) {
     if (l.smart) out.push(l.smart.src);
   }
   if (state.sel) out.push(state.sel.r);
+  for (const s of state.saved || []) out.push(s.r);
   return out;
 }
 function newBytes(prev, next) {          // 이번 작업으로 새로 생긴 타일의 크기

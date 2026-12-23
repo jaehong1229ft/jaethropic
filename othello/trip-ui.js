@@ -1,22 +1,42 @@
-// 세계일주 화면: 판 28칸, 주사위, 가운데 카드. 규칙은 trip.js, 자리와 차례 진행은 party.js가 맡습니다.
+// 세계일주 화면: 사진을 깐 판 28칸, 주사위, 가운데의 밤 지구와 도시 카드. 규칙은 trip.js, 자리와 차례 진행은 party.js, 지구는 trip-earth.js가 맡습니다.
 function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   const G = Trip, { CITY, BOARD, CELL, CARDS, LEVEL } = G, at = G.at, own = G.own;
   const LANG = ['mn', 'uz', 'vi', 'th', 'id', 'hi', 'fa', 'ar', 'pl', 'cs', 'hu', 'pt', 'it', 'es', 'de', 'en', 'fr', 'zh', 'ja', 'ko'];
   const won = v => `${v}만`, ro = n => n + ([0, 8].includes((n.charCodeAt(n.length - 1) - 44032) % 28) ? '로' : '으로'), // 받침이 없거나 ㄹ이면 '로'
     name = c => CITY[c].name, soft = n => (n.length > 3 && !n.includes(' ') ? `${n.slice(0, 2)}<wbr>${n.slice(2)}` : n);
+  // 도시의 위도와 경도. 도시가 아닌 칸은 앞뒤 도시의 가운데로 치되, 출발은 인천공항, 무인도는 인도양에 둡니다.
+  const WHERE = [[47.92, 106.92], [41.3, 69.24], [21.03, 105.85], [13.75, 100.5], [-6.2, 106.85], [28.61, 77.21], [35.69, 51.39], [30.04, 31.24], [52.23, 21.01], [50.08, 14.44], [47.5, 19.04], [38.72, -9.14], [41.9, 12.5], [40.42, -3.7], [52.52, 13.4], [51.51, -0.13], [48.86, 2.35], [39.9, 116.41], [35.68, 139.69], [37.57, 126.98]];
+  const place = i => { const b = BOARD[i]; if (b.kind === 'city') return WHERE[b.city]; if (b.kind === 'start') return [37.46, 126.44]; if (b.kind === 'island') return [3.2, 73.2]; const p = place(i - 1), q = place(i + 1); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+  const SHOT = { start: 20, island: 21, fund: 22, flight: 23, card: 24 }, shotOf = i => (BOARD[i].kind === 'city' ? BOARD[i].city : SHOT[BOARD[i].kind]); // 칸의 사진 번호(trip-photo.js의 순서)
   // 28칸을 시계 방향으로: 오른쪽 아래 모서리가 출발
   const area = i => { const k = i % 7, s = i / 7 | 0; return [[8, 8 - k], [8 - k, 1], [1, 1 + k], [1 + k, 8]][s]; };
 
-  box.innerHTML = `<div class="tboard"><div class="tmid"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92"/><ellipse cx="100" cy="100" rx="34" ry="92"/><ellipse cx="100" cy="100" rx="70" ry="92"/><path d="M8 100h184M20 54h160M20 146h160M100 8v184"/></svg>
-    <p class="tround"></p><ul class="tcash" aria-hidden="true"></ul><div class="tdice" aria-hidden="true">${`<div class="die"><div>${[1, 2, 3, 4, 5, 6].map(n => `<i class="f${n}">${'<u></u>'.repeat(n)}</i>`).join('')}</div></div>`.repeat(2)}</div>
+  box.innerHTML = `<div class="tboard"><div class="tmid"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92"/><ellipse cx="100" cy="100" rx="34" ry="92"/><ellipse cx="100" cy="100" rx="70" ry="92"/><path d="M8 100h184M20 54h160M20 146h160M100 8v184"/></svg><div class="tpic" aria-hidden="true"></div>
+    <div class="ttop"><p class="tround"></p><ul class="tcash" aria-hidden="true"></ul></div><div class="tdice" aria-hidden="true">${`<div class="die"><div>${[1, 2, 3, 4, 5, 6].map(n => `<i class="f${n}">${'<u></u>'.repeat(n)}</i>`).join('')}</div></div>`.repeat(2)}</div>
     <p class="tmsg" aria-live="polite"></p><div class="tcard"></div></div></div>`;
   const $ = q => box.querySelector(q), board = $('.tboard'), mid = $('.tmid'), dice = [...box.querySelectorAll('.die>div')];
   const cells = BOARD.map((b, i) => {
-    const el = document.createElement('button'), [r, c] = area(i); el.type = 'button'; el.className = `tc ${b.kind}${b.kind === 'city' ? ` g${CITY[b.city].g}` : ''}`; el.style.gridArea = `${r}/${c}`;
-    el.innerHTML = `<b>${soft(b.name)}</b><span></span>`; el.onclick = () => tap(i); board.append(el); return el;
+    const el = document.createElement('button'), [r, c] = area(i); el.type = 'button'; el.className = `tc ${b.kind}${b.kind === 'city' ? ` g${CITY[b.city].g}` : ''}${r > 1 && r < 8 ? ' side' : ''}`; el.style.gridArea = `${r}/${c}`;
+    const s = shotOf(i); el.innerHTML = `<i class="pic" style="background-position:${s % 5 * 25}% ${(s / 5 | 0) * 25}%"></i><b>${soft(b.name)}</b><span></span>`; el.onclick = () => tap(i); el.onpointerenter = el.onfocus = () => { if (aim) earth?.look(place(i), pace(450), b.name, hue(now[G.TURN])); }; board.append(el); return el;
   });
   const pawns = [0, 1, 2, 3].map(() => { const e = document.createElement('i'); e.className = 'pawn'; board.append(e); return e; });
-  let now = null, view = {}, info = -1; // info: 눌러서 보고 있는 칸
+  let now = null, view = {}, info = -1, landed = -1, shot = -1, aim = false, drawn = ''; // info: 눌러서 보고 있는 칸, landed: 방금 도착한 칸, shot: 깔린 사진, aim: 날아갈 곳을 고르는 중, drawn: 방금 뽑은 여행 카드
+  const hue = p => getComputedStyle(pawns[p]).getPropertyValue('--c').trim(), earth = TripEarth(mid, still);
+
+  // ---- 가운데 바탕: 움직일 때는 지구, 도착하거나 도시를 볼 때는 그곳 사진 ----
+  const pics = [], load = s => (pics[s] ||= Object.assign(new Image(), { alt: '', src: `trip-${TRIP_PHOTO[s][0]}.jpg` })); // 한 번 읽은 사진은 다시 읽지 않음
+  function photo(s) {
+    if (s === shot) return; shot = s; if (s < 0) return mid.classList.remove('shot'); const im = load(s), layer = $('.tpic');
+    im.decode().then(() => {
+      if (shot !== s) return; const old = [...layer.children].filter(x => x !== im), soft = mid.classList.contains('shot') && !still(), off = () => old.forEach(x => x.remove()); layer.append(im); mid.classList.add('shot');
+      if (soft) im.animate([{ opacity: 0 }, { opacity: 1 }], pace(320)).finished.then(off, off); else off(); // 사진에서 사진으로 바뀔 때는 겹치며, 지구에서 바뀔 때는 바탕째 나타남
+    }).catch(() => { pics[s] = null; if (shot === s) { shot = -1; mid.classList.remove('shot'); } }); // 사진을 못 읽으면 지구를 그대로 두고 다음에 다시 읽음
+  }
+  function scene(S, looked) {
+    const ph = S[G.PHASE], p = ph === G.OVER ? S[G.WIN] : S[G.TURN], pos = S[at(p) + G.POS], hid = mid.classList.contains('shot'); if (!view.busy) landed = [G.BUY, G.TICKET, G.SELL, G.JAILED].includes(ph) ? pos : -1;
+    aim = ph === G.FLYING && !!view.human && !view.busy; const i = looked ? info : landed; photo(i < 0 ? -1 : shotOf(i)); mid.classList.toggle('at', landed >= 0); mid.classList.toggle('sky', aim || ph === G.OVER); // sky: 주사위를 치우고 지구만
+    earth?.own(CITY.map((_, c) => ({ at: WHERE[c], hue: S[own(c)] < 0 ? '' : hue(S[own(c)]), lv: S[own(c) + 1] }))); if (!view.busy) earth?.look(place(pos), hid ? 0 : pace(450), BOARD[pos].name, hue(p)); // 사진에 가려 있을 때는 바로 돌려 두어, 사진이 걷히면 이미 다음 사람 자리를 보고 있음
+  }
 
   // ---- 그리기 ----
   const FACE = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] }, turnTo = (n, k = 0) => `rotateX(${FACE[n][0] + 360 * k}deg) rotateY(${FACE[n][1] + 360 * k}deg)`;
@@ -44,7 +64,7 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   const btn = (text, sub, f, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = `b ${cls}`; const s = document.createElement('span'); s.textContent = text; b.append(s); if (sub) { const m = document.createElement('small'); m.textContent = sub; b.append(m); } b.onclick = f; return b; };
   function head(c) { // 도시 카드의 머리: 그 나라 말로 인사
     const d = document.createElement('div'), p = document.createElement('p'), q = CITY[c]; d.className = `thead g${q.g}`; p.lang = LANG[c]; p.dir = 'auto'; p.textContent = q.hello;
-    const s = document.createElement('span'); s.textContent = `${q.name}, ${q.tongue}${q.say ? ` "${q.say}"` : ''}`; d.append(p, s); return d;
+    const s = document.createElement('span'); s.textContent = `${q.name}, ${q.tongue}${q.say ? ` "${q.say}"` : ''}`; s.prepend(document.createElement('i')); d.append(p, s); return d;
   }
   const text = (t, cls = '') => { const p = document.createElement('p'); p.className = cls; p.textContent = t; return p; };
   function table(S, c) { // 도시 하나의 값: 지을 때 드는 돈과 통행료
@@ -54,7 +74,7 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   function card(S, me) {
     const box = $('.tcard'), ph = S[G.PHASE], q = at(S[G.TURN]), go = f => () => { info = -1; f(); }, list = [], opt = me >= 0 && !view.busy ? G.options(S) : [], tip = o => (view.tip === o ? ' tip' : '');
     const c = BOARD[S[q + G.POS]].city, looked = info >= 0 && !(me >= 0 && !view.busy && [G.BUY, G.TICKET, G.JAILED].includes(ph));
-    mid.classList.toggle('open', looked || (me >= 0 && !view.busy && ph !== G.ROLL && ph !== G.OVER && ph !== G.FLYING && ph !== G.SELL));
+    mid.classList.toggle('open', looked || (me >= 0 && !view.busy && ph !== G.ROLL && ph !== G.OVER && ph !== G.FLYING && ph !== G.SELL)); scene(S, looked);
     if (looked) {
       const b = BOARD[info], i = info; if (b.kind === 'city') { list.push(head(b.city), table(S, b.city)); } else list.push(text(b.name, 'tname'), text(ABOUT[b.kind], 'tnote'));
       const row = document.createElement('div'); row.className = 'tbtns pair';
@@ -77,6 +97,8 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
       else if (ph === G.FLYING) list.push(text('가고 싶은 칸을 누르세요.', 'tnote'));
       if (row.childElementCount) { if (row.childElementCount > 3) row.classList.add('many'); list.push(row); }
     }
+    if (ph === G.OVER && !looked) list.push(text(`${seat(S[G.WIN]).name} 승리`, 'tname'), text(`재산 ${won(G.worth(S, S[G.WIN]))}`, 'tnote'));
+    if (landed >= 0 && !mid.classList.contains('open')) { const b = BOARD[landed]; list.unshift(b.kind === 'city' ? head(b.city) : text(drawn || b.name, 'tname')); } // 막 도착한 곳: 사진 위에 그 나라 인사
     box.replaceChildren(...list);
   }
   const toll = (S, c, lv) => { const T = G.clone(S); T[own(c)] = S[G.TURN]; T[own(c) + 1] = lv; return G.toll(T, c); };
@@ -90,10 +112,10 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
       d.parentNode.animate([{ translate: '0 0' }, { translate: `${i ? 14 : -14}px -46px`, offset: 0.35, easing: 'ease-in' }, { translate: `${i ? 5 : -5}px 0`, offset: 0.75 }, { translate: `${i ? 2 : -2}px -7px`, offset: 0.87 }, { translate: '0 0' }], { duration: pace(700) + i * 60 });
       return d.animate([{ transform: from }, { transform: `rotateX(-16deg) rotateY(14deg) ${turnTo(n, 2)}` }], { duration: pace(700) + i * 60, easing: 'cubic-bezier(.3,.5,.4,1)' }).finished.catch(() => {}); }));
   }
-  async function hop(p, from, n) {
+  async function hop(p, from, n, ms) {
     const e = pawns[p], step = Math.sign(n); let a = [parseFloat(e.style.left), parseFloat(e.style.top)]; e.classList.add('go');
     const far = Math.abs(n) > 12; // 멀리 갈 때는 칸마다 멈추지 않고 날아감
-    for (let k = far ? Math.abs(n) : 1; k <= Math.abs(n); k++) { const i = (from + step * k + 28 * 9) % 28, b = stand(p, i, null); spot(e, b); if (!still()) await e.animate([{ left: a[0] + '%', top: a[1] + '%', translate: '0 0' }, { translate: `0 ${far ? -40 : -9}px`, offset: 0.5 }, { left: b[0] + '%', top: b[1] + '%', translate: '0 0' }], { duration: far ? pace(620) : pace(135), easing: 'ease-in-out' }).finished.catch(() => {}); a = b; }
+    for (let k = far ? Math.abs(n) : 1; k <= Math.abs(n); k++) { const i = (from + step * k + 28 * 9) % 28, b = stand(p, i, null); spot(e, b); if (!still()) await e.animate([{ left: a[0] + '%', top: a[1] + '%', translate: '0 0' }, { translate: `0 ${far ? -40 : -9}px`, offset: 0.5 }, { left: b[0] + '%', top: b[1] + '%', translate: '0 0' }], { duration: pace(far ? ms : ms / Math.abs(n)), easing: 'ease-in-out' }).finished.catch(() => {}); a = b; }
     e.classList.remove('go');
   }
 
@@ -101,15 +123,18 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   function record(S, f) { const list = [], say = (k, d) => list.push({ k, p: S[G.TURN], ...d, S: G.clone(S) }); f(say); return list; }
   function toss(S, rnd) { const a = 1 + Math.floor(rnd() * 6), b = 1 + Math.floor(rnd() * 6), p = S[G.TURN], before = G.clone(S); return [{ k: 'roll', p, a, b, S: before }, ...record(S, say => G.roll(S, a, b, rnd, say))]; }
   const choose = (S, o, rnd) => record(S, say => G.choose(S, o, rnd, say));
+  const clear = () => { info = landed = -1; aim = false; mid.classList.remove('open', 'at', 'sky'); $('.tcard').replaceChildren(); photo(-1); cells.forEach(el => el.classList.remove('may', 'sel', 'tip')); }; // 주사위나 말이 움직이는 동안은 누를 것이 없음
   async function play(list, wait, alive) {
     for (const e of list) {
-      if (!alive()) return; const { name: who } = seat(e.p), t = tell(e).log;
-      if (e.k === 'roll') { info = -1; mid.classList.remove('open'); $('.tcard').replaceChildren(); // 굴리는 동안은 누를 것이 없음
+      if (!alive()) return; const { name: who } = seat(e.p), t = e.k === 'card' ? CARDS[e.i][1] : tell(e).log; drawn = e.k === 'card' ? CARDS[e.i][0] : '';
+      if (e.k === 'roll') { clear(); if (!still()) load(shotOf((e.S[at(e.p) + G.POS] + e.a + e.b) % 28)); // 갈 곳의 사진을 미리 읽어 둠
         msg(`${who} 주사위`); await rollDice(e.a, e.b); msg(`${who} ${e.a} + ${e.b} = ${e.a + e.b}${e.a === e.b ? ', 더블' : ''}`); await wait(260); continue; }
-      if (e.k === 'walk') { await hop(e.p, e.from, e.n); draw(e.S, { ...view, busy: true }); if (BOARD[e.S[at(e.p) + G.POS]].kind === 'city') continue; await wait(200); continue; }
-      if (e.k === 'city') { const c = CITY[e.c]; msg(`${who}, ${c.name} 도착. ${c.hello}${c.say ? ` (${c.say})` : ''}`); await wait(480); continue; }
-      if (e.k === 'fly' || e.k === 'over') continue;
-      draw(e.S, { ...view, busy: true }); if (t) msg(`${who}: ${t}`);
+      if (e.k === 'walk') { // 지구가 도는 동안 말도 칸을 따라감
+        const to = (e.from + e.n + 252) % 28, ms = Math.abs(e.n) > 12 ? 1000 : Math.max(600, Math.abs(e.n) * 135); clear();
+        earth?.fly(place(e.from), place(to), pace(ms), BOARD[to].name, hue(e.p)); await hop(e.p, e.from, e.n, ms); landed = to; draw(e.S, { ...view, busy: true }); if (BOARD[to].kind !== 'city') await wait(300); continue; }
+      if (e.k === 'city') { msg(`${who}, ${CITY[e.c].name} 도착`); await wait(850); continue; }
+      if (e.k === 'over') msg(''); if (e.k === 'fly' || e.k === 'over') continue;
+      landed = e.S[at(e.p) + G.POS]; draw(e.S, { ...view, busy: true }); if (t) msg(`${who}: ${t}`);
       if (e.k === 'buy' || e.k === 'storm') cells[CELL[e.c]].animate?.([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: pace(380) });
       await wait({ card: 1250, toll: 950, broke: 1300, buy: 620, again: 350, skip: 300 }[e.k] || 700);
     }
@@ -149,10 +174,10 @@ function TripUI({ box, seat, onThrow, onPick, pace, still }) {
   const pack = S => [...S];
   function unpack(d) {
     if (!Array.isArray(d) || d.length !== 84 || !d.every(Number.isInteger)) return null; const S = Int16Array.from(d), n = S[G.SIDES];
-    if (n < 2 || n > 4 || S[G.TURN] < 0 || S[G.TURN] >= n || S[G.LIMIT] < 5 || S[G.LIMIT] > 60 || ![0, 1, 2, 3, 4, 5, 9].includes(S[G.PHASE])) return null;
+    if ((S[G.PHASE] === G.OVER) !== (S[G.WIN] >= 0) || S[G.WIN] >= n) return null; if (n < 2 || n > 4 || S[G.TURN] < 0 || S[G.TURN] >= n || S[G.LIMIT] < 5 || S[G.LIMIT] > 60 || ![0, 1, 2, 3, 4, 5, 9].includes(S[G.PHASE])) return null;
     for (let p = 0; p < n; p++) if (S[at(p)] < 0 || S[at(p) + G.POS] < 0 || S[at(p) + G.POS] > 27) return null; for (let c = 0; c < 20; c++) if (S[own(c)] < -1 || S[own(c)] >= n || S[own(c) + 1] < 0 || S[own(c) + 1] > 3) return null;
     return S[G.PHASE] !== G.ROLL && S[G.PHASE] !== G.OVER && !G.options(S).length ? null : S;
   }
   new ResizeObserver(() => now && pawns.forEach((e, p) => { if (!e.hidden && !e.classList.contains('go')) spot(e, stand(p, now[at(p) + G.POS], now)); })).observe(board);
-  return { draw, toss, choose, play, tell, status, guide, line, pack, unpack, wipe() { info = -1; msg(''); } };
+  return { draw, toss, choose, play, tell, status, guide, line, pack, unpack, wipe() { info = landed = -1; drawn = ''; msg(''); } };
 }

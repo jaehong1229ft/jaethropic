@@ -4,7 +4,8 @@
 var Mac = (() => {
   const NAME = 'Library/Application Support/Clawd Othello', LOCAL = !!document.querySelector('meta[name="clawd-local"]');
   const NETS = ['ane.py', 'net.json', 'shogi-net.json', 'yut-net.json', 'trip-net.json', 'yacht-net.json']; // 뉴럴엔진 계산에 필요한 파일
-  const WEB = ['offline.py', 'offline.html', 'party.css', 'table.jpg', ...'engine shogi shogi-ui net answer clawd view yut trip yacht yut-ui trip-ui yacht-ui party-net party mac'.split(' ').map(n => n + '.js')]; // 오프라인 버전의 화면
+  const WEB = ['offline.py', 'offline.html', 'party.css', 'table.jpg', ...'engine shogi shogi-ui net answer clawd view yut trip yacht yut-ui trip-photo trip-earth trip-ui yacht-ui party-net party mac'.split(' ').map(n => n + '.js'),
+    ...'earth cells ulaanbaatar tashkent hanoi bangkok jakarta newdelhi tehran cairo warsaw prague budapest lisbon rome madrid berlin london paris beijing tokyo seoul start island fund flight card'.split(' ').map(n => `trip-${n}.jpg`)]; // 오프라인 버전의 화면과 사진
   const S = { phase: 'off', text: '', info: null, off: '' }; // phase: off → busy → ready, 또는 fail / nopython / unsupported / install / gone. off: 오프라인 앱의 상태(없으면 '', 있으면 'made', 그 밖에는 진행이나 실패를 알리는 글)
   let D = null, proc = null, seq = 0, tell = () => {}, dir = '', busy = null;
   const waits = new Map(), log = [];

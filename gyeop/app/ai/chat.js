@@ -36,7 +36,8 @@ export class Talk {
   item(kind, o) { const x = { key: 'i' + ++seq, kind, ...o }; this.items.push(x); return x; }
   get cur() { const a = this.items.at(-1); return a?.kind === 'ai' && a.turn === this.turn ? a : this.item('ai', { turn: this.turn, parts: [] }); }
   part(kind, o) { const p = { key: 'p' + ++seq, kind, step: this.step, ...o }; this.cur.parts.push(p); return p; }
-  write(kind, t) { const L = this.items.at(-1)?.kind === 'ai' ? this.items.at(-1).parts : [], p = L.at(-1); if (!this.split && p?.kind === kind && p.step === this.step) p.text += t; else this.part(kind, { text: t.replace(/^\s+/, '') }); this.split = false; }
+  /** 이어지는 글자는 쓰던 문단에 붙인다. 그 사이 사용자가 끼어들었어도 문장을 끊지 않는다 */
+  write(kind, t) { const p = this.items.findLast(x => x.kind === 'ai' && x.turn === this.turn)?.parts.at(-1); if (!this.split && p?.kind === kind && p.step === this.step) p.text += t; else this.part(kind, { text: t.replace(/^\s+/, '') }); this.split = false; }
 
   /* ---------- 보내기 ---------- */
   async send(text, pics = []) {
@@ -108,8 +109,8 @@ export class Talk {
     if (['run', 'wait', 'ask'].includes(part.state)) part.state = ac.signal.aborted ? 'stop' : r.error ? 'fail' : 'ok'; if (r.error && !part.lines.some(l => l.err)) part.err = r.content[0]?.text || r.steps?.find(s => s.error)?.text; if (!ac.signal.aborted) app.bridge.ai.tell(ev.call, r); if (this.busy && !this.hint) this.hint = '생각하는 중'; this.draw();
   }
   /** 물어보고 실행: 채팅의 단추를 누를 때까지 기다린다 */
-  allow(part, signal) { this.app.emit('aiask', this.who); return new Promise(ok => { const done = v => { if (!part.answer) return; part.answer = null; ok(v); this.draw(); }; part.answer = done; signal?.addEventListener('abort', () => done(false), { once: true }); if (signal?.aborted) done(false); this.draw(); }); }
-  async confirm(ev) { const ac = new AbortController(), part = this.part('act', { tool: 'confirm', state: 'ask', note: '주의가 필요한 동작입니다', say: ev.text, lines: [] }); this.step++; this.calls.set(ev.call, { ac, part }); const yes = await this.allow(part, ac.signal); this.calls.delete(ev.call); part.state = yes ? 'ok' : 'no'; if (!ac.signal.aborted) this.app.bridge.ai.tell(ev.call, yes); this.draw(); }
+  allow(part, signal) { this.app.emit('aiask', this.who); this.hint = '답을 기다리는 중'; return new Promise(ok => { const done = v => { if (!part.answer) return; part.answer = null; this.hint = ''; ok(v); this.draw(); }; part.answer = done; signal?.addEventListener('abort', () => done(false), { once: true }); if (signal?.aborted) done(false); this.draw(); }); }
+  async confirm(ev) { const ac = new AbortController(), part = this.part('act', { tool: 'confirm', state: 'ask', note: '주의가 필요한 동작입니다', say: ev.text, lines: [] }); this.step++; this.calls.set(ev.call, { ac, part }); const yes = await this.allow(part, ac.signal); this.calls.delete(ev.call); part.state = yes ? 'ok' : 'no'; if (!ac.signal.aborted) this.app.bridge.ai.tell(ev.call, yes); if (this.busy && !this.hint) this.hint = '생각하는 중'; this.draw(); }
 }
 
 /** 앱에 두 대화를 붙인다 */

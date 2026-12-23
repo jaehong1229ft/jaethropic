@@ -89,7 +89,7 @@ export const ADJUSTMENTS = {
   invert: { name: '반전', params: [] },
   posterize: { name: '단계 줄이기', params: [R('levels', '단계', 2, 64, 4)] },
   threshold: { name: '흑백 경계', params: [R('level', '경계', 1, 255, 128)] },
-  gradmap: { name: '그라데이션 맵', params: [{ key: 'gradient', label: '그라데이션', type: 'gradient', def: [[0, '#1b1f3a'], [.5, '#c4738b'], [1, '#ffe9c7']] }, B('reverse', '뒤집기')] },
+  gradmap: { name: '그레이디언트 맵', params: [{ key: 'gradient', label: '그레이디언트', type: 'gradient', def: [[0, '#1b1f3a'], [.5, '#c4738b'], [1, '#ffe9c7']] }, B('reverse', '뒤집기')] },
 };
 
 export const adjustDefaults = id =>
@@ -146,7 +146,7 @@ export function hexToRgb(h) {
 }
 export const rgbToHex = ([r, g, b]) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 
-/** 그라데이션 [[위치, 색, 불투명도?], ...] → 0~1 RGBA 표 */
+/** 그레이디언트 [[위치, 색, 불투명도?], ...] → 0~1 RGBA 표 */
 export function gradientLut(stops, n = LUT_N, reverse = false) {
   const s = [...stops].map(([t, c, a = 1]) => ({ t, c: hexToRgb(c).map(v => v / 255), a })).sort((x, y) => x.t - y.t);
   const out = new Float32Array(n * 4);

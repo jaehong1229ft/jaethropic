@@ -45,7 +45,7 @@ export function unwind(now, steps) {
     }
     if (!cur) continue; const patch = {}, no = new Set();
     for (const k of keysOf(s.a, s.b)) { if (s.a[k] === s.b[k]) continue; if (cur[k] === s.b[k]) patch[k] = s.a[k]; else if (cur[k] !== s.a[k]) no.add(NAME[k] || k); }
-    if (Object.keys(patch).length) { L = updateLayer(L, id, patch); n++; } if (no.size) left.push(`${title(cur)}의 ${[...no].join(', ')}은(는) 그 뒤에 직접 고치셔서 그대로 두었습니다.`);
+    if (Object.keys(patch).length) { L = updateLayer(L, id, patch); n++; } if (no.size) left.push(`${title(cur)}: 그 뒤에 직접 고치신 곳(${[...no].join(', ')})은 그대로 두었습니다.`);
   }
   const patch = L !== now.layers ? { layers: L } : {}, first = steps[0].a, last = steps.at(-1).b;
   for (const k of ['guides', 'paths', 'path', 'saved', 'sel']) if (first[k] !== last[k] && now[k] === last[k]) { patch[k] = first[k]; if (k !== 'path') n++; }

@@ -18,11 +18,11 @@ function near(id) { const [g, n = ''] = String(id).toLowerCase().split('.'), L =
 const point = p => Array.isArray(p) ? p.map(Number) : p && typeof p === 'object' && 'x' in p ? [Number(p.x), Number(p.y), ...(p.p != null ? [Number(p.p)] : [])] : null;
 /** 명령 하나와 값을 살펴 바르게 고친다. 틀린 곳이 있으면 어떻게 써야 하는지 알려 주는 오류를 던진다 */
 export function vet(c) {
-  const C = COMMANDS[c?.id]; if (!C || !forAI(C)) throw new Error(C ? `'${c.id}'은(는) 사용자만 쓸 수 있는 명령입니다.` : `'${c?.id}' 명령은 없습니다. 비슷한 명령: ${near(c?.id)}`);
+  const C = COMMANDS[c?.id]; if (!C || !forAI(C)) throw new Error(C ? `'${c.id}' 명령은 사용자만 쓸 수 있습니다.` : `'${c?.id}' 명령은 없습니다. 비슷한 명령: ${near(c?.id)}`);
   const given = c.params ?? {}, out = {}; if (typeof given !== 'object' || Array.isArray(given)) throw new Error('params는 {값이름: 값} 모양이어야 합니다.'); const by = new Map(C.params.map(p => [p.key, p])), usage = `${C.id}가 받는 값: ${C.spec || '없음'}`;
   for (const [k, v0] of Object.entries(given)) {
     const p = by.get(k); let v = v0; if (!p) throw new Error(`${k}라는 값은 없습니다. ${usage}`); if (v === null || v === undefined) { if (v === null && (p.type === 'color' || p.type === 'json')) out[k] = null; continue; }
-    const no = () => { throw new Error(`${k}는 ${p.type === 'enum' ? p.options.join(', ') + ' 가운데 하나' : TYPE[p.type]}여야 하는데 ${J(v0).slice(0, 60)}이(가) 왔습니다. ${usage}`); };
+    const no = () => { throw new Error(`${k}는 ${p.type === 'enum' ? p.options.join(', ') + ' 가운데 하나' : TYPE[p.type]}여야 합니다(받은 값: ${J(v0).slice(0, 60)}). ${usage}`); };
     switch (p.type) {
       case 'num': case 'int': v = typeof v === 'boolean' || v === '' ? NaN : Number(v); if (!Number.isFinite(v)) no(); if (p.type === 'int') v = Math.round(v); break;
       case 'bool': if (v === 'true') v = true; if (v === 'false') v = false; if (typeof v !== 'boolean') no(); break;

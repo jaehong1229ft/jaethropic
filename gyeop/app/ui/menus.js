@@ -42,7 +42,7 @@ export function bindKeys(app) {
   let digits = '', dt = 0; app.lastKey = { id: null, t: 0 };
   addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return; const mac = !!app.bridge.mac, cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, typing = editable(e.target);
-    if (typing && !(cmd && /^Key[SONWKE]$|Comma/.test(e.code) && !e.target.classList.contains('textkey'))) return;
+    if (typing && !(cmd && (/^Key[SONWKE]$|Comma/.test(e.code) || (e.altKey && /^Digit[12]$/.test(e.code))) && !e.target.classList.contains('textkey'))) return;
     if (dialogs.some(d => d.modal)) return; const t = app.toolDef, focusBtn = e.target.closest?.('button,[role=slider],[role=tab],[role=radio]');
     if (e.key === 'Escape') { if (app.view.cancelGesture()) return e.preventDefault(); if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal) { app.finish(false); return e.preventDefault(); } if (app.escape?.()) return e.preventDefault(); return; }
     if (app.view.gesture && !cmd) return;

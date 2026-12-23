@@ -13,7 +13,7 @@ const KEY = 'gyeop-prefs';
 const PREFS = {
   theme: 'system', board: 'mid', pixelGrid: true, rulers: false, snap: true, autosave: true, panelW: 288, split: .46, chatW: 348,
   top: 'prop', bottom: 'layers', tool: 'move', brushes: {}, opts: {}, groups: {}, colors: [], recent: [], macros: [], showPanels: true, guidesOn: true,
-  ai: { mode: { claude: 'cli', gpt: 'cli' }, model: {}, ask: false, effort: {} },
+  ai: { mode: { claude: 'cli', gpt: 'cli' }, model: {}, effort: {}, ask: false, see: true },
 };
 
 export class App {

@@ -85,7 +85,7 @@ float selAt(vec2 d){vec2 p=d-uSelPos;if(any(lessThan(p,vec2(0.)))||any(greaterTh
 void main(){
   vec2 s=vec2(gl_FragCoord.x,uH-gl_FragCoord.y),d=(uToDoc*vec3(s,1.)).xy;float px=1./uZoom;
   vec2 e=clamp(d/px+.5,0.,1.)*clamp((uDoc-d)/px+.5,0.,1.);float in_=e.x*e.y;
-  vec2 q=max(max(-d,d-uDoc),0.)/px;float sh=exp(-dot(q,q)/420.);vec3 bg=uBg*(1.-.16*sh);
+  vec2 dn=d-vec2(0.,7.*px),q=max(max(-d,d-uDoc),0.)/px,qs=max(max(-dn,dn-uDoc),0.)/px;vec3 bg=uBg*(1.-.05*exp(-dot(q,q)/9.)-.075*exp(-dot(qs,qs)/420.));
   if(in_<=0.){o=vec4(bg,1.);return;}
   vec2 lim=vec2(uView.z<1.?.8/uView.z:.001),dd=clamp(d,min(lim,uDoc*.5),max(uDoc-lim,uDoc*.5));
   vec4 c=texture(uImg,(dd-uView.xy)*uView.z/vec2(textureSize(uImg,0)));

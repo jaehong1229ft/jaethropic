@@ -47,7 +47,7 @@ export class Ctx {
   free(L, kind = 'all') { if (L.lock.all || (kind !== 'all' && L.lock[kind])) throw err(`'${L.name}' 레이어가 잠겨 있습니다.`, { label: '잠금 풀기', id: 'layer.lock', p: { layer: L.id, on: false } }); return L; }
   onMask(L, p = {}) { return !!L.mask && (has(p.target) ? p.target === 'mask' : this.by === 'me' && this.s.target === 'mask'); }
   /** 픽셀을 고칠 레이어. 글자나 모양이면 어떻게 하면 되는지 알려 준다 */
-  px(p = {}) { const L = this.free(this.one(p), 'px'); if (this.onMask(L, p)) return L; if (L.type !== 'raster') throw err(`'${L.name}'은(는) ${TYPE_NAMES[L.type]} 레이어라 바로 칠하거나 지울 수 없습니다.`, L.type === 'adjust' || L.type === 'group' ? { label: '새 픽셀 레이어', id: 'layer.new', p: {} } : { label: '픽셀로 바꾸기', id: 'layer.raster', p: { layer: L.id } }); return L; }
+  px(p = {}) { const L = this.free(this.one(p), 'px'); if (this.onMask(L, p)) return L; if (L.type !== 'raster') throw err(`'${L.name}' 레이어는 ${TYPE_NAMES[L.type]} 레이어라 바로 칠하거나 지울 수 없습니다.`, L.type === 'adjust' || L.type === 'group' ? { label: '새 픽셀 레이어', id: 'layer.new', p: {} } : { label: '픽셀로 바꾸기', id: 'layer.raster', p: { layer: L.id } }); return L; }
   commit(label, patch, o = {}) {
     const q = { ...patch }, own = this.own;
     if (own) { if ('sel' in q) { own.sel = q.sel; delete q.sel; } if (q.active) { own.active = q.active; delete q.active; } delete q.target; if (!Object.keys(q).length) { this.doc.emit('actor'); return; } }

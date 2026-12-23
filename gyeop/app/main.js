@@ -17,6 +17,9 @@ import { loupe } from './ui/tools/view.js';
 import { openMany, openBytes, openPath, place, startAutosave, closeAll } from './files.js';
 import './extra.js';
 
+// 글자 레이어가 대체 글꼴로 그려지지 않도록, 앱 글꼴을 먼저 읽는다
+await Promise.race([document.fonts.load('600 20px "Pretendard Variable"', '가A1'), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
+
 const $ = id => document.getElementById(id), bridge = window.gy || { mac: false };
 const app = window.gyeop = new App($('gl'), bridge); app.atHome = true; app.recents = [];
 if (bridge.mac) document.documentElement.dataset.mac = '';

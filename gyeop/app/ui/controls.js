@@ -18,7 +18,7 @@ export function numBox({ v, min = -1e9, max = 1e9, step = 1, unit = '', on, labe
   return h('input.num', { type: 'text', inputMode: 'decimal', 'aria-label': label, disabled: !!disabled, style: w ? { width: w + 'px' } : null, value: v == null ? '' : fmt(v, step) + unit, spellcheck: false,
     onfocus: e => e.target.select(), onchange: e => put(e.target, calc(e.target.value)),
     onblur: e => { e.target.value = v == null ? '' : fmt(v, step) + unit; },
-    onkeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const c = calc(e.target.value), k = step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); put(e.target, (Number.isNaN(c) ? v : c) + k); e.target.select(); } else if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.stopPropagation(); e.target.value = fmt(v, step) + unit; e.target.blur(); } } });
+    onkeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const c = calc(e.target.value), k = step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); put(e.target, (Number.isNaN(c) ? v : c) + k); e.target.select(); } else if (e.key === 'Enter') { if (e.target.closest('.dlgwrap')) return; e.stopPropagation(); e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { const was = v == null ? '' : fmt(v, step) + unit, same = e.target.value === was; e.target.value = was; if (e.target.closest('.dlgwrap') && same) return; e.stopPropagation(); e.preventDefault(); if (e.target.closest('.dlgwrap')) e.target.select(); else e.target.blur(); } } });
 }
 /** 이름 – 막대 – 숫자. 두 번 누르면 기본값 */
 export function slider({ label, v, min, max, step = 1, def, unit = '', on, grad, disabled, log, hint, name }) {

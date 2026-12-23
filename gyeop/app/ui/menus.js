@@ -44,10 +44,10 @@ export function bindKeys(app) {
     if (e.isComposing || e.defaultPrevented) return; const mac = !!app.bridge.mac, cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, typing = editable(e.target);
     if (typing && !(cmd && /^Key[SONWKE]$|Comma/.test(e.code) && !e.target.classList.contains('textkey'))) return;
     if (dialogs.some(d => d.modal)) return; const t = app.toolDef, focusBtn = e.target.closest?.('button,[role=slider],[role=tab],[role=radio]');
-    if (e.key === 'Escape') { if (app.view.cancelGesture()) return e.preventDefault(); if (app.doc && t?.key?.(e)) return e.preventDefault(); if (app.modal) { app.finish(false); return e.preventDefault(); } if (app.escape?.()) return e.preventDefault(); return; }
+    if (e.key === 'Escape') { if (app.view.cancelGesture()) return e.preventDefault(); if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal) { app.finish(false); return e.preventDefault(); } if (app.escape?.()) return e.preventDefault(); return; }
     if (app.view.gesture && !cmd) return;
-    if (!cmd && !(focusBtn && ['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key))) { if (app.doc && t?.key?.(e)) return e.preventDefault(); if (app.modal && e.key === 'Enter') { app.finish(true); return e.preventDefault(); } }
-    else if (cmd && app.modal && t?.key?.(e)) return e.preventDefault();
+    if (!cmd && !(focusBtn && ['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key))) { if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal && e.key === 'Enter') { app.finish(true); return e.preventDefault(); } }
+    else if (cmd && app.modal && t?.press?.(e)) return e.preventDefault();
     if (e.code === 'KeyF' && cmd && !e.altKey && !e.shiftKey && !e.ctrlKey === mac) { palette(app); return e.preventDefault(); }
     if (e.key === 'Tab' && focusBtn && !e.target.classList.contains('ov')) return;
     for (const x of flat(app)) { if (!x.key || !hits(e, parse(x.key), mac)) continue; e.preventDefault(); if (x.off || (e.repeat && !['edit.undo', 'edit.redo', 'view.in', 'view.out'].includes(x.id))) return; app.lastKey = { id: x.path.join('/') + x.label, t: performance.now() }; if (app.modal && x.id?.startsWith('view.') !== true && !['edit.undo'].includes(x.id)) app.finish(true); fire(app, x); return; }

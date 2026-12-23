@@ -57,7 +57,7 @@ async function decodeSvg(text) {
 }
 
 /* ---------- 내보내기 ---------- */
-export const EXPORTS = [['png', 'PNG', '투명 배경, 무손실'], ['jpeg', 'JPEG', '사진 공유용, 용량이 작다'], ['webp', 'WebP', '웹용, 투명도 지원'], ['tiff', 'TIFF', '인쇄용 무손실'], ['pdf', 'PDF', '한 쪽짜리 문서'], ['psd', 'PSD', '레이어 유지']];
+export const EXPORTS = [['png', 'PNG', '투명 배경, 무손실'], ['jpeg', 'JPEG', '사진 공유용, 용량이 작다'], ['webp', 'WebP', '웹용, 투명도 지원'], ['tiff', 'TIFF', '인쇄용 무손실'], ['pdf', 'PDF', '한 쪽짜리 문서'], ['psd', 'PSD', '레이어를 살려 다른 편집기에서 연다']];
 export async function encodeImage({ data, w, h }, type, { quality = .92, dpi = 72, matte = '#ffffff' } = {}) {
   if (type === 'png') return packer.run('png', { data, w, h, dpi, text: 'Gyeop' });
   if (type === 'tiff') return tiff(data, w, h, dpi);

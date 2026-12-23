@@ -4,31 +4,45 @@ on:
   push:
     branches: [claude/elegant-noether-d88zla]
     paths: ['gyeop/**', '.github/workflows/gyeop-mac.yml']
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: gyeop-mac
+  cancel-in-progress: true
 jobs:
   mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15, macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: 설치
         run: |
-          sw_vers; uname -m
-          GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh
+          set -o pipefail
+          { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; } 2>&1 | tee /tmp/install.log
       - name: 앱 묶음 확인
         run: |
+          set -o pipefail
           A=/Applications/Gyeop.app
-          codesign -dv "$A" 2>&1 | head -8
-          plutil -p "$A/Contents/Info.plist" | grep -E "CFBundle(Identifier|Name|DisplayName|Executable|IconFile|ShortVersion)|LSMinimum|LSHas"
-          mdls -name kMDItemDisplayName "$A" || true
-          iconutil -c iconset "$A/Contents/Resources/gyeop.icns" -o /tmp/i.iconset && ls /tmp/i.iconset
+          { codesign -dv "$A" 2>&1 | head -8
+            plutil -p "$A/Contents/Info.plist" | grep -E "CFBundle(Identifier|Name|DisplayName|Executable|IconFile|ShortVersion)|LSMinimum|LSHas"
+            mdls -name kMDItemDisplayName "$A" || true
+            iconutil -c iconset "$A/Contents/Resources/gyeop.icns" -o /tmp/i.iconset && ls /tmp/i.iconset | tr '\n' ' '
+          } 2>&1 | tee /tmp/bundle.log
       - name: 다시 설치(업데이트)
         run: GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh
+      - name: 더블클릭처럼 열고 닫기
+        run: |
+          set -o pipefail
+          { open -W -n /Applications/Gyeop.app & sleep 12
+            pgrep -fl "Gyeop.app/Contents/MacOS/Gyeop" | cut -c1-120
+            osascript -e 'tell application id "local.gyeop.app" to quit' || true; sleep 3
+            if pgrep -qf "Gyeop.app/Contents/MacOS/Gyeop"; then echo "아직 켜져 있음"; pkill -f "Gyeop.app/Contents/MacOS/Gyeop"; else echo "끝내기 확인"; fi
+          } 2>&1 | tee /tmp/open.log
       - name: 앱 시험
         run: |
           mkdir -p /tmp/pw /tmp/shots && cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
@@ -37,4 +51,13 @@ jobs:
       - name: 결과 남기기
         if: always()
         run: |
-          grep -E '^(✔|✖|﹣|ℹ)' /tmp/test.log | head -40 | while IFS= read -r l; do echo "::notice title=겹::$l"; done
+          touch /tmp/install.log /tmp/bundle.log /tmp/open.log /tmp/test.log
+          note() { [ -n "$2" ] || return 0; printf '::notice title=%s::%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 20 | cut -c1-200)"
+          note 묶음 "$(cut -c1-200 /tmp/bundle.log)"
+          note 열기 "$(cut -c1-200 /tmp/open.log | head -12)"
+          note 시험 "$(grep -E '(✔|✖|﹣|ℹ) ' /tmp/test.log | sed '/failing tests:/,$d' | cut -c1-140 | head -40)"
+          note 실패 "$(sed -n '/failing tests:/,$p' /tmp/test.log | cut -c1-220 | head -45)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.os }}', path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }

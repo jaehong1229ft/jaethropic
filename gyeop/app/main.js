@@ -33,7 +33,7 @@ installTools(app);
 
 /* ---------- 여러 부품이 함께 쓰는 기능 ---------- */
 app.open = (id, o = {}) => { const f = id === 'stack' ? () => openStack(app) : app.dialogs[id]; if (!f) return app.fail(new Error(`'${id}' 창이 없습니다.`)); try { return f(app, o); } catch (e) { app.fail(e); } };
-app.dialogs = { ...DIALOGS, ...AI_DIALOGS, about: () => dialog({ title: '겹에 대하여', width: 440, okText: '닫기', cancelText: null, body: () => h('div.stackv', h('p.dtext', '혼자 쓰려고 만든 레이어 사진 편집기입니다. 어도비와 관계가 없으며, 포토샵의 코드나 그림, 화면을 쓰지 않았습니다.'), h('p.faint', '들어간 공개 부품: Electron(MIT), ag-psd(MIT), MediaPipe(Apache-2.0), Tabler Icons(MIT), Pretendard(OFL). 자세한 조건은 앱 폴더의 LICENSES.md에 있습니다.')) }) };
+app.dialogs = { ...DIALOGS, ...AI_DIALOGS, about: () => dialog({ title: '겹에 대하여', width: 440, okText: '닫기', cancelText: null, body: () => h('div.stackv', h('p.dtext', '혼자 쓰려고 만든 레이어 사진 편집기입니다. 어도비와 관계가 없으며, 포토샵의 코드나 그림, 화면을 쓰지 않았습니다.'), h('p.faint', '들어간 공개 부품: Electron(MIT), ag-psd(MIT), MediaPipe(Apache-2.0), Tabler Icons(MIT), Pretendard(OFL), Anthropic SDK와 OpenAI SDK(Apache-2.0). 자세한 조건은 앱 폴더의 LICENSES.md에 있습니다.')) }) };
 /** 누르고 있는 동안 예전 모습(정하지 않으면 처음 모습)을 보여 준다 */
 /* 전 모습 겹쳐 보기. hold면 누르고 있는 동안만, 아니면 다음에 누르거나 글쇠를 뗄 때까지 */
 app.compare = (state, { hold } = {}) => {

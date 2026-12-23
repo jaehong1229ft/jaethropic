@@ -67,7 +67,7 @@ export function aiSettings(app, o = {}) {
   const body = () => {
     const t = T(), p = app.prefs.ai, s = `${who}-${t.mode}`, L = models[s] || [], cur = p.model[s] || L[0]?.[0] || '', m = L.find(x => x[0] === cur);
     return [
-      h('div.whos', { role: 'radiogroup', 'aria-label': '설정할 AI' }, AI.map(([id, n]) => h('button', { key: id, role: 'radio', 'aria-checked': String(id === who), class: id === who ? 'on' : '', onclick: () => { who = id; d.update(); load(); } }, h('i.lg', logo(app, id, 20)), n))),
+      h('div.whos', { role: 'radiogroup', 'aria-label': '설정할 AI' }, AI.map(([id, n]) => h('button', { key: id, role: 'radio', 'aria-checked': String(id === who), class: id === who ? 'on' : '', onclick: () => { who = id; d.update(); load(); } }, h('i.botlogo', logo(app, id, 20)), n))),
       h('div.stackv', { key: 'c-' + who }, h('h3', '연결 방법'), h('div.ways', { role: 'radiogroup', 'aria-label': '연결 방법' }, ways(t)), t.link ? guide(app, t, () => d.update()) : h('p.faint', '연결을 확인하는 중')),
       h('div.g2.top', { key: 'm-' + s },
         h('div.stackv', h('h3', '모델'),
@@ -102,7 +102,7 @@ export function handover(app) {
   const open = async id => { if (!await app.bridge.ai?.ask('openApp', id)) toast(`${id === 'gpt' ? 'ChatGPT' : 'Claude'} 앱을 찾지 못했습니다.`, { kind: 'warn' }); };
   const one = ([id, n]) => {
     const w = HOW[id];
-    return h('section', { key: id }, h('div.row', h('i.lg', logo(app, id, 20)), h('div', h('b', `${n} ${w.name}`), h('p.faint', w.need))), h('ol', w.steps.map(s => h('li', s))),
+    return h('section', { key: id }, h('div.row', h('i.botlogo', logo(app, id, 20)), h('div', h('b', `${n} ${w.name}`), h('p.faint', w.need))), h('ol', w.steps.map(s => h('li', s))),
       h('div.row', h('button.btn.pri', { onclick: () => copy(brief(app, task), `요청문을 복사했습니다. ${n}에게 붙여 넣으세요.`) }, '요청문 복사'), h('button.btn', { onclick: () => open(id) }, w.app)), web(app, w.page, '공식 안내'));
   };
   return dialog({ title: '화면 전체를 맡기기', width: 700, cls: 'handy', okText: '닫기', cancelText: null, body: () => [

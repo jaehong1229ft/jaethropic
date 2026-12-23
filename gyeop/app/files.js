@@ -100,11 +100,12 @@ def('file.place', '그림 얹기', '', async c => { const L = await c.app.bridge
 /* ---------- 자동 저장과 복구 ---------- */
 export function startAutosave(app) {
   const at = new WeakMap(); let on = false;
-  const tick = async () => { if (on || !app.prefs.autosave || !app.bridge.autosave) return; on = true; try { for (const d of app.docs) if (d.dirty && at.get(d) !== d.state && !app.holds.size) { const s = d.state; await app.bridge.autosave.write(d.key, await saveProject(d, await thumbOf(app, d, 240)), { name: d.name, file: d.file, t: Date.now() }); at.set(d, s); } } catch (e) { console.warn('자동 저장 실패', e); } finally { on = false; } };
+  const tick = async () => { if (on || !app.prefs.autosave || !app.bridge.autosave) return; on = true; try { for (const d of app.docs) if (d.dirty && at.get(d) !== d.state && !app.holds.size) { const s = d.state; const thumb = await thumbOf(app, d, 240); await app.bridge.autosave.write(d.key, await saveProject(d, thumb), { name: d.name, file: d.file, t: Date.now(), thumb }); at.set(d, s); } } catch (e) { console.warn('자동 저장 실패', e); } finally { on = false; } };
   setInterval(tick, 45000); app.autosaveNow = tick;
 }
 export async function recoverList(app) { return await app.bridge.autosave?.list?.() || []; }
-export async function recover(app, x) { const d = await loadProject(new Uint8Array(await app.bridge.autosave.read(x.id))); d.name = x.name; d.file = x.file || null; d.savedState = null; app.add(d); await app.bridge.autosave.drop(x.id); return d; }
+/** 되살린 문서는 새 이름으로 자동 저장본을 먼저 남기고 나서 예전 것을 지운다. 되살리자마자 앱이 꺼져도 잃지 않는다 */
+export async function recover(app, x) { const A = app.bridge.autosave, u = new Uint8Array(await A.read(x.id)), d = await loadProject(u); d.name = x.name; d.file = x.file || null; d.savedState = null; app.add(d); await A.write(d.key, u, { name: d.name, file: d.file, t: x.t, thumb: x.thumb }); await A.drop(x.id); return d; }
 export { projectHead };
 
 /* ---------- 보기 ---------- */

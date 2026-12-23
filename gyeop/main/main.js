@@ -13,6 +13,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const DATA = app.getPath('userData'), AUTO = path.join(DATA, 'autosave'), RECENT = path.join(DATA, 'recent.json');
+const readJson = async (p, d) => { try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return d; } };
+/** 설정 파일 쓰기. 같은 파일은 한 번에 하나씩, 임시 파일에 다 쓴 뒤 바꿔 놓는다. 동시에 쓰거나 쓰는 중에 꺼져도 깨지지 않는다 */
+const writing = new Map(), saveJson = (p, v) => { const t = JSON.stringify(v), run = (writing.get(p) || Promise.resolve()).then(async () => { await fsp.writeFile(p + '.tmp', t); await fsp.rename(p + '.tmp', p); }).catch(e => console.error('쓰지 못함', path.basename(p), e.code || e.message)); writing.set(p, run); return run; };
 let win = null, ready = false, closing = false, waiting = [];
 
 /* ---------- 앱 파일을 화면에 건네기 ---------- */
@@ -32,7 +35,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false },
   });
   win.once('ready-to-show', () => { if (b.max) win.maximize(); win.show(); });
-  const keep = () => { if (!win || win.isMinimized() || win.isFullScreen()) return; const r = win.getNormalBounds(); fsp.writeFile(path.join(DATA, 'window.json'), JSON.stringify({ ...r, max: win.isMaximized() })).catch(() => {}); };
+  const keep = () => { if (!win || win.isMinimized() || win.isFullScreen()) return; const r = win.getNormalBounds(); saveJson(path.join(DATA, 'window.json'), { ...r, max: win.isMaximized() }); };
   win.on('resized', keep); win.on('moved', keep);
   win.on('close', e => { if (closing || !ready) return; e.preventDefault(); win.webContents.send('close'); });
   win.on('closed', () => { win = null; ready = false; });
@@ -64,14 +67,13 @@ ipcMain.handle('convert', async (_, name, bytes) => {
 });
 
 /* ---------- 최근 파일과 자동 저장 ---------- */
-const readJson = async (p, d) => { try { return JSON.parse(await fsp.readFile(p, 'utf8')); } catch { return d; } };
-let recents = null; const loadRecent = async () => recents ||= (await readJson(RECENT, [])).filter(r => r && typeof r.path === 'string');
-const saveRecent = () => fsp.writeFile(RECENT, JSON.stringify(recents)).catch(() => {});
+let recents = null, reading = null; const loadRecent = async () => { reading ||= readJson(RECENT, []).then(L => { recents = (Array.isArray(L) ? L : []).filter(r => r && typeof r.path === 'string'); }); await reading; return recents; };
+const saveRecent = () => saveJson(RECENT, recents);
 ipcMain.handle('recent-list', async () => { const L = await loadRecent(), ok = L.filter(r => fs.existsSync(r.path)); ok.forEach(r => grant(r.path, /\.gyeop$/i.test(r.path))); return ok; });
-ipcMain.handle('recent-add', async (_, r) => { const L = await loadRecent(), p = norm(r.path); if (!canRead.has(p)) return; recents = [{ path: p, name: String(r.name), w: +r.w, h: +r.h, thumb: String(r.thumb || '').startsWith('data:image/') ? r.thumb : null, t: Date.now() }, ...L.filter(x => x.path !== p)].slice(0, 40); await saveRecent(); app.addRecentDocument(p); });
-ipcMain.handle('recent-drop', async (_, p) => { recents = (await loadRecent()).filter(r => r.path !== p); await saveRecent(); return recents; });
+ipcMain.handle('recent-add', async (_, r) => { await loadRecent(); const p = norm(r.path); if (!canRead.has(p)) return; recents = [{ path: p, name: String(r.name), w: +r.w, h: +r.h, thumb: String(r.thumb || '').startsWith('data:image/') ? r.thumb : null, t: Date.now() }, ...recents.filter(x => x.path !== p)].slice(0, 40); await saveRecent(); app.addRecentDocument(p); });
+ipcMain.handle('recent-drop', async (_, p) => { await loadRecent(); recents = recents.filter(r => r.path !== p); await saveRecent(); return recents; });
 const autoId = id => { if (!/^[\w-]{1,64}$/.test(id)) throw new Error('잘못된 자동 저장 번호'); return path.join(AUTO, id); };
-ipcMain.handle('auto-write', async (_, id, bytes, meta) => { const p = autoId(id); await fsp.mkdir(AUTO, { recursive: true }); await fsp.writeFile(p + '.tmp', bytes); await fsp.rename(p + '.tmp', p + '.gyeop'); await fsp.writeFile(p + '.json', JSON.stringify({ name: String(meta.name), file: meta.file ? String(meta.file) : null, t: +meta.t })); });
+ipcMain.handle('auto-write', async (_, id, bytes, meta) => { const p = autoId(id); await fsp.mkdir(AUTO, { recursive: true }); await fsp.writeFile(p + '.tmp', bytes); await fsp.rename(p + '.tmp', p + '.gyeop'); await saveJson(p + '.json', { name: String(meta.name), file: meta.file ? String(meta.file) : null, t: +meta.t, thumb: String(meta.thumb || '').startsWith('data:image/') ? meta.thumb : null }); });
 ipcMain.handle('auto-list', async () => { let f = []; try { f = await fsp.readdir(AUTO); } catch { return []; } const out = []; for (const n of f.filter(n => n.endsWith('.json'))) { const id = n.slice(0, -5), m = await readJson(path.join(AUTO, n), null); if (m && fs.existsSync(path.join(AUTO, id + '.gyeop'))) out.push({ id, ...m }); } return out.sort((a, b) => b.t - a.t); });
 ipcMain.handle('auto-read', async (_, id) => { const b = await fsp.readFile(autoId(id) + '.gyeop'), m = await readJson(autoId(id) + '.json', {}); if (m.file) grant(m.file, true); return b; });
 ipcMain.handle('auto-drop', async (_, id) => { for (const e of ['.gyeop', '.json', '.tmp']) await fsp.rm(autoId(id) + e, { force: true }); });

@@ -65,9 +65,10 @@ export function onNativeMenu(app, key) {
   if (editable(a)) { if (x.role) { app.bridge.editRole(x.role); return; } if (x.id === 'edit.undo' || x.id === 'edit.redo') { app.bridge.editRole(x.id.slice(5)); return; } } if (dialogs.some(d => d.modal)) return; fire(app, x);
 }
 const ACC = { '⌘': 'CmdOrCtrl', '⇧': 'Shift', '⌥': 'Alt', '⌃': 'Ctrl' };
-/** Electron 메뉴로 보낼 자료 */
+/** Electron 메뉴로 보낼 자료. 맥에서는 글자 칸의 복사, 붙여넣기도 이 메뉴의 단축키로 움직이므로, 글자를 쓰는 동안에는 문서가 없어도 켜 둔다 */
 export function nativeTemplate(app) {
-  const conv = (list, path) => list.map(x => { if (x === '-') return { type: 'separator' }; const items = x.sub || x.items; if (items) return { label: x.label, enabled: !x.off, submenu: conv(items, [...path, x.label]) }; let a; if (x.key) { const mods = [...x.key].filter(c => ACC[c]).map(c => ACC[c]), k = x.key.replace(/[⇧⌥⌘⌃]/g, ''); if (mods.length || /^F\d+$/.test(k)) a = [...mods, { '⌫': 'Backspace', '+': 'Plus' }[k] || k].join('+'); } return { label: x.label, enabled: !x.off, key: path.join('/') + x.label, accelerator: a, ...(x.check != null ? { type: 'checkbox', checked: x.check } : {}) }; }); return conv(menus(app), []);
+  const typing = editable(document.activeElement);
+  const conv = (list, path) => list.map(x => { if (x === '-') return { type: 'separator' }; const items = x.sub || x.items; if (items) return { label: x.label, enabled: !x.off, submenu: conv(items, [...path, x.label]) }; let a; if (x.key) { const mods = [...x.key].filter(c => ACC[c]).map(c => ACC[c]), k = x.key.replace(/[⇧⌥⌘⌃]/g, ''); if (mods.length || /^F\d+$/.test(k)) a = [...mods, { '⌫': 'Backspace', '+': 'Plus' }[k] || k].join('+'); } return { label: x.label, enabled: !x.off || (typing && (!!x.role || x.id === 'edit.undo' || x.id === 'edit.redo')), key: path.join('/') + x.label, accelerator: a, ...(x.check != null ? { type: 'checkbox', checked: x.check } : {}) }; }); return conv(menus(app), []);
 }
 
 /* ---------- 명령 찾기 ---------- */

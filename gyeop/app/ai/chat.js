@@ -14,7 +14,8 @@ const strip = p => ({ mime: p.mime, data: p.data });
 class Turn {
   constructor(app, who) { this.app = app; this.who = who; this.trails = []; this.doc = null; if (app.doc && !app.atHome) { this.follow(app.doc); app.doc.actors[who] = { active: app.doc.state.active, sel: app.doc.state.sel }; } }
   follow(doc) { this.doc = doc; if (!this.trails.some(x => x.doc === doc)) this.trails.push({ doc, from: doc.history[doc.hi], t: new Trail(this.who) }); }
-  gather() { for (const x of this.trails) x.t.gather(x.doc, x.from); }
+  /** 다음 일이 시작된 뒤에는 모으지 않는다. 늦게 끝난 도구가 다음 일이 만든 것까지 이 일로 셈하지 않도록 */
+  gather() { if (!this.shut) for (const x of this.trails) x.t.gather(x.doc, x.from); }
   get made() { return this.trails.filter(x => x.t.log.length && this.app.docs.includes(x.doc)); }
   get gone() { return this.made.every(x => x.t.gone); }
   /** 이 일을 하기 전 모습(지금 보고 있는 문서의) */
@@ -65,7 +66,7 @@ export class Talk {
   saw(doc, pic = true) { this.last = { doc, entry: doc.history[doc.hi] }; if (pic) this.seen = { doc, layers: doc.state.layers }; }
 
   async go(m) {
-    const { app, who } = this; this.busy = true; this.halt = null; this.step = 0; m.wait = false; const turn = this.turn = new Turn(app, who); this.turns.push(turn); if (this.turns.length > KEEP) this.turns.shift().trails = [];
+    const { app, who } = this; this.busy = true; this.halt = null; this.step = 0; m.wait = false; for (const u of this.turns) u.shut = true; const turn = this.turn = new Turn(app, who); this.turns.push(turn); if (this.turns.length > KEEP) this.turns.shift().trails = [];
     app.aiBusy[who] = true; app.emit('ai'); this.hint = '연결하는 중'; this.draw(); let r;
     try { await this.open(); this.hint = '생각하는 중'; this.draw(); const msg = await this.compose(m, turn); r = this.halt ? { stop: 'stopped' } : await this.ask('turn', msg); } catch (e) { if (!/[가-힣]/.test(e.message)) console.error(e); r = { error: { message: e.message, code: e.code } }; }
     this.end(r || {}, turn, m);

@@ -51,7 +51,7 @@ bindKeys(app); startAutosave(app);
 app.on('doc', d => { if (d) { app.atHome = false; app.emit('shell'); } });
 
 /* ---------- 메뉴 막대 ---------- */
-if (bridge.menu) { let was = ''; const send = later(() => { const t = nativeTemplate(app), k = JSON.stringify(t); if (k !== was) { was = k; bridge.menu(t); } }); app.on('doc state tool prefs saved shell menu macro recent', send); bridge.onMenu?.(k => onNativeMenu(app, k)); send(); }
+if (bridge.menu) { let was = ''; const send = later(() => { const t = nativeTemplate(app), k = JSON.stringify(t); if (k !== was) { was = k; bridge.menu(t); } }); app.on('doc state tool prefs saved shell menu macro recent', send); addEventListener('focusin', send); addEventListener('focusout', send); bridge.onMenu?.(k => onNativeMenu(app, k)); send(); }
 const title = later(() => bridge.title?.({ name: app.doc?.name || '겹', file: app.doc?.file || null, dirty: app.docs.some(d => d.dirty) })); app.on('doc state saved closed', title);
 
 /* ---------- 파일 끌어다 놓기, 붙여넣기 ---------- */

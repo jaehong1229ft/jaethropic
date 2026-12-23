@@ -97,10 +97,12 @@ export function topMost(list, ids) {
 
 /* ---------- 문서 ---------- */
 
+// 자동 저장본의 이름으로도 쓰므로, 앱을 다시 켜도 겹치지 않게 켠 시각을 붙인다
+const RUN = Date.now().toString(36);
 let docSeq = 1;
 export class Doc {
   constructor({ name = '제목 없음', w, h, dpi = 72, layers = [], active }) {
-    this.key = 'D' + docSeq++;
+    this.key = `D${RUN}-${docSeq++}`;
     this.name = name;
     this.file = null;                   // 저장된 위치
     this.state = {

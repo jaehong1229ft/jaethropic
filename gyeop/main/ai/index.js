@@ -44,12 +44,12 @@ function install({ getWin, DATA, MAC, TEST }) {
     setKey: (who, key) => { if (live[who]) close(who); return keys.set(who, key); }, dropKey: (who) => { close(who); return keys.drop(who); },
     start: open,
     async turn(who, m) { const b = live[who]?.back; if (!b) throw new Error('대화가 시작되지 않았습니다.'); try { return await b.turn(m); } catch (e) { return { error: { message: e.message, code: e.code } }; } },
-    steer: (who, m) => live[who]?.back.steer(m) ?? false, stop: who => { drop(who); return live[who]?.back.stop(); }, reset: close,
+    steer: (who, m) => live[who]?.back.steer(m) ?? false, stop: who => { drop(who); screen.cancel(who); return live[who]?.back.stop(); }, reset: close,
     /** 이 앱의 창에서만: 동작을 차례로 하고 마지막에 창 그림을 찍는다 */
     async screen(who, { actions = [], guard = [], hide = [], shot = true }) {
-      const steps = []; const moved = (x, y) => send(who, { type: 'pointer', x, y });
+      const steps = []; const moved = (x, y) => send(who, { type: 'pointer', x, y }); screen.who = who; screen.cut = false;
       for (const a of actions.slice(0, 40)) {
-        try { if (a.type === 'screenshot') steps.push({ image: await screen.shot({ hide }) }); else if (a.type === 'zoom') steps.push({ image: await screen.shot({ hide, region: a.region }) }); else if (a.type === 'where') steps.push({ text: `X=${Math.round(screen.at.x * screen.scale)},Y=${Math.round(screen.at.y * screen.scale)}` }); else { await screen.act(a, { guard, moved }); steps.push({ text: 'OK' }); } }
+        try { screen.live(); if (a.type === 'screenshot') steps.push({ image: await screen.shot({ hide }) }); else if (a.type === 'zoom') steps.push({ image: await screen.shot({ hide, region: a.region }) }); else if (a.type === 'where') steps.push({ text: `X=${Math.round(screen.at.x * screen.scale)},Y=${Math.round(screen.at.y * screen.scale)}` }); else { await screen.act(a, { guard, moved }); steps.push({ text: 'OK' }); } }
         catch (e) { steps.push({ error: true, text: e.message }); break; }
       }
       const seen = steps.at(-1)?.image; return { steps, image: seen || (shot ? await new Promise(r => setTimeout(r, 220)).then(() => screen.shot({ hide })).catch(() => null) : null) };

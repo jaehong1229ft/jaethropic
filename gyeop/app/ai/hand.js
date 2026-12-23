@@ -65,5 +65,5 @@ export class Hand {
     } catch (e) { return { content: [{ type: 'text', text: e.message }], error: true, steps: [...steps, ...L.slice(steps.length).map(() => ({ error: true, text: e.message }))] }; } finally { this.wait = false; clearTimeout(this.off); this.off = setTimeout(() => this.rest(), 1600); }
   }
   /** 화면 쓰기가 끝났다: 띠와 커서를 치운다 */
-  rest() { clearTimeout(this.off); this.lend(); this.who = this.at = this.back = this.spot = null; this.draw(); }
+  rest() { clearTimeout(this.off); this.lend(); this.who = this.at = this.back = this.spot = null; this.draw(); this.app.bridge.ai?.ask('release').catch(() => {}); }
 }

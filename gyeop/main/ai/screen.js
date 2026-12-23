@@ -23,7 +23,11 @@ function parseKey(s) {
 }
 
 class Screen {
-  constructor(getWin) { this.getWin = getWin; this.scale = 1; this.at = { x: 0, y: 0 }; this.held = false; }
+  constructor(getWin) { this.getWin = getWin; this.scale = 1; this.at = { x: 0, y: 0 }; this.held = false; this.who = null; this.cut = false; this.wake = null; }
+  /** 사용자가 멈추면 기다리기와 키 누르고 있기를 바로 끝내고, 남은 동작을 하지 않는다 */
+  cancel(who) { if (this.who !== who) return; this.cut = true; this.wake?.(); }
+  pause(sec) { return new Promise(ok => { const end = () => { clearTimeout(t); this.wake = null; ok(); }, t = setTimeout(end, Math.max(0, Math.min(10, Number(sec) || 1)) * 1000); this.wake = end; }); }
+  live() { if (this.cut) throw new Error('사용자가 멈췄습니다.'); }
   get wc() { const w = this.getWin(); if (!w || w.isDestroyed()) throw new Error('창이 닫혔습니다.'); if (w.isMinimized()) throw new Error('창이 최소화되어 있어 화면을 볼 수 없습니다. edit 도구를 쓰거나 사용자에게 창을 열어 달라고 하세요.'); return w.webContents; }
   async send(m, p) { const d = this.wc.debugger; if (!d.isAttached()) { d.attach('1.3'); await d.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); } return d.sendCommand(m, p); }
   /** 화면을 쓰는 일이 끝나면 떼어 놓는다 */
@@ -62,14 +66,14 @@ class Screen {
       case 'drag': {
         const path = (a.path || []).map(p => safe(Array.isArray(p) ? P(p[0], p[1]) : P(p.x, p.y))); if (path.length < 2) throw new Error('끌기에는 점이 둘 이상 필요합니다.');
         await go(path[0]); this.held = true; await this.mouse('mousePressed', path[0].x, path[0].y, { button: 'left', buttons: 1, clickCount: 1, modifiers: mods });
-        try { for (let i = 1; i < path.length; i++) { const A = path[i - 1], B = path[i], n = Math.max(2, Math.min(24, Math.round(Math.hypot(B.x - A.x, B.y - A.y) / 14))); moved(B.x, B.y); for (let k = 1; k <= n; k++) { await this.mouse('mouseMoved', A.x + (B.x - A.x) * k / n, A.y + (B.y - A.y) * k / n, { button: 'left', buttons: 1, modifiers: mods }); await wait(8); } } } finally { const e = path.at(-1); this.held = false; await this.mouse('mouseReleased', e.x, e.y, { button: 'left', buttons: 0, clickCount: 1, modifiers: mods }); }
+        try { for (let i = 1; i < path.length; i++) { const A = path[i - 1], B = path[i], n = Math.max(2, Math.min(24, Math.round(Math.hypot(B.x - A.x, B.y - A.y) / 14))); moved(B.x, B.y); for (let k = 1; k <= n; k++) { this.live(); await this.mouse('mouseMoved', A.x + (B.x - A.x) * k / n, A.y + (B.y - A.y) * k / n, { button: 'left', buttons: 1, modifiers: mods }); await wait(8); } } } finally { const e = path.at(-1); this.held = false; await this.mouse('mouseReleased', e.x, e.y, { button: 'left', buttons: 0, clickCount: 1, modifiers: mods }); }
         return;
       }
       case 'scroll': if (a.x != null) await go(here); return this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: here.x, y: here.y, deltaX: Number(a.dx) || 0, deltaY: Number(a.dy) || 0, modifiers: mods });
       case 'type': return this.send('Input.insertText', { text: String(a.text ?? '').slice(0, 5000) });
-      case 'key': for (const s of [].concat(a.key)) for (let i = 0, n = Math.max(1, Math.min(40, a.repeat || 1)); i < n; i++) { const up = await this.press(parseKey(s)); await wait(20); await up(); } return;
-      case 'hold': { const up = await this.press(parseKey(a.key)); await wait(Math.max(0, Math.min(10, Number(a.sec) || 1)) * 1000); return up(); }
-      case 'wait': return wait(Math.max(0, Math.min(10, Number(a.sec) || 1)) * 1000);
+      case 'key': for (const s of [].concat(a.key)) for (let i = 0, n = Math.max(1, Math.min(40, a.repeat || 1)); i < n; i++) { this.live(); const up = await this.press(parseKey(s)); await wait(20); await up(); } return;
+      case 'hold': { const up = await this.press(parseKey(a.key)); await this.pause(a.sec); return up(); }
+      case 'wait': return this.pause(a.sec);
       default: throw new Error(`모르는 동작: ${a.type}`);
     }
   }

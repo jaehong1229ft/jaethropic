@@ -34,9 +34,11 @@ function rail(app) {
 }
 
 /* ---------- 옵션과 상태 ---------- */
+/** 옵션이 넘치면 오른쪽 끝을 흐리게 해 더 있다는 것을 알린다 */
+const cut = el => el && el.toggleAttribute('data-cut', el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
 function options(app) {
   const t = app.toolDef; if (!app.doc || app.atHome || !t) return null; let o; try { o = t.options?.() || []; } catch (e) { console.error(e); o = [h('span.tip', '옵션을 그리지 못했습니다')]; }
-  return h('div.opts.plate', { role: 'toolbar', 'aria-label': t.name + ' 옵션', class: app.modal ? 'modal' : '' }, h('span.oname', icon(t.icon, 17), h('b', t.name)), h('i.vr'), o);
+  return h('div.opts.plate', { role: 'toolbar', 'aria-label': t.name + ' 옵션', class: app.modal ? 'modal' : '', onscroll: e => cut(e.currentTarget), onwheel: e => { if (!e.deltaX && !e.shiftKey) e.currentTarget.scrollLeft += e.deltaY; } }, h('span.oname', icon(t.icon, 17), h('b', t.name)), h('i.vr'), o);
 }
 const ZOOMS = [25, 50, 100, 200, 400];
 function status(app) {
@@ -46,7 +48,7 @@ function status(app) {
 
 /** 판들을 놓고, 캔버스가 쓸 수 있는 빈 자리를 알려 준다 */
 export function mountShell(app, el) {
-  const draw = { tb: later(() => render(el.title, titleBar(app))), rail: later(() => { render(el.rail, rail(app)); layout(); }), opt: later(() => { render(el.opts, options(app)); }), stat: later(() => render(el.stat, status(app))) };
+  const draw = { tb: later(() => render(el.title, titleBar(app))), rail: later(() => { render(el.rail, rail(app)); layout(); }), opt: later(() => { render(el.opts, options(app)); cut(el.opts.firstElementChild); }), stat: later(() => render(el.stat, status(app))) };
   const G = 8; const layout = app.layout = () => {
     const show = app.prefs.showPanels && !app.atHome && !!app.doc, chat = app.chatOpen, tight = show && chat && innerWidth < 1120; document.body.classList.toggle('bare', !show); document.body.classList.toggle('tight', tight);   // 좁은 창에서는 채팅이 패널 자리를 잠시 쓴다
     document.body.classList.toggle('home', app.atHome || !app.doc); const cw = chat ? app.prefs.chatW : 0; el.stage.style.setProperty('--cw', cw ? cw + G + 'px' : '0px'); el.stage.style.setProperty('--pw', show && !tight ? app.prefs.panelW + G + 'px' : '0px'); const rw = show ? el.rail.offsetWidth + G : 0; el.stage.style.setProperty('--rw', rw + 'px');

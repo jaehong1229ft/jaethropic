@@ -17,7 +17,7 @@ function install({ getWin, DATA, MAC, TEST }) {
 
   /** 화면에 일을 맡기고 답을 기다린다. 취소하면 화면에도 알린다 */
   const ask = (who, ev, signal) => new Promise((ok, no) => {
-    if (signal?.aborted) return no(new Error('사용자가 멈췄습니다')); const id = ++n; calls.set(id, { ok, no });
+    if (signal?.aborted) return no(new Error('사용자가 멈췄습니다')); const id = ++n; calls.set(id, { who, ok, no });
     signal?.addEventListener('abort', () => { if (calls.delete(id)) { send(who, { type: 'cancel', call: id }); no(new Error('사용자가 멈췄습니다')); } }, { once: true }); send(who, { ...ev, call: id });
   });
   const fail = text => ({ content: [{ type: 'text', text }], error: true });
@@ -28,7 +28,9 @@ function install({ getWin, DATA, MAC, TEST }) {
   }
   const server = new ToolServer((who, name, input, signal) => tool(who, name, input, signal));
 
-  const close = who => { const b = live[who]; delete live[who]; b?.back.close(); };
+  /** 이 AI가 화면에 맡긴 일을 모두 거둔다. 멈춤을 누르면 연결이 알아채기 전에 여기서 먼저 멈춘다 */
+  const drop = who => { for (const [id, c] of [...calls]) if (c.who === who) { calls.delete(id); send(who, { type: 'cancel', call: id }); c.no(new Error('사용자가 멈췄습니다')); } };
+  const close = who => { drop(who); const b = live[who]; delete live[who]; b?.back.close(); };
   async function open(who, cfg) {
     close(who); await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const { mode, model, effort, system, tools } = cfg, key = mode === 'api' ? await keys.get(who) : null; if (mode === 'api' && !key) throw Object.assign(new Error('API 키가 없습니다.'), { code: 'login' });
@@ -42,7 +44,7 @@ function install({ getWin, DATA, MAC, TEST }) {
     setKey: (who, key) => { if (live[who]) close(who); return keys.set(who, key); }, dropKey: (who) => { close(who); return keys.drop(who); },
     start: open,
     async turn(who, m) { const b = live[who]?.back; if (!b) throw new Error('대화가 시작되지 않았습니다.'); try { return await b.turn(m); } catch (e) { return { error: { message: e.message, code: e.code } }; } },
-    steer: (who, m) => live[who]?.back.steer(m) ?? false, stop: who => live[who]?.back.stop(), reset: close,
+    steer: (who, m) => live[who]?.back.steer(m) ?? false, stop: who => { drop(who); return live[who]?.back.stop(); }, reset: close,
     /** 이 앱의 창에서만: 동작을 차례로 하고 마지막에 창 그림을 찍는다 */
     async screen(who, { actions = [], guard = [], hide = [], shot = true }) {
       const steps = []; const moved = (x, y) => send(who, { type: 'pointer', x, y });

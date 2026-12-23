@@ -132,12 +132,13 @@ export class Doc {
 
   /** 새 상태를 기록에 남긴다. merge가 직전 기록과 같으면 합친다(슬라이더 드래그용) */
   push(label, patch, { by = 'me', merge = null } = {}) {
+    if (by === 'me' && Doc.hand) by = Doc.hand;      // AI가 화면을 직접 눌러 만든 변화도 그 AI의 이름으로 남긴다
     const next = { ...this.state, ...patch };
     const last = this.history[this.hi];
     if (merge && last.merge === merge && last.by === by && this.hi === this.history.length - 1 && this.hi > 0) {
       last.state = next; last.t = Date.now();
     } else {
-      this.history.length = this.hi + 1;
+      for (const e of this.history.splice(this.hi + 1)) e.dead = true;      // 되돌린 뒤 새로 고치면 앞서 되돌린 기록은 사라진다
       this.history.push({ label, state: next, by, t: Date.now(), merge, bytes: newBytes(this.state, next) });
       this.hi++;
       this.trim();
@@ -195,4 +196,6 @@ function newBytes(prev, next) {          // 이번 작업으로 새로 생긴 �
   for (const r of rastersOf(next)) if (!old.has(r)) for (const t of r.map.values()) if (!seen.has(t)) { seen.add(t); n += t.d.length; }
   return n;
 }
+/** 지금 화면을 쓰는 손: 사용자면 null, 화면을 쓰는 AI가 있으면 그 이름 */
+Doc.hand = null;
 export { rastersOf };

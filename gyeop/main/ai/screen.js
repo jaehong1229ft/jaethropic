@@ -37,7 +37,7 @@ class Screen {
     const { data } = await this.send('Page.captureScreenshot', { format: 'png', clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: k / dpr } });
     let im = nativeImage.createFromBuffer(Buffer.from(data, 'base64')), z = im.getSize(); const max = 2560; if (z.width > max) { im = im.resize({ width: max }); z = im.getSize(); }
     if (hide.length) { const b = im.toBitmap(), kx = z.width / r.w, ky = z.height / r.h; for (const q of hide) { const x0 = Math.max(0, Math.floor((q.x - r.x) * kx)), y0 = Math.max(0, Math.floor((q.y - r.y) * ky)), x1 = Math.min(z.width, Math.ceil((q.x + q.w - r.x) * kx)), y1 = Math.min(z.height, Math.ceil((q.y + q.h - r.y) * ky)); if (x1 <= x0) continue; for (let y = y0; y < y1; y++) b.fill(0xb4, (y * z.width + x0) * 4, (y * z.width + x1) * 4); } for (let i = 3; i < b.length; i += 4) b[i] = 255; im = nativeImage.createFromBitmap(b, { width: z.width, height: z.height }); }
-    return { data: im.toPNG().toString('base64'), mime: 'image/png', w: z.width, h: z.height };
+    return { data: im.toJPEG(86).toString('base64'), mime: 'image/jpeg', w: z.width, h: z.height };      // 사진이 든 창을 PNG로 보내면 한 장이 몇 MB가 된다
   }
 
   mouse(type, x, y, o = {}) { this.at = { x, y }; return this.send('Input.dispatchMouseEvent', { type, x, y, button: 'none', buttons: this.held ? 1 : 0, pointerType: 'mouse', ...o }); }

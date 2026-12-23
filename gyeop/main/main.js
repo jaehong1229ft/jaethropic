@@ -108,6 +108,6 @@ app.whenReady().then(() => {
   protocol.handle('app', serve); app.setAccessibilitySupportEnabled(true);   // Claude 컴퓨터 사용이나 스카이다이브가 단추 이름을 읽을 수 있게 한다
   session.defaultSession.setPermissionRequestHandler((_, perm, ok) => ok(['local-fonts', 'clipboard-sanitized-write', 'pointerLock'].includes(perm))); session.defaultSession.setPermissionCheckHandler((_, perm) => ['local-fonts', 'clipboard-sanitized-write'].includes(perm));
   if (MAC && !app.isPackaged) try { app.dock?.setIcon(path.join(ROOT, 'assets', 'icon.png')); } catch { /* 아이콘 없음 */ }
-  try { require('./ai/index.js').install({ getWin: () => win, DATA, ROOT, MAC, TEST, external }); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') console.error(e); }
+  try { require('./ai/index.js').install({ getWin: () => win, DATA, ROOT, MAC, TEST, external }); } catch (e) { console.error('AI 연결을 준비하지 못함', e); }
   createWindow(); for (const a of process.argv.slice(app.isPackaged ? 1 : 2)) if (!a.startsWith('-') && /\.(gyeop|psd|png|jpe?g|webp|heic|tiff?)$/i.test(a) && fs.existsSync(a)) openFile(a);
 });

@@ -1,0 +1,9 @@
+{
+  "name": "gyeop",
+  "productName": "겹",
+  "version": "1.0.0",
+  "private": true,
+  "description": "혼자 쓰는 레이어 사진 편집기. Claude, GPT와 같은 캔버스에서 함께 고친다.",
+  "main": "main/main.js",
+  "license": "UNLICENSED"
+}

@@ -21,7 +21,7 @@ export const needPsd = () => psdReady ||= new Promise((ok, no) => { const s = do
 export async function bytesToDoc(app, bytes, name) {
   const kind = sniff(bytes, name);
   if (kind === 'gyeop') return { doc: await loadProject(bytes), notes: [], own: true };
-  if (kind === 'psd') { const P = await needPsd(); const r = P.readPsd(bytes, stem(name)); for (const L of r.doc.state.layers) void L; return r; }
+  if (kind === 'psd') { const P = await needPsd(); return P.readPsd(bytes, stem(name)); }
   return { doc: docFromImage(await picture(app, bytes, name), stem(name)), notes: [] };
 }
 /** 사진 파일을 픽셀로. 브라우저가 못 읽는 HEIC·RAW·TIFF는 macOS의 변환 기능에 맡긴다 */

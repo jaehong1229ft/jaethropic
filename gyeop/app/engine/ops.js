@@ -54,7 +54,7 @@ export class Ops {
     else R = unionRect(lb, interRect(growRect(lb, Math.ceil(spread)), D));
     if (!R || (!lb && !fills)) return null;
     const fmt = R.w * R.h * scale * scale > 26e6 ? '8' : undefined, { T, V } = this.load(L, R, scale, fmt);
-    const ctx = new Ctx(this, V.w, V.h, 0, 0, scale), F = run(ctx, T);
+    const ctx = Object.assign(new Ctx(this, V.w, V.h, 0, 0, scale), { V }), F = run(ctx, T);
     const st = sel ? this.g.rasterTex('sel', sel.r) : null, O = this.g.acquire(V.w, V.h, T.fmt);
     this.g.draw(SEL_MIX, O, {
       uA: T, uB: F, uView: [V.x, V.y, 1 / V.s], uHas: !!sel, uKeepA: keepAlpha, uOp: op,

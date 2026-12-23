@@ -1,0 +1,2 @@
+/* AI 채팅 판 */
+#chat { position: absolute; top: 8px; right: 8px; bottom: 8px; z-index: 6; }

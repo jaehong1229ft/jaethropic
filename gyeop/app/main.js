@@ -1,0 +1,62 @@
+// 앱을 시작한다. 부품을 차례로 붙이고, 운영체제(메뉴, 파일 끌어다 놓기, 창 닫기)와 연결한다.
+
+import { App } from './app.js';
+import { View } from './ui/view.js';
+import { installTools } from './ui/tools/view.js';
+import { mountShell } from './ui/shell.js';
+import { mountPanels } from './ui/panels.js';
+import { mountHome, openStack } from './ui/home.js';
+import { DIALOGS } from './ui/dialogs.js';
+import { bindKeys, onNativeMenu, nativeTemplate } from './ui/menus.js';
+import { setDropper } from './ui/controls.js';
+import { dialog, toast } from './ui/pop.js';
+import { h, later } from './ui/dom.js';
+import { makeLayer } from './engine/doc.js';
+import { sampleAt } from './ui/tools/paint.js';
+import { loupe } from './ui/tools/view.js';
+import { openMany, openBytes, openPath, place, startAutosave, closeAll } from './files.js';
+import './extra.js';
+
+const $ = id => document.getElementById(id), bridge = window.gy || { mac: false };
+const app = window.gyeop = new App($('gl'), bridge); app.atHome = true; app.recents = [];
+if (bridge.mac) document.documentElement.dataset.mac = '';
+const view = new View(app, $('canvas'), $('gl'));
+installTools(app);
+
+/* ---------- 여러 부품이 함께 쓰는 기능 ---------- */
+app.open = (id, o = {}) => { const f = id === 'stack' ? () => openStack(app) : app.dialogs[id]; if (!f) return app.fail(new Error(`'${id}' 창이 없습니다.`)); try { return f(app, o); } catch (e) { app.fail(e); } };
+app.dialogs = { ...DIALOGS, about: () => dialog({ title: '겹에 대하여', width: 440, okText: '닫기', cancelText: null, body: () => h('div.stackv', h('p.dtext', '혼자 쓰려고 만든 레이어 사진 편집기입니다. 어도비와 관계가 없으며, 포토샵의 코드나 그림, 화면을 쓰지 않았습니다.'), h('p.faint', '들어간 공개 부품: Electron(MIT), ag-psd(MIT), MediaPipe(Apache-2.0), Tabler Icons(MIT), Pretendard(OFL). 자세한 조건은 앱 폴더의 LICENSES.md에 있습니다.')) }) };
+/** 처음 모습을 잠깐 보여 준다 */
+app.compare = () => { const d = app.doc; if (app.comparing) return app.comparing(); d.setLive({ layers: d.history[0].state.layers }); view.draw(true); const end = () => { if (!app.comparing) return; app.comparing = null; removeEventListener('keyup', end); removeEventListener('pointerdown', end, true); if (app.doc === d) d.setLive(null); view.draw(true); }; app.comparing = end; addEventListener('keyup', end); addEventListener('pointerdown', end, true); };
+app.probe = (x, y) => { const s = app.doc?.state; return s && x >= 0 && y >= 0 && x < s.w && y < s.h ? sampleAt(app, x, y, 1) : null; };
+/** 지금 보이는 그림을 한 장의 레이어로(같은 상태에서는 다시 만들지 않는다) */
+app.flatOnce = () => { const s = app.doc.state; if (app.flat?.of !== s.layers) app.flat = { of: s.layers, L: makeLayer('raster', { id: 'flat', name: '합친 그림', r: app.ops.flatten(s.layers, { x: 0, y: 0, w: s.w, h: s.h }) }) }; return app.flat.L; };
+/* 색 고르기 판의 스포이트: 다음 한 번의 클릭을 캔버스 색으로 쓴다 */
+setDropper((onPick, onEnd) => { if (!app.doc) return; const ov = view.ov, at = e => { const p = view.event(e); return sampleAt(app, p.x, p.y, 1); }, stop = () => { ov.removeEventListener('pointerdown', down, true); removeEventListener('keydown', key, true); view.over = null; ov.style.cursor = ''; view.draw(); onEnd?.(); }, down = e => { e.preventDefault(); e.stopImmediatePropagation(); const c = at(e); if (c) onPick(c); stop(); }, key = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); stop(); } }; view.over = (g, v) => { if (v.mouse) loupe(g, v, sampleAt(app, ...v.doc(...v.mouse), 1)); }; ov.addEventListener('pointerdown', down, true); addEventListener('keydown', key, true); ov.style.cursor = 'crosshair'; });
+
+/* ---------- 화면 ---------- */
+mountPanels(app, $('panels'));
+mountShell(app, { title: $('title'), stage: $('stage'), rail: $('rail'), opts: $('opts'), stat: $('stat') });
+mountHome(app, $('home'));
+bindKeys(app); startAutosave(app);
+app.on('doc', d => { if (d) { app.atHome = false; app.emit('shell'); } });
+
+/* ---------- 메뉴 막대 ---------- */
+if (bridge.menu) { let was = ''; const send = later(() => { const t = nativeTemplate(app), k = JSON.stringify(t); if (k !== was) { was = k; bridge.menu(t); } }); app.on('doc state tool prefs saved shell menu macro recent', send); bridge.onMenu?.(k => onNativeMenu(app, k)); send(); }
+const title = later(() => bridge.title?.({ name: app.doc?.name || '겹', file: app.doc?.file || null, dirty: app.docs.some(d => d.dirty) })); app.on('doc state saved closed', title);
+
+/* ---------- 파일 끌어다 놓기, 붙여넣기 ---------- */
+let depth = 0; const files = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (!files(e)) return; depth++; document.body.classList.add('over'); document.body.classList.toggle('has', !!app.doc && !app.atHome); });
+addEventListener('dragleave', e => { if (files(e) && --depth <= 0) { depth = 0; document.body.classList.remove('over'); } });
+addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+addEventListener('drop', async e => {
+  if (!files(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('over'); const L = [...e.dataTransfer.files], onTabs = e.clientY < 44, at = view.v ? view.doc(e.clientX - view.x0, e.clientY - view.y0) : null, asLayer = app.doc && !app.atHome && !onTabs;
+  for (const f of L) { try { const path = bridge.pathOf?.(f); if (!asLayer && path) await openPath(app, path); else { const b = new Uint8Array(await f.arrayBuffer()); if (asLayer && !/\.gyeop$/i.test(f.name)) await place(app, b, f.name, at); else await openBytes(app, b, f.name, path); } } catch (x) { app.fail(Object.assign(x, { soft: true, message: `${f.name}: ${x.message}` })); } }
+});
+bridge.onOpen?.(async list => { await openMany(app, list); });
+bridge.onClose?.(async () => { app.finish(false); if (await closeAll(app)) bridge.closeNow(); });
+bridge.onError?.(m => toast(m, { kind: 'warn', ms: 6000 }));
+addEventListener('unhandledrejection', e => { console.error(e.reason); });
+bridge.logos?.().then(l => { app.logos = l || {}; app.emit('shell'); });
+bridge.ready?.(); app.ready = true;

@@ -18,7 +18,7 @@ export function rebuild(L, ops, doc) {
   const s = L.smart, M = s.M || s.H;
   if (!liveFilters(L).length) return { ...L, x: 0, y: 0, r: s.src, smart: { src: s.src, M, H: M } };
   const t = ops.transform(L.id + ':s', s.src, 0, 0, M, { clip: growRect({ x: 0, y: 0, w: doc.w, h: doc.h }, 400) }), base = { ...L, x: 0, y: 0, r: t.x || t.y ? t.r.shifted(t.x, t.y) : t.r, smart: undefined };
-  ops.g.drop(L.id + ':s'); return { ...L, x: 0, y: 0, r: runFilters(base, ops, doc), smart: { src: s.src, M, H: M3.id } };
+  ops.g.drop(L.id + ':s'); return { ...L, x: 0, y: 0, r: runFilters(base, ops, doc), smart: { src: s.src, M, H: M3.id() } };
 }
 function runFilters(L, ops, doc) {
   let r = L.r, i = 0;
@@ -34,10 +34,10 @@ export function addFilter(L, f, ops, doc) {
 export function toSmart(list, ops, doc) {
   const L = list[0];
   if (list.length === 1 && L.type === 'smart') return L;
-  if (list.length === 1 && hasPixels(L)) { const src = L.x || L.y ? L.r.shifted(L.x, L.y) : L.r; return { ...L, type: 'smart', x: 0, y: 0, r: src, smart: { src, M: M3.id, H: M3.id }, text: undefined, shape: undefined, filters: undefined }; }
+  if (list.length === 1 && hasPixels(L)) { const src = L.x || L.y ? L.r.shifted(L.x, L.y) : L.r; return { ...L, type: 'smart', x: 0, y: 0, r: src, smart: { src, M: M3.id(), H: M3.id() }, text: undefined, shape: undefined, filters: undefined }; }
   const plain = list.length === 1 ? [{ ...L, vis: true, op: 1, fill: 1, mode: L.type === 'group' ? 'pass' : 'normal', clip: false, mask: null, fx: null }] : list, r = bakeList(plain, ops, doc);
   const keep = list.length === 1 ? { name: L.name, op: L.op, fill: L.fill, mode: L.mode === 'pass' ? 'normal' : L.mode, clip: L.clip, mask: L.mask, fx: L.fx, by: L.by, tag: L.tag } : { name: list.at(-1).name };
-  return makeLayer('smart', { ...keep, r, smart: { src: r, M: M3.id, H: M3.id } });
+  return makeLayer('smart', { ...keep, r, smart: { src: r, M: M3.id(), H: M3.id() } });
 }
 /** 보이는 그대로 한 장의 픽셀로 */
 export function bakeList(list, ops, doc) {

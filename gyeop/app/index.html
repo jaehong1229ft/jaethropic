@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:">
+<title>겹</title>
+<link rel="stylesheet" href="/app/style/base.css"><link rel="stylesheet" href="/app/style/shell.css"><link rel="stylesheet" href="/app/style/panels.css"><link rel="stylesheet" href="/app/style/home.css"><link rel="stylesheet" href="/app/style/chat.css">
+</head>
+<body class="home">
+<header id="title"></header>
+<main id="stage">
+  <div id="canvas"><canvas id="gl"></canvas></div>
+  <div id="rail"></div><div id="opts"></div>
+  <aside id="panels" aria-label="패널"></aside><aside id="chat" aria-label="AI와 채팅" hidden></aside>
+  <footer id="stat"></footer><section id="home" aria-label="처음 화면"></section>
+</main>
+<script type="module" src="/app/main.js"></script>
+</body>
+</html>

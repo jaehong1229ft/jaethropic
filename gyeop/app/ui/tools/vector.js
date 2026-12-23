@@ -43,7 +43,7 @@ class TextEdit {
   enter() {
     const ta = this.ta = document.createElement('textarea'); ta.className = 'textkey'; ta.value = this.t.str; ta.setAttribute('aria-label', '글자 입력'); ta.spellcheck = false; this.app.view.host.append(ta);
     ta.oninput = () => { this.t.str = ta.value; this.show(); }; ta.onselect = ta.onkeyup = () => this.caret(); document.addEventListener('selectionchange', this.onSel = () => document.activeElement === ta && this.caret());
-    ta.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { if (e.isComposing) return; e.preventDefault(); this.app.finish(true); return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && !e.metaKey && !e.altKey) this.updown(e); };
+    ta.onkeydown = e => { e.stopPropagation(); if ((e.key === 'Escape' && !e.isComposing) || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); this.t.str = ta.value; this.app.finish(true); return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && !e.metaKey && !e.altKey) this.updown(e); };
     this.blink = setInterval(() => { this.on = !this.on; this.app.view.draw(); }, 530); this.on = true; this.show(); setTimeout(() => { ta.focus(); if (this.at) { const i = this.index(...this.at); ta.setSelectionRange(i, i); } else if (!this.fresh) ta.select(); this.caret(); });
   }
   get dir() { const s = this.ta; return s.selectionDirection === 'backward' ? s.selectionStart : s.selectionEnd; }
@@ -68,7 +68,7 @@ class TextEdit {
     const { app } = this, str = this.t.str; app.doc.live = null; if (!str.trim()) { if (!this.fresh) app.run('layer.delete', { layers: [this.L.id] }); return; } const t = { ...this.t, warp: this.warp }, same = !this.fresh && JSON.stringify(t) === JSON.stringify(this.L.text); if (same) return;
     app.run('layer.putText', { t, ...(this.fresh ? {} : { layer: this.L.id }) });
   }
-  exit() { clearInterval(this.blink); document.removeEventListener('selectionchange', this.onSel); this.ta?.remove(); this.ta = null; this.app.view.ov.focus({ preventScroll: true }); }
+  exit() { clearInterval(this.blink); document.removeEventListener('selectionchange', this.onSel); const ta = this.ta; this.ta = null; if (ta) { ta.oninput = ta.onselect = ta.onkeyup = null; ta.remove(); } this.app.view.ov.focus({ preventScroll: true }); }
 }
 const textTool = (app, dir) => ({
   id: dir === 'h' ? 'text' : 'vtext', group: 'text', icon: dir === 'h' ? 'text' : 'dirv', name: dir === 'h' ? '글자' : '세로 글자', key: 'T', hint: '누르면 한 줄로, 끌면 글상자로 씁니다. 이미 있는 글을 누르면 고칩니다.', cursor: 'text',

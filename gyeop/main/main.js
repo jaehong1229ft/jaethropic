@@ -81,20 +81,22 @@ ipcMain.handle('auto-drop', async (_, id) => { for (const e of ['.gyeop', '.json
 /* ---------- 클립보드, 창, 모양 ---------- */
 let clipOwn = null; const imgKey = im => { if (im.isEmpty()) return null; const z = im.getSize(), b = im.toBitmap(); let k = 0; for (let i = 0; i < b.length; i += Math.max(4, Math.floor(b.length / 4000) & ~3)) k = Math.imul(k ^ b[i] ^ b[i + 1] << 8 ^ b[i + 2] << 16, 16777619); return `${z.width}x${z.height}:${k}`; };
 ipcMain.handle('clip-write', async (_, png) => { png = Buffer.from(png); await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]); clipOwn = imgKey(nativeImage.createFromBuffer(png)); });
-/** 클립보드의 그림. 이 앱에서 복사한 것이면 own만 알린다(레이어째 다시 붙일 수 있게) */
-ipcMain.handle('clip-read', async () => { for (const it of await clipboard.read()) { const t = it.types.find(t => /^image\/(png|jpeg|webp|tiff)$/.test(t)); if (!t) continue; const im = nativeImage.createFromBuffer(Buffer.from(await (await it.getType(t)).arrayBuffer())), k = imgKey(im); if (k) return { own: k === clipOwn, png: k === clipOwn ? null : im.toPNG() }; } return null; });
+/** 클립보드의 그림. 이 앱에서 복사한 것이면 own만 알린다(레이어째 다시 붙일 수 있게). 화면이 다시 열려 레이어를 잃었으면 raw로 부탁한다 */
+ipcMain.handle('clip-read', async (_, raw) => { for (const it of await clipboard.read()) { const t = it.types.find(t => /^image\/(png|jpeg|webp|tiff)$/.test(t)); if (!t) continue; const im = nativeImage.createFromBuffer(Buffer.from(await (await it.getType(t)).arrayBuffer())), k = imgKey(im); if (!k) continue; const own = k === clipOwn && !raw; return { own, png: own ? null : im.toPNG() }; } return null; });
 ipcMain.on('edit-role', (_, r) => { const w = win?.webContents, f = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo' }[r]; if (w && f) w[f](); });
 ipcMain.on('theme', (_, t) => { nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system'; });
 ipcMain.on('title', (_, o) => { if (!win) return; win.setTitle(String(o.name)); if (MAC) { win.setRepresentedFilename(o.file && canRead.has(norm(o.file)) ? o.file : ''); win.setDocumentEdited(!!o.dirty); } });
 ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('external', (_, u) => external(u));
-ipcMain.on('close-now', () => { closing = true; win?.destroy(); if (quitting || !MAC) app.quit(); closing = false; });
+/** 화면이 저장 여부를 다 물어본 뒤의 답. 닫지 않기로 했으면 끝내기도 없던 일로 한다 */
+ipcMain.on('close-now', (_, yes) => { if (yes === false) { quitting = false; return; } closing = true; win?.destroy(); if (quitting || !MAC) app.quit(); closing = false; });
 ipcMain.handle('logos', async () => { const out = {}; for (const [k, f] of [['claude', 'claude.png'], ['gpt', 'gpt.png']]) { try { out[k] = 'data:image/png;base64,' + (await fsp.readFile(path.join(ROOT, 'assets', 'logos', f))).toString('base64'); } catch { /* 로고 파일이 없으면 글자로 보인다 */ } } return out; });
-ipcMain.on('ready', () => { ready = true; if (waiting.length) { win.webContents.send('open', waiting); waiting = []; } });
+ipcMain.on('ready', () => { ready = true; if (waiting.length) { win.webContents.send('open', waiting); waiting = []; } if (later) { win.webContents.send('menu', later); later = null; } });
 
 /* ---------- 메뉴 막대 ---------- */
 const std = r => ({ role: r }), appMenu = () => ({ label: '겹', submenu: [{ label: '겹에 대하여', click: () => send('도움말/겹에 대하여…') }, { type: 'separator' }, { label: '설정…', accelerator: 'Cmd+,', click: () => send('편집/설정…') }, { type: 'separator' }, { label: '겹 가리기', role: 'hide' }, { label: '기타 가리기', role: 'hideOthers' }, { label: '모두 보기', role: 'unhide' }, { type: 'separator' }, { label: '겹 종료', role: 'quit' }] });
-const send = k => win?.webContents.send('menu', k);
+/** 고른 메뉴를 화면에 알린다. 맥에서는 창을 닫아도 메뉴가 남으므로, 창이 없으면 새로 연 다음에 알린다 */
+let later = null; const send = k => { if (win && ready) return win.webContents.send('menu', k); later = k; if (!win) createWindow(); };
 /** 화면이 보낸 메뉴 정의를 실제 메뉴로 만든다. 단축키는 보여 주기만 하고, 누른 키는 화면이 먼저 받는다 */
 const build = list => list.slice(0, 80).map(x => x.type === 'separator' ? { type: 'separator' } : { label: String(x.label), enabled: x.enabled !== false, ...(x.submenu ? { submenu: build(x.submenu) } : { ...(x.accelerator ? { accelerator: x.accelerator } : {}), ...(x.type === 'checkbox' ? { type: 'checkbox', checked: !!x.checked } : {}), click: () => send(x.key) }) });
 ipcMain.on('menu', (_, t) => { if (!MAC || !Array.isArray(t)) return; try { Menu.setApplicationMenu(Menu.buildFromTemplate([appMenu(), ...build(t.slice(0, -1)), { label: '윈도우', submenu: [{ label: '최소화', role: 'minimize' }, { label: '확대/축소', role: 'zoom' }, std('togglefullscreen')] }, ...build(t.slice(-1))])); } catch (e) { console.error('메뉴를 만들지 못함', e); } });

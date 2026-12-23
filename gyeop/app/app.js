@@ -114,8 +114,18 @@ export class App {
   async shareClip(k) {
     if (!this.bridge.clipWrite) return; try { const R = { x: 0, y: 0, ...this.ctx().size }; let r = k.r; if (!r) r = this.ops.flatten(k.layers, R); const b = r.bounds(); if (!b) return; const png = await encodeImage({ data: r.read(b.x, b.y, b.w, b.h), w: b.w, h: b.h }, 'png', {}); await this.bridge.clipWrite(png); } catch (e) { console.warn('클립보드에 쓰지 못함', e); }
   }
+  /** 붙여 넣을 것을 찾는다: 이 앱에서 복사한 레이어, 파인더에서 복사한 사진 파일, 다른 앱에서 복사한 그림 순서 */
   async readClip() {
-    const c = await this.bridge.clipRead?.().catch(() => null); if (!c || c.own) return this.clip;
-    const m = await decodeImage(new Uint8Array(c.png), 'clipboard.png', this.comp.g); return { r: Raster.fromData(m.data, m.w, m.h), name: '붙인 그림' };
+    const c = await this.bridge.clipRead?.(!this.clip).catch(() => null); if (c?.own) return this.clip;
+    const F = await this.pasted(), files = F.map(f => ({ f, path: this.bridge.pathOf?.(f) })).filter(x => x.path); if (files.length) return { files };
+    const f = F.find(f => f.type.startsWith('image/')), png = f ? new Uint8Array(await f.arrayBuffer()) : c?.png && new Uint8Array(c.png); if (!png) return this.clip;
+    const m = await decodeImage(png, 'clipboard.png', this.comp.g); return { r: Raster.fromData(m.data, m.w, m.h), name: '붙인 그림', png };
+  }
+  /** 붙여넣기 이벤트를 한 번 일으켜 그 안의 파일을 받는다. 파인더에서 복사한 파일은 이 길로만 온전히 온다(그냥 읽으면 파일 아이콘이 나온다) */
+  pasted() {
+    return new Promise(ok => {
+      const end = L => { removeEventListener('paste', got, true); clearTimeout(t); ok(L); }, got = e => { e.preventDefault(); e.stopImmediatePropagation(); end([...e.clipboardData.files]); };
+      const t = setTimeout(end, 1200, []); addEventListener('paste', got, true); if (this.bridge.editRole) this.bridge.editRole('paste'); else end([]);
+    });
   }
 }

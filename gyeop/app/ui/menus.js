@@ -84,7 +84,7 @@ export function palette(app) {
 }
 export async function shortcuts(app) {
   const { dialog } = await import('./pop.js'), T = RAIL.map(([n, g]) => [n + ' 도구', g.flatMap(x => { const L = groupTools(app, x), by = {}; L.forEach(t => (by[t.key || '—'] ||= []).push(t.name)); return Object.entries(by).filter(([k]) => k !== '—').map(([k, v]) => [k, v.join(', ')]); })]), M = menus(app).map(m => { const o = []; const go = L => L.forEach(x => { if (x === '-') return; if (x.sub) go(x.sub); else if (x.key) o.push([x.key, x.label.replace('…', '')]); }); go(m.items); return [m.label, o]; }).filter(m => m[1].length);
-  const H = [['캔버스', [['스페이스', '누르는 동안 손'], ['⌘ 스페이스', '끌어서 확대'], ['두 손가락', '화면 옮기기'], ['오므리기', '확대와 축소'], ['[ ]', '붓 크기'], ['⇧[ ⇧]', '붓 단단함'], ['숫자', '불투명도'], ['X, D', '색 바꾸기, 기본색'], ['⇧ 도구키', '같은 칸의 다음 도구']]]];
+  const H = [['캔버스', [['스페이스', '누르는 동안 손'], ['스페이스 ⌘', '끌어서 확대(스페이스 먼저)'], ['두 손가락', '화면 옮기기'], ['오므리기', '확대와 축소'], ['[ ]', '붓 크기'], ['⇧[ ⇧]', '붓 단단함'], ['숫자', '불투명도'], ['X, D', '색 바꾸기, 기본색'], ['⇧ 도구키', '같은 칸의 다음 도구']]]];
   dialog({ title: '단축키', width: 860, okText: '닫기', cancelText: null, body: () => h('div.keys', [...T, ...H, ...M].map(([n, L]) => h('section', { key: n }, h('h3', n), L.map(([k, v], i) => h('div.kr', { key: k + i }, h('kbd', k), h('span', v)))))) });
 }
 export { menu, popsOpen, popover };

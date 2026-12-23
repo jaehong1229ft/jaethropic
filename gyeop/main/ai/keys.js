@@ -5,7 +5,13 @@ const { safeStorage } = require('electron'), fs = require('node:fs/promises'), p
 class Keys {
   constructor(dir) { this.file = path.join(dir, 'keys.json'); this.mem = {}; }
   async all() { if (this.box) return this.box; try { this.box = JSON.parse(await fs.readFile(this.file, 'utf8')); } catch { this.box = {}; } return this.box; }
-  async save() { const t = this.file + '.tmp'; await fs.rm(t, { force: true }); await fs.writeFile(t, JSON.stringify(this.box), { mode: 0o600 }); await fs.rename(t, this.file); }
+  /** 임시 파일에 다 쓴 뒤 바꿔 놓는다. 두 키를 잇달아 저장해도 서로 덮지 않게 차례로 한다 */
+  save() {
+    return this.busy = (this.busy || Promise.resolve()).catch(() => {}).then(async () => {
+      const t = this.file + '.tmp'; await fs.mkdir(path.dirname(t), { recursive: true, mode: 0o700 }); await fs.rm(t, { force: true });
+      await fs.writeFile(t, JSON.stringify(this.box), { mode: 0o600 }); await fs.rename(t, this.file);
+    });
+  }
   async get(who) { if (this.mem[who]) return this.mem[who]; const b = await this.all(); if (!b[who]) return null; try { return this.mem[who] = safeStorage.decryptString(Buffer.from(b[who], 'base64')); } catch { return null; } }
   /** kept가 false면 이번 실행 동안만 기억한다(암호화할 수 없는 환경) */
   async set(who, key) {

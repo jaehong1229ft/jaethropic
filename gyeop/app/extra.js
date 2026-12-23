@@ -8,7 +8,7 @@ import * as S from './engine/select.js';
 import * as V from './engine/vector.js';
 import * as LY from './layers.js';
 import { Transform } from './ui/tools/move.js';
-import { openBytes } from './files.js';
+import { openBytes, openMany, newDoc } from './files.js';
 
 const err = m => Object.assign(new Error(m), { soft: true });
 
@@ -25,7 +25,9 @@ def('layer.cutout', '배경 지우기', 'layer:layer; soft:num=0 가장자리 �
 
 /** ⌘V: 문서가 없으면 새 문서로 연다 */
 def('app.paste', '붙여넣기', '', async c => {
-  const { app } = c; if (app.doc) return app.run('edit.paste', {}); const k = await app.bridge.clipRead?.().catch(() => null); if (!k?.png) throw err('클립보드에 그림이 없습니다.'); await openBytes(app, new Uint8Array(k.png), '붙인 그림.png');
+  const { app } = c; if (app.doc) return app.run('edit.paste', {}); const k = await app.readClip(); if (!k) throw err('클립보드에 그림이 없습니다.');
+  if (k.files) await openMany(app, k.files.map(x => x.path)); else if (k.png) await openBytes(app, k.png, '붙인 그림.png');
+  else { newDoc(app, { w: k.size.w, h: k.size.h, name: '붙인 그림', fill: null }); return app.run('edit.paste', { place: true }); }
 }, { ai: false, doc: false });
 
 /* ---------- 연습용 그림: 코드로 그린 풍경. 겹마다 따로 고쳐 볼 수 있다 ---------- */

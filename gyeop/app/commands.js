@@ -119,6 +119,7 @@ def('edit.copy', '복사', 'merged:bool 보이는 그대로', (c, p) => {
 def('edit.cut', '잘라내기', '', c => { COMMANDS['edit.copy'].run(c, {}); return COMMANDS['edit.clear'].run(c, {}); }, { ai: false });
 def('edit.paste', '붙여넣기', 'place:bool 원래 자리에', async (c, p) => {
   const k = await c.app.readClip(); if (!k) throw err('클립보드에 붙여 넣을 그림이 없습니다.');
+  if (k.files) { for (const { f } of k.files) await c.app.place(new Uint8Array(await f.arrayBuffer()), f.name); return; }
   if (k.layers) return c.add('붙여넣기', k.layers.map(l => LY.cloneLayer(l, 'me')));
   const b = k.r.bounds(), v = c.app.view?.center?.() || [c.s.w / 2, c.s.h / 2], same = p.place || (k.size && k.size.w === c.s.w && k.size.h === c.s.h);
   return c.add('붙여넣기', makeLayer('raster', { name: k.name || '붙인 그림', r: k.r, x: same ? 0 : Math.round(v[0] - b.x - b.w / 2), y: same ? 0 : Math.round(v[1] - b.y - b.h / 2) }), { patch: c.sel ? { sel: null } : {} });

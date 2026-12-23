@@ -138,8 +138,13 @@ export class View {
       if (!app.doc || !(e.target === o || this.top.contains(e.target))) return; e.preventDefault(); const at = [e.clientX - this.x0, e.clientY - this.y0], k = e.deltaMode === 1 ? 16 : 1;
       if (e.ctrlKey || e.metaKey || e.altKey) this.setZoom(this.zoom * Math.exp(-clamp((e.deltaY || e.deltaX) * k, -160, 160) * (e.ctrlKey && Math.abs(e.deltaY) < 40 ? .012 : .004)), at); else this.pan(e.shiftKey && !e.deltaX ? -e.deltaY * k : -e.deltaX * k, e.shiftKey && !e.deltaX ? 0 : -e.deltaY * k);
     }, { passive: false });
-    addEventListener('keydown', e => { if (e.code === 'Space' && !editable(e.target) && !e.repeat && !(e.target.closest?.('button,[role=slider]')) && app.doc) { if (app.toolDef?.space?.(true)) { e.preventDefault(); return; } this.space = true; this.cursorCss(); } if (e.code === 'Space' && !editable(e.target) && !(e.target.closest?.('button'))) e.preventDefault(); if (['Alt', 'Shift', 'Meta', 'Control'].includes(e.key)) { app.toolDef?.mod?.(e); this.cursorCss(); this.draw(); } });
-    addEventListener('keyup', e => { if (e.code === 'Space') { app.toolDef?.space?.(false); this.space = false; this.cursorCss(); } if (['Alt', 'Shift', 'Meta', 'Control'].includes(e.key)) { app.toolDef?.mod?.(e); this.cursorCss(); this.draw(); } });
+    // 스페이스를 누르는 동안 손이 된다. macOS는 ⌘를 누른 채 스페이스를 떼면 알려 주지 않으므로, ⌘를 뗄 때 함께 놓은 것으로 본다. 계속 누르고 있으면 반복 신호가 다시 잡는다
+    let held = false; const drop = () => { if (!held) return; held = false; app.toolDef?.space?.(false); this.space = false; this.cursorCss(); }, mods = e => { if (['Alt', 'Shift', 'Meta', 'Control'].includes(e.key)) { app.toolDef?.mod?.(e); this.cursorCss(); this.draw(); } };
+    addEventListener('keydown', e => {
+      if (e.code === 'Space' && !editable(e.target) && !e.target.closest?.('button')) { e.preventDefault(); if (!held && app.doc && !e.target.closest?.('[role=slider]')) { held = true; if (!app.toolDef?.space?.(true)) { this.space = true; this.cursorCss(); } } }
+      mods(e);
+    });
+    addEventListener('keyup', e => { if (e.code === 'Space' || e.key === 'Meta') drop(); mods(e); }); addEventListener('blur', e => { if (e.target === window) drop(); });
     document.addEventListener('visibilitychange', () => this.draw());
   }
   failed(x) { this.app.fail(x); }

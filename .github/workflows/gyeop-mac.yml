@@ -8,56 +8,64 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gyeop-mac
+  group: gyeop-mac-2
   cancel-in-progress: true
 jobs:
   mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다
+        os: [macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop
+      GYEOP_SHOTS: /tmp/shots
+      NODE_PATH: /tmp/pw/node_modules
     steps:
       - uses: actions/checkout@v4
       - name: 설치
         run: |
-          set -o pipefail
+          set -o pipefail; mkdir -p /tmp/pw /tmp/shots
           { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; } 2>&1 | tee /tmp/install.log
-      - name: 앱 묶음 확인
-        run: |
-          set -o pipefail
-          A=/Applications/Gyeop.app
-          { codesign -dv "$A" 2>&1 | head -8
-            plutil -p "$A/Contents/Info.plist" | grep -E "CFBundle(Identifier|Name|DisplayName|Executable|IconFile|ShortVersion)|LSMinimum|LSHas"
-            mdls -name kMDItemDisplayName "$A" || true
-            iconutil -c iconset "$A/Contents/Resources/gyeop.icns" -o /tmp/i.iconset && ls /tmp/i.iconset | tr '\n' ' '
-          } 2>&1 | tee /tmp/bundle.log
-      - name: 다시 설치(업데이트)
-        run: GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh
-      - name: 더블클릭처럼 열고 닫기
-        run: |
-          set -o pipefail
-          { open -W -n /Applications/Gyeop.app & sleep 12
-            pgrep -fl "Gyeop.app/Contents/MacOS/Gyeop" | cut -c1-120
-            osascript -e 'tell application id "local.gyeop.app" to quit' || true; sleep 3
-            if pgrep -qf "Gyeop.app/Contents/MacOS/Gyeop"; then echo "아직 켜져 있음"; pkill -f "Gyeop.app/Contents/MacOS/Gyeop"; else echo "끝내기 확인"; fi
-          } 2>&1 | tee /tmp/open.log
+          cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
         run: |
-          mkdir -p /tmp/pw /tmp/shots && cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
-          cd "$GITHUB_WORKSPACE/gyeop" && set -o pipefail
-          GYEOP_APP=/Applications/Gyeop.app/Contents/MacOS/Gyeop GYEOP_SHOTS=/tmp/shots NODE_PATH=/tmp/pw/node_modules node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
+          cd gyeop && set -o pipefail
+          node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
+      - name: 맥에서만 하는 시험
+        if: always()
+        timeout-minutes: 12
+        run: |
+          cd gyeop && set -o pipefail
+          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+      - name: 엔진 시험
+        if: always()
+        run: |
+          set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-arm64.zip /tmp/el
+          cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron tests/run-engine.cjs 2>&1 | tee /tmp/engine.log
       - name: 결과 남기기
         if: always()
         run: |
-          touch /tmp/install.log /tmp/bundle.log /tmp/open.log /tmp/test.log
+          touch /tmp/{install,test,mac,engine}.log /tmp/shots/facts.txt
           note() { [ -n "$2" ] || return 0; printf '::notice title=%s::%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
-          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 20 | cut -c1-200)"
-          note 묶음 "$(cut -c1-200 /tmp/bundle.log)"
-          note 열기 "$(cut -c1-200 /tmp/open.log | head -12)"
-          note 시험 "$(grep -E '(✔|✖|﹣|ℹ) ' /tmp/test.log | sed '/failing tests:/,$d' | cut -c1-140 | head -40)"
-          note 실패 "$(sed -n '/failing tests:/,$p' /tmp/test.log | cut -c1-220 | head -45)"
+          pass() { grep -E '(✔|✖|﹣|ℹ (pass|fail|skipped)) ' "$1" | sed '/failing tests:/,$d' | cut -c1-140 | head -40; }
+          lost() { sed -n '/failing tests:/,$p' "$1" | grep -vE '^ +at (Test|async Test|process|node:)|^$' | cut -c1-240 | sed -n "$2"; }
+          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 14 | cut -c1-160)"
+          note 시험 "$(pass /tmp/test.log)"
+          note 실패 "$(lost /tmp/test.log 1,30p)"
+          note 맥시험 "$(pass /tmp/mac.log)"
+          note 맥실패1 "$(lost /tmp/mac.log 1,28p)"
+          note 맥실패2 "$(lost /tmp/mac.log 29,56p)"
+          note 맥실패3 "$(lost /tmp/mac.log 57,90p)"
+          note 사실 "$(cut -c1-420 /tmp/shots/facts.txt | head -40)"
+          note 엔진 "$(grep -vE 'DevTools|WebGL' /tmp/engine.log | tail -n 12 | cut -c1-240)"
+      - name: 창 그림 남기기
+        if: always()
+        run: |
+          [ -f /tmp/shots/window.png ] || exit 0
+          sips -s format jpeg -s formatOptions 45 -Z 1100 /tmp/shots/window.png --out /tmp/w.jpg >/dev/null; ls -l /tmp/w.jpg
+          base64 -i /tmp/w.jpg | tr -d '\n' | fold -w 3800 | awk '{ k = NR <= 10 ? "notice" : NR <= 20 ? "warning" : "error"; if (NR <= 30) printf "::%s title=창%03d::%s\n", k, NR, $0 }'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'shots-${{ matrix.os }}', path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }

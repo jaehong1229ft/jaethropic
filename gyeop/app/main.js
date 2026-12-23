@@ -71,7 +71,8 @@ addEventListener('drop', async e => {
   for (const f of L) { try { const path = bridge.pathOf?.(f); if (!asLayer && path) await openPath(app, path); else { const b = new Uint8Array(await f.arrayBuffer()); if (asLayer && !/\.gyeop$/i.test(f.name)) await place(app, b, f.name, at); else await openBytes(app, b, f.name, path); } } catch (x) { app.fail(Object.assign(x, { soft: true, message: `${f.name}: ${x.message}` })); } }
 });
 bridge.onOpen?.(async list => { await openMany(app, list); });
-bridge.onClose?.(async () => { app.finish(false); if (await closeAll(app)) bridge.closeNow(); });
+let leaving = false; bridge.onClose?.(async () => { if (leaving) return; leaving = true; try { app.finish(false); bridge.closeNow(await closeAll(app)); } finally { leaving = false; } });
+app.place = (bytes, name, at) => place(app, bytes, name, at);
 bridge.onError?.(m => toast(m, { kind: 'warn', ms: 6000 }));
 addEventListener('unhandledrejection', e => { console.error(e.reason); });
 bridge.logos?.().then(l => { app.logos = l || {}; app.emit('shell'); });

@@ -1,0 +1,19 @@
+// API 키 보관. macOS 키체인으로 암호화해 이 컴퓨터에만 둔다. 화면 쪽에는 키를 돌려주지 않는다.
+
+const { safeStorage } = require('electron'), fs = require('node:fs/promises'), path = require('node:path');
+
+class Keys {
+  constructor(dir) { this.file = path.join(dir, 'keys.json'); this.mem = {}; }
+  async all() { if (this.box) return this.box; try { this.box = JSON.parse(await fs.readFile(this.file, 'utf8')); } catch { this.box = {}; } return this.box; }
+  async save() { await fs.writeFile(this.file, JSON.stringify(this.box), { mode: 0o600 }); await fs.chmod(this.file, 0o600).catch(() => {}); }
+  async get(who) { if (this.mem[who]) return this.mem[who]; const b = await this.all(); if (!b[who]) return null; try { return this.mem[who] = safeStorage.decryptString(Buffer.from(b[who], 'base64')); } catch { return null; } }
+  /** kept가 false면 이번 실행 동안만 기억한다(암호화할 수 없는 환경) */
+  async set(who, key) {
+    key = String(key || '').trim(); if (!/^[\x21-\x7e]{16,400}$/.test(key)) throw new Error('키 모양이 아닙니다. 빈칸 없이 전체를 붙여 넣으세요.');
+    this.mem[who] = key; if (!safeStorage.isEncryptionAvailable()) return { kept: false };
+    const b = await this.all(); b[who] = safeStorage.encryptString(key).toString('base64'); await this.save(); return { kept: true };
+  }
+  async drop(who) { delete this.mem[who]; const b = await this.all(); if (who in b) { delete b[who]; await this.save(); } }
+  async hint(who) { const k = await this.get(who); return k ? '…' + k.slice(-4) : null; }
+}
+module.exports = { Keys };

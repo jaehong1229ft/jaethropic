@@ -1,0 +1,3 @@
+# 내려받아 쓰는 큰 파일(글꼴 Pretendard, 구글 MediaPipe 0.10.21과 모델). 저장소에는 넣지 않는다
+app/vendor/PretendardVariable.woff2
+app/vendor/vision/

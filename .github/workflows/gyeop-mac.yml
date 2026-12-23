@@ -1,0 +1,40 @@
+# 겹을 실제 macOS에 설치해 보고 시험한다. gyeop 폴더가 바뀔 때만 돈다. 공개 저장소라 요금이 없다
+name: 겹 맥 시험
+on:
+  push:
+    branches: [claude/elegant-noether-d88zla]
+    paths: ['gyeop/**', '.github/workflows/gyeop-mac.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 설치
+        run: |
+          sw_vers; uname -m
+          GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh
+      - name: 앱 묶음 확인
+        run: |
+          A=/Applications/Gyeop.app
+          codesign -dv "$A" 2>&1 | head -8
+          plutil -p "$A/Contents/Info.plist" | grep -E "CFBundle(Identifier|Name|DisplayName|Executable|IconFile|ShortVersion)|LSMinimum|LSHas"
+          mdls -name kMDItemDisplayName "$A" || true
+          iconutil -c iconset "$A/Contents/Resources/gyeop.icns" -o /tmp/i.iconset && ls /tmp/i.iconset
+      - name: 다시 설치(업데이트)
+        run: GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh
+      - name: 앱 시험
+        run: |
+          mkdir -p /tmp/pw /tmp/shots && cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
+          cd "$GITHUB_WORKSPACE/gyeop" && set -o pipefail
+          GYEOP_APP=/Applications/Gyeop.app/Contents/MacOS/Gyeop GYEOP_SHOTS=/tmp/shots NODE_PATH=/tmp/pw/node_modules node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
+      - name: 결과 남기기
+        if: always()
+        run: |
+          grep -E '^(✔|✖|﹣|ℹ)' /tmp/test.log | head -40 | while IFS= read -r l; do echo "::notice title=겹::$l"; done

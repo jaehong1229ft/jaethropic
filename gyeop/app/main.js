@@ -35,7 +35,13 @@ installTools(app);
 app.open = (id, o = {}) => { const f = id === 'stack' ? () => openStack(app) : app.dialogs[id]; if (!f) return app.fail(new Error(`'${id}' 창이 없습니다.`)); try { return f(app, o); } catch (e) { app.fail(e); } };
 app.dialogs = { ...DIALOGS, ...AI_DIALOGS, about: () => dialog({ title: '겹에 대하여', width: 440, okText: '닫기', cancelText: null, body: () => h('div.stackv', h('p.dtext', '혼자 쓰려고 만든 레이어 사진 편집기입니다. 어도비와 관계가 없으며, 포토샵의 코드나 그림, 화면을 쓰지 않았습니다.'), h('p.faint', '들어간 공개 부품: Electron(MIT), ag-psd(MIT), MediaPipe(Apache-2.0), Tabler Icons(MIT), Pretendard(OFL). 자세한 조건은 앱 폴더의 LICENSES.md에 있습니다.')) }) };
 /** 누르고 있는 동안 예전 모습(정하지 않으면 처음 모습)을 보여 준다 */
-app.compare = state => { const d = app.doc, was = state || d.history[0].state; if (app.comparing) return app.comparing(); if (was.w !== d.state.w || was.h !== d.state.h) return toast('캔버스 크기가 달라져 겹쳐 볼 수 없습니다. 작업 기록에서 그때를 누르면 볼 수 있습니다.', { ms: 5000 }); d.setLive({ layers: was.layers }); view.draw(true); const end = () => { if (!app.comparing) return; app.comparing = null; removeEventListener('keyup', end); removeEventListener('pointerdown', end, true); if (app.doc === d) d.setLive(null); view.draw(true); }; app.comparing = end; addEventListener('keyup', end); addEventListener('pointerdown', end, true); };
+/* 전 모습 겹쳐 보기. hold면 누르고 있는 동안만, 아니면 다음에 누르거나 글쇠를 뗄 때까지 */
+app.compare = (state, { hold } = {}) => {
+  const d = app.doc, was = state || d.history[0].state; if (app.comparing) return app.comparing();
+  if (was.w !== d.state.w || was.h !== d.state.h) return toast('캔버스 크기가 달라져 겹쳐 볼 수 없습니다. 작업 기록에서 그때를 누르면 볼 수 있습니다.', { ms: 5000 });
+  const on = ['keyup', 'pointerdown', 'blur', ...(hold ? ['pointerup', 'pointercancel'] : [])], end = e => { if (!app.comparing || (e?.type === 'blur' && e.target !== window)) return; app.comparing = null; for (const k of on) removeEventListener(k, end, true); if (app.doc === d) d.setLive(null); view.draw(true); };
+  d.setLive({ layers: was.layers }); view.draw(true); app.comparing = end; for (const k of on) addEventListener(k, end, true);
+};
 app.probe = (x, y) => { const s = app.doc?.state; return s && x >= 0 && y >= 0 && x < s.w && y < s.h ? sampleAt(app, x, y, 1) : null; };
 /** 지금 보이는 그림을 한 장의 레이어로(같은 상태에서는 다시 만들지 않는다) */
 app.flatOnce = () => { const s = app.doc.state; if (app.flat?.of !== s.layers) app.flat = { of: s.layers, L: makeLayer('raster', { id: 'flat', name: '합친 그림', r: app.ops.flatten(s.layers, { x: 0, y: 0, w: s.w, h: s.h }) }) }; return app.flat.L; };

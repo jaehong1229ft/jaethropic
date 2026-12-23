@@ -48,7 +48,8 @@ export class Talk {
   }
   async open() {
     const { app, who } = this, c = this.cfg, sig = J(c); if (this.live && this.sig === sig) return; if (!await this.refresh()) throw Object.assign(new Error(c.mode === 'api' ? 'API 키가 없습니다.' : this.link?.cli?.found ? `${who === 'claude' ? 'Claude Code' : 'Codex'}에 로그인되어 있지 않습니다.` : `${who === 'claude' ? 'Claude Code' : 'Codex'}가 설치되어 있지 않습니다.`), { code: 'login' });
-    if (this.live) this.items.splice(this.items.length - 1, 0, { key: 'i' + ++seq, kind: 'info', text: '설정이 바뀌어 새 대화로 이어집니다. 위의 내용은 AI에게 전달되지 않습니다.' });
+    const L = this.items.slice(0, -1), i = L.findLastIndex(x => x.kind === 'ai'), cut = '연결이 바뀌어 새 대화로 이어집니다. 위의 내용은 AI에게 전달되지 않습니다.';
+    if (i >= 0 && !L.slice(i).some(x => x.text === cut || x.code === 'gone')) this.items.splice(this.items.length - 1, 0, { key: 'i' + ++seq, kind: 'info', text: cut });
     await this.ask('start', { ...c, system: manual(NAME[who]), tools: TOOLS }); this.live = true; this.sig = sig; this.seen = this.last = null; void app;
   }
   async compose(m, turn) {

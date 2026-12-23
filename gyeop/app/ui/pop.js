@@ -57,7 +57,7 @@ export function dialog({ title, body, ok, cancel, okText = '확인', cancelText 
     h('div.dhead', { onpointerdown: drag }, h('h2', title), h('button.ib', { 'aria-label': '닫기', onclick: () => d.done(false) }, icon('x', 16))),
     h('div.dbody', body(d)), d.error ? h('div.derr', { role: 'alert' }, d.error) : null,
     foot === null ? null : h('div.dfoot', foot ? foot(d) : null, h('span.grow'), cancelText ? h('button.btn', { onclick: () => d.done(false) }, cancelText) : null, okText ? h('button.btn.pri', { disabled: busy, onclick: () => d.done(true) }, busy ? '처리 중…' : okText) : null));
-  wrap.onkeydown = d.key = e => { if (onKey?.(e, d)) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); d.done(false); } else if (e.key === 'Enter' && !e.isComposing && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); e.stopPropagation(); e.target.blur?.(); d.done(true); } };
+  wrap.onkeydown = d.key = e => { if (onKey?.(e, d)) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); d.done(false); } else if (e.key === 'Enter' && !e.isComposing && !e.target.closest?.('textarea,button,form')) { e.preventDefault(); e.stopPropagation(); e.target.blur?.(); d.done(true); } };
   dialogs.push(d); d.update(); setTimeout(() => { if (!wrap.isConnected) return; const f = wrap.querySelector('[data-focus],.dbody input:not([type=checkbox])'); (f || wrap.firstChild).focus({ preventScroll: true }); f?.select?.(); }); return d;
 }
 // 초점이 대화상자 밖(캔버스 등)에 있어도 맨 위 대화상자가 Esc와 Enter를 받는다

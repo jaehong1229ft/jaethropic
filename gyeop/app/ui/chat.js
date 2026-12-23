@@ -62,7 +62,7 @@ function foot(app, t, turn) {
   if (!turn.done) return null; const r = turn.result;
   if (r?.blocked) return h('div.tf', h('p', r.blocked), h('button.btn.sm', { onclick: () => { turn.undo(true); t.draw(); } }, '그 뒤 작업까지 모두 되돌리기'));
   if (r) return h('div.tf', h('p.undone', icon('undo', 14), r.n ? '이 작업을 되돌렸습니다' : '되돌릴 것이 없습니다'), r.left.length ? h('ul', r.left.map(x => h('li', x))) : null);
-  if (!turn.made.length || turn.gone) return null; const before = turn.before, hold = e => { e.currentTarget.setPointerCapture?.(e.pointerId); app.compare(before); };
+  if (!turn.made.length || turn.gone) return null; const before = turn.before, hold = e => { if (!e.button) app.compare(before, { hold: true }); };
   return h('div.tf', h('div.row', before ? h('button.btn.sm', { title: '누르고 있는 동안 하기 전 모습을 보여 줍니다', onpointerdown: hold, onkeydown: e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); app.compare(before); } } }, '누르고 있으면 전 모습') : null, h('button.btn.sm', { onclick: () => { try { turn.undo(); } catch (e) { app.fail(e); } t.draw(); } }, icon('undo', 13), '되돌리기')));
 }
 const again = (t, x) => h('button.btn.sm', { disabled: t.busy, onclick: () => t.again(x) }, '다시 보내기');

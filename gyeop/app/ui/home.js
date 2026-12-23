@@ -29,7 +29,9 @@ const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 
 /* ---------- 겹 보기 ---------- */
 /** 레이어를 한 장씩 벌려 놓는다. 눌러서 고르고, 끌어서 돌려 본다 */
 export function openStack(app) {
-  const d = app.doc; app.finish(true); const s = d.state, list = flatLayers(s.layers).filter(l => l.type !== 'group'), k = Math.min(1, 620 / Math.max(s.w, s.h), (innerHeight * .62) / s.h), w = Math.round(s.w * k), H = Math.round(s.h * k); let rx = 56, rz = -32, gap = clamp(420 / Math.max(3, list.length), 16, 84), hov = null, done = false; const back = document.activeElement;
+  const d = app.doc; app.finish(true); const s = d.state, list = flatLayers(s.layers).filter(l => l.type !== 'group'), k = Math.min(1, 620 / Math.max(s.w, s.h), (innerHeight * .62) / s.h), w = Math.round(s.w * k), H = Math.round(s.h * k); let rx = 56, rz = -32, hov = null, done = false; const back = document.activeElement;
+  // 기울여 놓은 한 장의 높이를 빼고 남은 자리를 장 수로 나눠 간격을 정한다. 장이 많아도 창을 벗어나지 않는다
+  const tilt = Math.PI / 180, tall = (w * Math.sin(-rz * tilt) + H * Math.cos(rz * tilt)) * Math.cos(rx * tilt); let gap = clamp(((innerHeight - 56) * .84 - tall) / (Math.max(2, list.length - 1) * Math.sin(rx * tilt)), 8, 84);
   const el = document.createElement('div'); el.className = 'stackv3'; el.tabIndex = -1; document.body.append(el); app.hold('stack', '겹 보기');
   const solo = l => ({ ...l, vis: true, op: 1, fill: 1, clip: false, mode: 'normal', mask: l.mask, fx: l.fx }), pics = new Map();
   const close = () => { if (done) return; done = true; el.remove(); app.release('stack'); removeEventListener('keydown', key, true); back?.focus?.({ preventScroll: true }); }, key = e => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.target.closest('button'))) { e.preventDefault(); e.stopPropagation(); close(); } }; addEventListener('keydown', key, true);

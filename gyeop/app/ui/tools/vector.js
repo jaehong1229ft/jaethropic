@@ -65,8 +65,8 @@ class TextEdit {
     if (s.selectionStart !== s.selectionEnd) { g.fillStyle = c; g.globalAlpha = .28; for (const r of rangeRects(this.t, L, s.selectionStart, s.selectionEnd)) { g.beginPath(); [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].forEach((p, i) => i ? g.lineTo(...q(...p)) : g.moveTo(...q(...p))); g.fill(); } g.globalAlpha = 1; } else if (this.on) { const k = caretAt(this.t, L, this.dir); g.beginPath(); g.moveTo(...q(k[0], k[1])); g.lineTo(...q(k[2], k[3])); v.two(g, { w: 1.5, color: '#1f2226', under: 'rgba(255,255,255,.9)' }); }
   }
   commit() {
-    const { app } = this, str = this.t.str; app.doc.live = null; if (!str.trim()) { if (!this.fresh) app.run('layer.delete', { layers: [this.L.id] }, { inside: true }); return; } const t = { ...this.t, warp: this.warp }, same = !this.fresh && JSON.stringify(t) === JSON.stringify(this.L.text); if (same) return;
-    const L = LY.rebuild({ ...this.L, name: this.fresh || this.L.name === this.L.text.str.split('\n')[0].slice(0, 24) ? str.trim().split('\n')[0].slice(0, 24) : this.L.name, text: t }, app.ops, app.ctx().size), c = app.ctx(); if (this.fresh) c.add('글자', L); else c.patch('글자 고치기', this.L, L);
+    const { app } = this, str = this.t.str; app.doc.live = null; if (!str.trim()) { if (!this.fresh) app.run('layer.delete', { layers: [this.L.id] }); return; } const t = { ...this.t, warp: this.warp }, same = !this.fresh && JSON.stringify(t) === JSON.stringify(this.L.text); if (same) return;
+    app.run('layer.putText', { t, ...(this.fresh ? {} : { layer: this.L.id }) });
   }
   exit() { clearInterval(this.blink); document.removeEventListener('selectionchange', this.onSel); this.ta?.remove(); this.ta = null; this.app.view.ov.focus({ preventScroll: true }); }
 }

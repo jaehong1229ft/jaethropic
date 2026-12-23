@@ -1,6 +1,7 @@
 // 파일 열기·저장·내보내기, 자동 저장과 복구, 보기 명령, 매크로.
 
-import { def, COMMANDS } from './commands.js';
+import { def } from './commands.js';
+import { play } from './macro.js';
 import { Doc, makeLayer } from './engine/doc.js';
 import { Raster } from './engine/tiles.js';
 import { sniff, decodeImage, encodeImage, saveProject, loadProject, projectHead, docFromImage, EXPORTS } from './engine/io.js';
@@ -120,11 +121,6 @@ def('select.quick', '빠른 마스크', '', c => { c.doc.view.quick = !c.doc.vie
 def('doc.pick', '색 읽기', 'x!:num; y!:num; size:int=1 평균 낼 한 변(px)', (c, p) => { const n = Math.max(1, Math.min(101, p.size || 1)), x = Math.floor(p.x - (n - 1) / 2), y = Math.floor(p.y - (n - 1) / 2), m = c.ops.c.pixels(c.s.layers, { x, y, w: n, h: n }), a = [0, 0, 0]; let k = 0; for (let i = 0; i < m.data.length; i += 4) { const w = m.data[i + 3]; for (let j = 0; j < 3; j++) a[j] += m.data[i + j] * w; k += w; } return { color: k ? '#' + a.map(v => Math.round(v / k).toString(16).padStart(2, '0')).join('') : null, alpha: +(k / 255 / n / n).toFixed(2) }; });
 def('doc.histogram', '밝기 분포 읽기', '', c => { const m = c.image(), H = histogram(m), out = {}; for (const ch of ['rgb', 'r', 'g', 'b']) { const h1 = H[ch], T = h1.reduce((a, b) => a + b, 0) || 1, q = f => { let s = 0; for (let i = 0; i < 256; i++) { s += h1[i]; if (s >= T * f) return i; } return 255; }; let mean = 0; for (let i = 0; i < 256; i++) mean += i * h1[i]; out[ch] = { mean: Math.round(mean / T), p1: q(.01), p25: q(.25), median: q(.5), p75: q(.75), p99: q(.99), clippedDark: +(h1[0] / T).toFixed(4), clippedLight: +(h1[255] / T).toFixed(4) }; } return out; });
 
-/* ---------- 매크로 ---------- */
-def('macro.record', '작업 녹화 시작', '', c => { c.app.rec = { steps: [] }; c.app.emit('macro'); }, own);
-def('macro.stop', '녹화 끝내기', '', async c => { const r = c.app.rec; c.app.rec = null; c.app.emit('macro'); if (!r?.steps.length) { toast('녹화한 작업이 없습니다'); return; } c.app.prefs.macros = [...(c.app.prefs.macros || []), { name: '매크로 ' + ((c.app.prefs.macros || []).length + 1), steps: r.steps }]; c.app.savePrefs(); c.app.emit('macro'); }, own);
-/** 녹화한 순서대로 다시 실행한다. 레이어 번호는 문서마다 달라서 지우고, 고른 레이어에 적용한다 */
-export async function play(app, m, doc = app.doc) { for (const s of m.steps) { if (!COMMANDS[s.id]) continue; const p = { ...s.p }; if (p.layer && !doc.layer(p.layer)) delete p.layer; if (p.layers && !p.layers.every(i => doc.layer(i))) delete p.layers; await app.run(s.id, p, { doc, raise: true, quiet: true }); } }
-def('macro.play', '매크로 실행', 'index!:int', async (c, p) => { const m = c.app.prefs.macros[p.index]; if (!m) throw err('매크로가 없습니다.'); await play(c.app, m); }, { ai: false });
+/* ---------- 여러 사진에 매크로 ---------- */
 export async function batch(app, m, files, dir, o) { let ok = 0; const bad = []; for (const [i, f] of files.entries()) { app.busy(`${i + 1}/${files.length} ${base(f)}`, i / files.length); try { const { doc } = await bytesToDoc(app, new Uint8Array(await app.bridge.read(f)), base(f)); const was = app.doc; app.doc = doc; try { await play(app, m, doc); } finally { app.doc = was; } await app.bridge.write(`${dir}/${stem(f)}.${EXT[o.type] || o.type}`, await exportBytes(app, doc, o)); ok++; } catch (e) { bad.push(base(f) + ': ' + e.message); } } app.busy(null); return { ok, bad }; }
 export { base, stem, EXPORTS, ask };

@@ -95,8 +95,8 @@ export class App {
     if (id === 'app.fail') return fail(p.e);
     if (!C) return fail(Object.assign(new Error(`'${id}' 명령은 없습니다.`), { soft: true }));
     if (C.doc && !doc) return fail(Object.assign(new Error('먼저 사진을 열거나 새로 만드세요.'), { soft: true }));
-    if (by === 'me' && !o.inside && this.modal && C.doc && C.group !== 'view') { if (id === 'edit.undo') { this.finish(false); return; } this.finish(true); }
-    const done = r => { if (by === 'me' && !o.quiet) { this.rec && !o.inside && C.group !== 'file' && C.group !== 'view' && this.rec.steps.push({ id, p: JSON.parse(JSON.stringify(p)) }); } this.emit('ran', { id, p, by, r }); return r; };
+    if (by === 'me' && this.modal && C.doc && C.group !== 'view') { if (id === 'edit.undo') { this.finish(false); return; } this.finish(true); }
+    const rec = by === 'me' ? this.rec : null, mark = rec?.begin(id, p, o, doc), done = r => { if (mark && this.rec === rec) rec.end(mark); this.emit('ran', { id, p, by, r }); return r; };
     try { const r = C.run(o.ctx || new Ctx(this, doc, by, o), p); return r && typeof r.then === 'function' ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
   }
   has(id) { return !!COMMANDS[id]; }

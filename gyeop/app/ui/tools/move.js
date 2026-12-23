@@ -4,7 +4,7 @@ import { M3 } from '../../engine/gl.js';
 import { unionRect, growRect, Raster } from '../../engine/tiles.js';
 import { findLayer, updateLayer, mapLayers, topMost, insertAbove, makeLayer, parentOf, uid } from '../../engine/doc.js';
 import { RESAMPLES, WARPS, namedWarp, bezierPatch, patchPoints } from '../../engine/ops.js';
-import { applyTransform, warpLayer, solo } from '../../commands.js';
+import { warpLayer, solo } from '../../commands.js';
 import * as LY from '../../layers.js';
 import { h, icon, clamp } from '../dom.js';
 import { check, ib, numBox, pick, seg, field, slider } from '../controls.js';
@@ -61,7 +61,7 @@ export const moveTool = app => ({
   },
   up(e) {
     if (this.via) { this.via.up(e); this.via = null; return; } app.view.snapped = null; const [dx, dy] = this.d || [0, 0], m = this.mode, was = this.moved; this.mode = null; this.moved = false; this.piece = this.rest = this.clones = null; if (!was || !m) return; app.doc.setLive(null); if (!dx && !dy) return;
-    if (m === 'sel') applyTransform(app.ctx(), this.ids, M3.move(dx, dy), { sel: app.doc.state.sel, label: this.dup ? '복제해 옮기기' : '선택 이동', dup: this.dup }); else if (this.dup) applyTransform(app.ctx(), this.ids, M3.move(dx, dy), { dup: true, label: '복제' }); else app.run('layer.move', { dx, dy, layers: this.ids });
+    if (m === 'sel') app.run('edit.matrix', { m: M3.move(dx, dy), layers: this.ids, sel: true, dup: this.dup, label: this.dup ? '복제해 옮기기' : '선택 이동' }); else if (this.dup) app.run('edit.matrix', { m: M3.move(dx, dy), layers: this.ids, dup: true, label: '복제' }); else app.run('layer.move', { dx, dy, layers: this.ids });
   },
   abort() { if (this.via) { app.finish(false); this.via = null; } this.mode = null; this.moved = false; app.view.snapped = null; app.doc.setLive(null); },
   press(e) { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || !app.doc?.state.active.length) return false; const n = e.shiftKey ? 10 : 1, s = app.doc.state.sel, L = this.targets(); if (s && L.length === 1 && L[0].type === 'raster') app.run('edit.transform', { dx: k[0] * n, dy: k[1] * n }); else app.run('layer.move', { dx: k[0] * n, dy: k[1] * n, nudge: true }); return true; },
@@ -153,8 +153,8 @@ export class Transform {
   }
   commit() {
     if (!this.dirty) return; const { app } = this, c = app.ctx(), L = c.find(this.ids[0]); app.doc.live = null; app.ops.drop();
-    if (this.mode === 'warp') { if (this.style !== 'custom' && L.type === 'text' && M3.isMove(this.T)) return app.run('edit.warp', { style: this.style, bend: this.bend }, { inside: true }); if (this.sel) { const res = app.ops.warp(this.piece, this.box, this.warpFn(), { n: 60 }), r = app.ops.bake({ r: new Raster(4), x: 0, y: 0 }, res), all = LY.bakeList([this.rest, { ...this.piece, r, x: 0, y: 0 }], app.ops, c.size); c.commit('휘기', { layers: updateLayer(c.s.layers, L.id, { r: all, x: 0, y: 0 }), sel: null }); } else { const base = L.type === 'raster' ? L : { ...LY.toRaster(L, app.ops, c.size) }; if (L.type !== 'raster') { const res = app.ops.warp({ ...L, mask: null, fx: null }, this.box, this.warpFn(), { n: 60 }), r = app.ops.bake({ r: new Raster(4), x: 0, y: 0 }, res); c.patch('휘기', L, { ...base, r, x: 0, y: 0 }); } else warpLayer(c, L, this.warpFn(), this.box); } return; }
-    applyTransform(c, this.ids, this.T, { sel: this.sel, resample: this.resample === 'auto' ? undefined : this.resample });
+    if (this.mode === 'warp') { if (this.style !== 'custom' && L.type === 'text' && M3.isMove(this.T)) return app.run('edit.warp', { style: this.style, bend: this.bend }); if (this.sel) { const res = app.ops.warp(this.piece, this.box, this.warpFn(), { n: 60 }), r = app.ops.bake({ r: new Raster(4), x: 0, y: 0 }, res), all = LY.bakeList([this.rest, { ...this.piece, r, x: 0, y: 0 }], app.ops, c.size); c.commit('휘기', { layers: updateLayer(c.s.layers, L.id, { r: all, x: 0, y: 0 }), sel: null }); } else { const base = L.type === 'raster' ? L : { ...LY.toRaster(L, app.ops, c.size) }; if (L.type !== 'raster') { const res = app.ops.warp({ ...L, mask: null, fx: null }, this.box, this.warpFn(), { n: 60 }), r = app.ops.bake({ r: new Raster(4), x: 0, y: 0 }, res); c.patch('휘기', L, { ...base, r, x: 0, y: 0 }); } else warpLayer(c, L, this.warpFn(), this.box); } return; }
+    app.run('edit.matrix', { m: this.T, layers: this.ids, sel: !!this.sel, ...(this.resample === 'auto' ? {} : { resample: this.resample }) });
   }
   cancel() { this.app.ops.drop(); }
   exit() { this.app.view.snapped = null; this.app.ops.g.drop('sel:cut'); }

@@ -7,13 +7,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: garak-probe
+  group: garak-real
   cancel-in-progress: true
 jobs:
   probe:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-26, macos-15, macos-15-intel, macos-26-intel] }   # 먼저 배정되는 쪽에서 결과를 얻는다
+      matrix: { os: [macos-26-intel, macos-15-intel, macos-26] }   # 먼저 배정되는 쪽에서 결과를 얻는다
     runs-on: ${{ matrix.os }}
     timeout-minutes: 16
     env: { NODE_PATH: /tmp/pw/node_modules }
@@ -22,4 +22,4 @@ jobs:
       - run: |
           mkdir -p /tmp/pw; (cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1)
           GARAK_NO_OPEN=1 /bin/bash garak/install.sh 2>&1 | tail -1
-          node .github/probe/ime.cjs
+          node .github/probe/real.cjs

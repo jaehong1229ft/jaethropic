@@ -1,6 +1,7 @@
 // 앱을 띄우고 마우스와 키보드로 다루는 도구. app.test.cjs와 mac.test.cjs가 함께 쓴다.
 //   GARAK_APP       설치한 앱의 실행 파일(맥)
 //   GARAK_ELECTRON  Electron 실행 파일(리눅스). 이때는 이 폴더의 코드를 바로 띄운다
+//   GARAK_ARGS      앱에 덧붙일 말. 그래픽 장치가 없는 맥에서는 --disable-gpu
 //   GARAK_SHOTS     화면을 그림으로 남길 폴더
 const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
@@ -12,7 +13,7 @@ async function driver() {
   /** 앱을 띄운다. 설정과 자동 저장은 시험용 폴더에 둔다 */
   D.launch = async data => {
     const env = { ...process.env, GARAK_TEST: '1', GARAK_DATA: data, GARAK_CLAUDE_URL: claude.url, GARAK_OPENAI_URL: gpt.url + '/v1' };
-    D.app = await _electron.launch(process.env.GARAK_APP ? { executablePath: process.env.GARAK_APP, args: [], env } : { executablePath: process.env.GARAK_ELECTRON, args: ['--no-sandbox', ROOT], env });
+    D.app = await _electron.launch(process.env.GARAK_APP ? { executablePath: process.env.GARAK_APP, args: (process.env.GARAK_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.GARAK_ELECTRON, args: ['--no-sandbox', ROOT], env });
     await D.attach(await D.app.firstWindow()); await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1320, 820)); await D.wait(300);
   };
   /** 창을 새로 열었을 때도 이어서 다룬다 */

@@ -17,7 +17,7 @@ export class Wave {
   close() { this.offs.forEach(f => f()); this.ro.disconnect(); if (this.app.waveEd === this) this.app.waveEd = null; }
   get mode() { return this.app.wmode || 'wave'; } get r() { const f = this.app.region; return f?.r.kind === 'audio' ? f.r : null; }
   focus() { const r = this.r; if (!r) return; const w = (this.W || this.host.clientWidth) - LW - 24; this.zx = clamp(w / r.len, .5, 600); this.x = r.b * this.zx - 10; if (r.tune?.length) this.center(); this.draw(); }
-  center() { const T = this.r.tune, a = T.reduce((s, n) => s + n.to, 0) / T.length; this.py = (127 - a) * this.pz - (this.H || 160) / 2; }
+  center() { this.seen = this.r.id; const T = this.r.tune, a = T.reduce((s, n) => s + n.to, 0) / T.length; this.py = (127 - a) * this.pz - (this.H || 160) / 2; }
   xOf(b) { return LW + b * this.zx - this.x; } bAt(x) { return (x - LW + this.x) / this.zx; }
   /** 원본의 초 → 곡의 박 */
   toB(s) { const r = this.r, P = this.app.P, A = P.assets[r.a], M = warpMap(r.warp, ratioOf(r, P), A?.dur || 1e4), m = this.app.map; return m.beat(Math.max(0, m.sec(r.b) + M.fwd(s) - M.fwd(r.off || 0))); }
@@ -27,7 +27,7 @@ export class Wave {
   async hits() { const r = this.r; if (!r || this.ha === r.a) return; this.ha = r.a; this.H0 = null; try { const O = await this.app.assets.analyze(r.a, 'onsets', { sens: 50 }); if (this.ha === r.a) { this.H0 = O.map(o => o.t ?? o); this.draw(); } } catch (e) { this.app.fail(e); } }
   paint() {
     const { app } = this, b = this.host.getBoundingClientRect(), W = Math.round(b.width), HH = Math.round(b.height); if (W < 80 || HH < 50 || !app.P) return; const H = HH - RH; this.W = W; this.H = H; const g = fit(this.cv, W, HH), r = this.r, P = app.P; g.fillStyle = C.lane; g.fillRect(0, 0, W, HH); if (!r) return; const t = app.region.t, col = r.color || t.color, md = this.mode, xa = this.xOf(r.b), w = r.len * this.zx, xb = xa + w;
-    if (md === 'pitch') { const S = SCALES[P.key.scale]?.[1] || SCALES.major[1], lo = Math.floor(127 - (this.py + H) / this.pz); for (let p = Math.ceil(127 - this.py / this.pz); p >= lo; p--) { const y = RH + (127 - p) * this.pz - this.py; g.fillStyle = p % 12 === P.key.root ? mix(C.lane, col, .16) : S.includes((p - P.key.root + 120) % 12) ? C.lane : C.lane2; g.fillRect(LW, y, W, this.pz); g.fillStyle = C.grid3; g.fillRect(LW, y + this.pz - 1, W, 1); } }
+    if (md === 'pitch' && r.tune?.length && this.seen !== r.id) this.center(); /* 음을 막 찾았으면 그 높이로 옮긴다 */ if (md === 'pitch') { const S = SCALES[P.key.scale]?.[1] || SCALES.major[1], lo = Math.floor(127 - (this.py + H) / this.pz); for (let p = Math.ceil(127 - this.py / this.pz); p >= lo; p--) { const y = RH + (127 - p) * this.pz - this.py; g.fillStyle = p % 12 === P.key.root ? mix(C.lane, col, .16) : S.includes((p - P.key.root + 120) % 12) ? C.lane : C.lane2; g.fillRect(LW, y, W, this.pz); g.fillStyle = C.grid3; g.fillRect(LW, y + this.pz - 1, W, 1); } }
     vgrid(g, app, this.zx, this.x - LW, W, RH, HH); g.save(); g.beginPath(); g.rect(LW, RH, W - LW, H); g.clip();
     if (md === 'takes' && r.takes) this.takes(g, r, P, col, xa, w, H);
     else if (md === 'pitch') { g.globalAlpha = .3; wavePic(g, app, r, P, xa, RH + 6, w, H - 12, mix(col, C.dark ? '#25272d' : '#ffffff', .3), Math.max(LW, xa), Math.min(W, xb), true); g.globalAlpha = 1; this.tune(g, r, P, col); }

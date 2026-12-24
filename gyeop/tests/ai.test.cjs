@@ -57,8 +57,14 @@ test('로그인 방식에 따라 요금제인지 쓴 만큼 내는지 가린다'
   try {
     eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}'), [true, 'pro', false]); eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"api_key"}'), [true, null, true]);
     eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"oauth_token"}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":null}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":false,"authMethod":"none"}', 1), [false, null, false]);
-    eq.deepEqual(ask('codex', 'Logged in using ChatGPT'), [true, 'ChatGPT', false]); for (const say of ['API key configured - sk-***', 'Logged in using an API key - sk-***']) eq.deepEqual(ask('codex', say), [true, null, true]);   // 앞은 0.180.0, 뒤는 예전 판 eq.deepEqual(ask('codex', 'Not logged in', 1), [false, null, false]);
+    eq.deepEqual(ask('codex', 'Logged in using ChatGPT'), [true, 'ChatGPT', false]); eq.deepEqual(ask('codex', 'Not logged in', 1), [false, null, false]);
+    for (const say of ['API key configured - sk-***', 'Logged in using an API key - sk-***']) eq.deepEqual(ask('codex', say), [true, null, true]);   // 앞은 0.180.0, 뒤는 예전 판
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('터미널에 적어 줄 프로그램 자리', { skip: process.platform === 'win32' }, () => {
+  const { spell } = require(AI + '/find.js'), { execFileSync } = require('node:child_process'), home = require('node:os').homedir();
+  eq.equal(spell(home + '/.local/bin/claude'), '~/.local/bin/claude'); eq.equal(spell('/opt/homebrew/bin/codex'), '/opt/homebrew/bin/codex');
+  for (const f of [home + '/.local/bin/claude', home + '/Library/Application Support/fnm/bin/codex', "/tmp/it's here/$(id)/codex"]) eq.equal(execFileSync('/bin/sh', ['-c', `printf %s ${spell(f)}`], { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } }), f);
 });
 test('입력 검사', () => { const s = TOOLS[0].schema; eq.equal(check(s, { commands: [{ id: 'a' }] }), null); eq.match(check(s, {}), /commands.*빠졌/); eq.match(check(s, { commands: [] }), /1개 이상/); eq.match(check(s, { commands: [{ id: 3 }] }), /commands\[0\]\.id/); eq.match(check(s, { commands: 'x' }), /array/); });
 test('동작 번역', () => {

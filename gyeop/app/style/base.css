@@ -37,7 +37,7 @@ kbd { font: 500 11.5px/1 var(--font); color: var(--muted); letter-spacing: .03em
 /* 배치 도우미 */
 .row { display: flex; align-items: center; gap: 6px; } .row.wrap { flex-wrap: wrap; } .row.tight { gap: 1px; } .row.done { gap: 6px; margin-left: auto; }
 .grow { flex: 1; min-width: 0; } .stackv { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.faint { color: var(--muted); font-size: 12px; } .cap { font-size: 12px; font-weight: 600; color: var(--soft); } .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.faint { color: var(--muted); font-size: 12px; } p.faint { word-break: keep-all; overflow-wrap: anywhere; } .cap { font-size: 12px; font-weight: 600; color: var(--soft); } .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 .hollow { padding: 22px 18px; color: var(--muted); text-align: center; line-height: 1.55; text-wrap: balance; }
 
 /* 단추 */

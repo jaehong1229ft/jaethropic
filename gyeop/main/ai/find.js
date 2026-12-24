@@ -27,6 +27,8 @@ async function find(name, again) {
   for (const f of [...(await dirs(again)).map(d => path.join(d, name)), ...APPS[name]]) if (runs(f)) return f;
   return null;
 }
+/** 터미널에 붙여 넣을 실행 파일 자리. 막 설치한 프로그램은 터미널이 이름만으로 찾지 못할 수 있어 자리를 다 적는다 */
+const spell = file => { const s = file.startsWith(HOME + '/') ? '~' + file.slice(HOME.length) : file; return /^[\w./~@+-]+$/.test(s) ? s : `'${file.replaceAll("'", `'\\''`)}'`; };
 /** 자식 프로그램에 줄 환경 변수. API 키는 뺀다: 구독으로 쓰려고 켰는데 API 요금이 나가는 일을 막는다 */
 async function childEnv(extra) {
   const e = { ...process.env, PATH: (await dirs()).join(':'), HOME };
@@ -36,4 +38,4 @@ async function childEnv(extra) {
 /** 짧은 명령 하나를 돌리고 결과를 받는다 */
 const quick = async (file, args, ms = 15000) => { const env = await childEnv(); return new Promise(ok => execFile(file, args, { timeout: ms, env, maxBuffer: 4e6 }, (e, out, err) => ok({ ok: !e, code: e ? e.code ?? 1 : 0, out: String(out || ''), err: String(err || '') }))); };
 
-module.exports = { find, childEnv, quick };
+module.exports = { find, spell, childEnv, quick };

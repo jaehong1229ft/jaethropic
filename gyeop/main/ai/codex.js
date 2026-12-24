@@ -2,7 +2,7 @@
 // 규격: https://developers.openai.com/codex/app-server
 
 const fs = require('node:fs/promises'), path = require('node:path'), { spawn } = require('node:child_process');
-const { find, childEnv, quick } = require('./find.js');
+const { find, spell, childEnv, quick } = require('./find.js');
 
 /** 사진 편집에 필요 없는 기능은 끈다. 특히 셸을 꺼서 컴퓨터의 다른 파일을 읽지 못하게 한다 */
 const FEATURES = { shell_tool: false, unified_exec: false, view_image: false, multi_agent: false, apps: false, plugins: false, image_generation: false, goals: false, browser_use: false, computer_use: false, in_app_browser: false, hooks: false, code_mode: { direct_only_tool_namespaces: ['mcp__gyeop'] } };
@@ -13,7 +13,7 @@ class Codex {
   static async status(again) {
     const file = await find('codex', again); if (!file) return { found: false };
     const v = await quick(file, ['--version']), a = await quick(file, ['login', 'status']), says = a.out + a.err, signedIn = a.ok && !/not logged in/i.test(says), chat = /chatgpt/i.test(says);
-    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn, plan: signedIn && chat ? 'ChatGPT' : null, billed: signedIn && !chat && /api key/i.test(says) };
+    return { found: true, file, call: spell(file), version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn, plan: signedIn && chat ? 'ChatGPT' : null, billed: signedIn && !chat && /api key/i.test(says) };
   }
 
   /** 이 요금제에서 쓸 수 있는 모델 목록 */

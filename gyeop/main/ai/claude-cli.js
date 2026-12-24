@@ -2,7 +2,7 @@
 // 한 줄에 JSON 하나씩 주고받는다. 이 앱의 편집 도구는 mcp.js의 서버로 빌려준다.
 
 const fs = require('node:fs/promises'), path = require('node:path'), { spawn } = require('node:child_process'), { randomUUID } = require('node:crypto');
-const { find, childEnv, quick } = require('./find.js');
+const { find, spell, childEnv, quick } = require('./find.js');
 
 class ClaudeCli {
   constructor(o) { Object.assign(this, o); this.wait = new Map(); this.pending = new Set(); this.log = ''; }
@@ -11,7 +11,7 @@ class ClaudeCli {
   static async status(again) {
     const file = await find('claude', again); if (!file) return { found: false };
     const v = await quick(file, ['--version']), a = await quick(file, ['auth', 'status']); let j = {}; try { j = JSON.parse(a.out); } catch { /* 예전 버전은 글로 답한다 */ }
-    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn: j.loggedIn ?? a.ok, plan: j.subscriptionType || null, billed: /^(api_key|third_party)/.test(j.authMethod || '') };
+    return { found: true, file, call: spell(file), version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn: j.loggedIn ?? a.ok, plan: j.subscriptionType || null, billed: /^(api_key|third_party)/.test(j.authMethod || '') };
   }
 
   async start() {

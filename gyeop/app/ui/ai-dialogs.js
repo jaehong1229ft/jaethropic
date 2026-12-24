@@ -11,9 +11,11 @@ import { FIRM, TO } from '../ai/names.js';
 
 export const TOOL = { claude: 'Claude Code', gpt: 'Codex' };
 const SETUP = {
-  claude: { install: 'curl -fsSL https://claude.ai/install.sh | bash', login: 'claude', how: '처음 실행하면 브라우저가 열립니다. Claude 유료 요금제 계정으로 로그인하세요.', swap: ['터미널에서 claude를 켜고 /logout을 입력하세요. 다시 켜면 로그인할 수 있습니다.', 'claude'], page: 'https://github.com/anthropics/claude-code', keys: 'https://platform.claude.com/keys/api-keys', like: 'sk-ant-…' },
-  gpt: { install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', login: 'codex login', how: '브라우저가 열리면 ChatGPT 계정으로 로그인하세요.', swap: ['터미널에서 아래 명령을 실행하세요.', 'codex logout && codex login'], page: 'https://github.com/openai/codex', keys: 'https://platform.openai.com/api-keys', like: 'sk-…' },
+  claude: { install: 'curl -fsSL https://claude.ai/install.sh | bash', note: '끝에 PATH를 설정하라는 영어 안내가 나와도 그대로 넘어가세요.', name: 'claude', sub: ' auth', how: '브라우저가 열리면 Claude 유료 요금제 계정으로 로그인하세요.', page: 'https://github.com/anthropics/claude-code', keys: 'https://platform.claude.com/keys/api-keys', like: 'sk-ant-…' },
+  gpt: { install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', note: '끝에 Codex를 켤지 물으면 return만 누르세요.', name: 'codex', sub: '', how: '브라우저가 열리면 ChatGPT 계정으로 로그인하세요.', page: 'https://github.com/openai/codex', keys: 'https://platform.openai.com/api-keys', like: 'sk-…' },
 };
+/** 로그인 명령. 새 터미널은 막 설치한 프로그램을 이름만으로 찾지 못할 수 있어 있는 자리를 다 적는다 */
+const sign = (s, cli) => { const go = (cli?.call || '~/.local/bin/' + s.name) + s.sub; return { login: `${go} login`, swap: `${go} logout && ${go} login` }; };
 const web = (app, url, text) => h('button.link', { type: 'button', title: url, onclick: () => app.bridge.openExternal?.(url) }, text, icon('external', 12));
 const copy = async (text, said) => {
   try { await navigator.clipboard.writeText(text); toast(said); } catch { toast('복사하지 못했습니다. 글을 직접 골라 복사하세요.', { kind: 'warn' }); }
@@ -46,12 +48,12 @@ export function guide(app, t, redraw) {
   const retry = kind => h(`button.btn${kind}`, { disabled: !!t.checking, onclick: () => t.refresh(true) }, t.checking ? '확인하는 중' : '다시 확인');
   if (c?.found && c.signedIn) {
     const row = h('div.keyrow', icon('check', 15), h('span', `${TOOL[who]} ${c.version || ''} 연결됨`), c.plan ? h('span.faint', c.plan) : null, h('span.grow'), retry('.sm'));
-    return !c.billed ? row : h('div.stackv', row, h('div.trb', icon('warn', 15), h('div', h('p', `${TOOL[who]}에 API 계정으로 로그인되어 있어 쓴 만큼 요금이 나갑니다. 요금제로 바꾸려면 ${s.swap[0]}`), command(s.swap[1]))));
+    return !c.billed ? row : h('div.stackv', row, h('div.trb', icon('warn', 15), h('div', h('p', `${TOOL[who]}에 API 계정으로 로그인되어 있어 쓴 만큼 요금이 나갑니다. 요금제로 바꾸려면 터미널에서 아래 명령을 실행하세요.`), command(sign(s, c).swap))));
   }
   return h('div.stackv',
     h('ol.steps',
-      step(!!c?.found, `${TOOL[who]} 설치`, h('p.faint', '터미널에 붙여 넣고 return을 누르세요.'), command(s.install)),
-      step(!!c?.signedIn, '로그인', h('p.faint', s.how), command(s.login))),
+      step(!!c?.found, `${TOOL[who]} 설치`, h('p.faint', '터미널에 붙여 넣고 return을 누르세요. ' + s.note), command(s.install)),
+      step(!!c?.signedIn, '로그인', h('p.faint', s.how), command(sign(s, c).login))),
     h('div.row', h('button.btn', { disabled: !app.bridge.mac, onclick: () => app.bridge.ai.ask('terminal') }, '터미널 열기'), retry('.pri'), h('span.grow'), web(app, s.page, '공식 안내')));
 }
 

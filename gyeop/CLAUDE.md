@@ -65,3 +65,5 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 - 눌린 상태가 있는 단추(`aria-pressed`)는 맥의 화면 읽기 기능에 체크 상자로 보인다.
 - API 키 저장 폴더는 첫 실행 때 없을 수 있다.
 - `claude`와 `codex`에는 요금제가 아니라 쓴 만큼 내는 API 계정으로도 로그인할 수 있다. `status()`의 `billed`가 그 표시다. `plan`도 `billed`도 없으면 모르는 것이므로 화면에 요금제라고 쓰지 않는다.
+- Claude Code 설치 프로그램은 PATH를 바꾸지 않는다. 막 설치한 맥에서 `claude`만 적으면 "command not found"가 난다. 화면에 적는 명령에는 `find.js`의 `spell()`이 만든 전체 자리를 쓴다.
+- `install.sh`는 macOS에 처음부터 있는 명령만 쓴다. 개발자 도구(Xcode)가 없는 맥에서도 설치되어야 한다.

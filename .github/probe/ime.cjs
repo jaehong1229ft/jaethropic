@@ -32,10 +32,13 @@ const TRY = {
 (async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(T, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe' }); execFileSync('/usr/bin/clang', ['-fobjc-arc', '-dynamiclib', '-framework', 'AppKit', path.join(__dirname, 'spy.m'), '-o', SPY], { stdio: 'pipe' }); process.env.SPY_LOG = LOG; console.log(help('input', KOR)); await sleep(500);
   for (const [i, [name, f]] of Object.entries(TRY).entries()) {
-    if (i % 2 !== PART) continue; fs.writeFileSync(LOG, ''); D = await driver();
+    if (i % 2 !== PART) continue;
+    for (const less of [false, true]) {
+    fs.writeFileSync(LOG, ''); D = await driver(); let dead = false; if (less) process.env.SPY_LESS = '1'; else delete process.env.SPY_LESS;
     try {
       process.env.GARAK_APP = copy(); await D.launch(path.join(TMP, 'data' + i)); await D.app.evaluate((_, f) => { try { process.dlopen({ exports: {} }, f); } catch { /* 노드 모듈이 아니라는 오류는 괜찮다 */ } }, SPY); await js(async () => { const m = await import('/app/ui/dialogs.js'); await m.build(app, 'none', { name: '시험' }); }); await D.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await js(LISTEN); await sleep(300); await front(); await f(name);
-    } catch (e) { out.push([false, `멈춤 ${name}: ${e.message}`.slice(0, 400), '']); console.log(out.at(-1)[1]); } await D.end().catch(() => {}); await sleep(400);
+    } catch (e) { dead = /closed/.test(e.message); out.push([false, `멈춤 ${name}${less ? '(예전 엿보기)' : ''}: ${e.message}`.slice(0, 160), '']); console.log(out.at(-1)[1], native().slice(-6).map(x => x[1]).join(' ')); } await D.end().catch(() => {}); await sleep(400); if (!dead) break;
+    }
   }
   try { help('input', ABC); } catch { /* 없음 */ }
   const E = s => s.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A').slice(0, 3950), full = [...out.filter(o => !o[0]), ...out.filter(o => o[0])].filter(o => o[2]); console.log(`::error title=요약::${E(out.map(o => o[1]).join('\n'))}`); full.slice(0, 20).forEach((o, i) => console.log(`::${i < 10 ? 'notice' : 'warning'} title=기록${i + 1}::${E(o[1] + '\n' + o[2])}`)); process.exit(0);

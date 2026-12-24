@@ -1,2 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>빈 창</title><style>textarea, input, div { font: 20px sans-serif; width: 640px; height: 46px; display: block; margin: 8px; border: 1px solid #999; }</style>
-<textarea id="a"></textarea><textarea id="b"></textarea><textarea id="c">가</textarea><textarea id="d"></textarea><textarea id="g"></textarea><input id="e"><div id="f" contenteditable></div>
+<textarea id="a"></textarea><textarea id="b"></textarea><textarea id="c">가</textarea><textarea id="d"></textarea><input id="e"><div id="late">나중에 초점</div><div id="now">바로 초점</div>
+<script>
+  if (location.hash === '#attrs') for (const e of document.querySelectorAll('textarea, input')) for (const [k, v] of [['autocorrect', 'off'], ['spellcheck', 'false'], ['autocomplete', 'off'], ['autocapitalize', 'off'], ['writingsuggestions', 'false']]) e.setAttribute(k, v);
+  const $ = id => document.getElementById(id), fresh = () => { $('n')?.remove(); const t = document.createElement('textarea'); t.id = 'n'; document.body.append(t); return t; };
+  $('d').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('d').value = ''; } };
+  $('late').onpointerup = () => { const t = fresh(); setTimeout(() => t.focus()); }; $('now').onpointerup = () => fresh().focus();
+  // 입력 신호를 처리하는 동안 커서 자리를 한 번 움직였다 되돌린다
+  const again = () => { const t = document.activeElement; if (t.value === '') { t.value = ' '; t.value = ''; } else { const s = t.selectionStart, e = t.selectionEnd; t.setSelectionRange(s || e !== t.value.length ? 0 : 1, t.value.length); t.setSelectionRange(s, e); } };
+  addEventListener('keyup', e => { if (e.key === 'F24') again(); }, true);
+</script>

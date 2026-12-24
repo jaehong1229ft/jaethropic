@@ -15,10 +15,11 @@ static NSAttributedString *(*oSub)(id, SEL, NSRange, NSRange *); static NSAttrib
 static void (*oDown)(id, SEL, NSEvent *); static void nDown(id v, SEL c, NSEvent *e) { say([NSString stringWithFormat:@"글쇠%d{", e.keyCode]); oDown(v, c, e); say(@"}"); }
 static void (*oDo)(id, SEL, SEL); static void nDo(id v, SEL c, SEL s) { say([@"명령 " stringByAppendingString:NSStringFromSelector(s)]); oDo(v, c, s); }
 static id (*oCtx)(id, SEL); static id lastCtx; static id nCtx(id v, SEL c) { id r = oCtx(v, c); if (r != lastCtx) { lastCtx = r; say(r ? @"입력창구 있음" : @"입력창구 없음"); } return r; }
+static NSArray *(*oAttr)(id, SEL); static NSArray *nAttr(id v, SEL c) { NSArray *r = oAttr(v, c); const char *m = getenv("SPY_ATTR"); static int n; if (!n++) say([@"속성=" stringByAppendingString:[r componentsJoinedByString:@","]]); if (!m) return r; if (!strcmp(m, "none")) return @[]; NSMutableArray *k = [r mutableCopy]; for (NSString *x in r) if ([x containsString:@"Replacement"]) [k removeObject:x]; return k; }
 static IMP swap(Class k, SEL s, IMP n) { Method m = class_getInstanceMethod(k, s); if (!m) { say([@"없는 함수 " stringByAppendingString:NSStringFromSelector(s)]); return NULL; } return method_setImplementation(m, n); }
 __attribute__((constructor)) static void go(void) {
   const char *p = getenv("SPY_LOG"); Class k = NSClassFromString(@"RenderWidgetHostViewCocoa"); if (!p || !k) return; out = fopen(p, "a"); say(@"엿보기 시작");
   oIns = (void *)swap(k, @selector(insertText:replacementRange:), (IMP)nIns); oMark = (void *)swap(k, @selector(setMarkedText:selectedRange:replacementRange:), (IMP)nMark); oUn = (void *)swap(k, @selector(unmarkText), (IMP)nUn);
   oSel = (void *)swap(k, @selector(selectedRange), (IMP)nSel); oMr = (void *)swap(k, @selector(markedRange), (IMP)nMr); oHas = (void *)swap(k, @selector(hasMarkedText), (IMP)nHas); oSub = (void *)swap(k, @selector(attributedSubstringForProposedRange:actualRange:), (IMP)nSub);
-  oDown = (void *)swap(k, @selector(keyDown:), (IMP)nDown); oDo = (void *)swap(k, @selector(doCommandBySelector:), (IMP)nDo); oCtx = (void *)swap(k, @selector(inputContext), (IMP)nCtx);
+  oDown = (void *)swap(k, @selector(keyDown:), (IMP)nDown); oDo = (void *)swap(k, @selector(doCommandBySelector:), (IMP)nDo); oCtx = (void *)swap(k, @selector(inputContext), (IMP)nCtx); oAttr = (void *)swap(k, @selector(validAttributesForMarkedText), (IMP)nAttr);
 }

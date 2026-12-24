@@ -16,12 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          set +e
           GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh > /tmp/install.log 2>&1; tail -2 /tmp/install.log
           mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-*.zip /tmp/el; cd gyeop
           note() { printf '::notice title=%s::%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
           note 기계 "$(sysctl -n machdep.cpu.brand_string machdep.cpu.features machdep.cpu.leaf7_features 2>&1 | cut -c1-900; system_profiler SPDisplaysDataType 2>&1 | head -20; ls -l /tmp/el/Electron.app/Contents/Frameworks/Electron\ Framework.framework/Versions/A/Libraries)"
           try() { n="$1"; shift; ( /tmp/el/Electron.app/Contents/MacOS/Electron "$@" tests/run-engine.cjs > "/tmp/$n.log" 2>&1 & p=$!; for i in $(seq 1 150); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill $p 2>/dev/null; wait $p 2>/dev/null; echo "끝난 값 $?" >> "/tmp/$n.log" ); note "$n" "$(grep -E '통과,|✗|끝난 값' "/tmp/$n.log" | tail -n 8 | cut -c1-240; grep -iE 'angle|egl|gpu|webgl|vulkan' "/tmp/$n.log" | head -n 6 | cut -c1-420)"; }
+          try 메탈등급 --use-angle=metal --disable-angle-features=requireGpuFamily2
+          try 메탈등급가둠 --use-angle=metal --disable-angle-features=requireGpuFamily2 --disable-gpu-sandbox
           try 가둠풀기 --use-angle=swiftshader --disable-gpu-sandbox
           try 한과정 --use-angle=swiftshader --in-process-gpu
-          try 모두풀기 --use-angle=swiftshader --no-sandbox --disable-gpu-sandbox
-          try 웹지엘만 --use-gl=angle --use-angle=swiftshader-webgl --disable-gpu-sandbox
+          exit 0

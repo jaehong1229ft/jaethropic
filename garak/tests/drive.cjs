@@ -5,7 +5,7 @@
 //   GARAK_SHOTS     화면을 그림으로 남길 폴더
 const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
-const SLOW = +process.env.GARAK_SLOW || 1;      // 느린 곳(인텔용 앱을 로제타로 돌릴 때)에서는 기다리는 시간을 이만큼 늘린다
+const SLOW = +process.env.GARAK_SLOW || 1;      // 느린 곳(화면을 소프트웨어로 그리는 인텔 맥)에서는 기다리는 시간을 이만큼 늘린다
 
 /** Claude와 GPT는 이 컴퓨터 안의 가짜 서버가 대신한다(요금이 나가지 않는다) */
 async function driver() {

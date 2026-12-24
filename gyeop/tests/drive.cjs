@@ -4,6 +4,7 @@
 //   GYEOP_SHOTS     화면을 그림으로 남길 폴더
 const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
+const SLOW = +process.env.GYEOP_SLOW || 1;      // 느린 곳(인텔용 앱을 로제타로 돌릴 때)에서는 기다리는 시간을 이만큼 늘린다
 
 /** Claude와 GPT는 이 컴퓨터 안의 가짜 서버가 대신한다(요금이 나가지 않는다) */
 async function driver() {
@@ -16,8 +17,8 @@ async function driver() {
   };
   /** 창을 새로 열었을 때도 이어서 다룬다 */
   D.attach = async page => {
-    D.page = page; page.setDefaultTimeout(10000); page.on('pageerror', e => D.errors.push(e.stack)); page.on('console', m => { if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
-    await page.waitForFunction(() => window.gyeop?.ready, null, { timeout: 30000 });
+    D.page = page; page.setDefaultTimeout(10000 * SLOW); page.on('pageerror', e => D.errors.push(e.stack)); page.on('console', m => { if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
+    await page.waitForFunction(() => window.gyeop?.ready, null, { timeout: 30000 * SLOW });
   };
   const sleep = ms => new Promise(ok => setTimeout(ok, ms));
   /** 앱을 끄고, 완전히 끝날 때까지 기다린다 */
@@ -25,7 +26,7 @@ async function driver() {
   D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
-  D.wait = ms => D.page.waitForTimeout(ms); D.js = (f, a) => D.page.evaluate(f, a);
+  D.wait = ms => D.page.waitForTimeout(ms * SLOW); D.js = (f, a) => D.page.evaluate(f, a);
   D.run = (id, p = {}) => D.js(async ([id, p]) => { await gyeop.run(id, p, { raise: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
   D.shot = async n => { if (process.env.GYEOP_SHOTS) await D.page.screenshot({ path: path.join(process.env.GYEOP_SHOTS, n + '.png') }); };
   /** 문서 좌표를 창 좌표로 바꾼다 */
@@ -37,7 +38,7 @@ async function driver() {
   D.answer = (kind, list) => D.app.evaluate(({ dialog }, [kind, list]) => { if (kind === 'open') dialog.showOpenDialog = async () => ({ canceled: false, filePaths: list }); else dialog.showSaveDialog = async () => ({ canceled: false, filePath: list[0] }); }, [kind, list]);
   D.openFiles = async (...f) => { await D.answer('open', f); await D.run('file.open'); await D.wait(900); };
   D.talk = async (who, text) => { const p = D.page, n = await D.js(w => gyeop.talks[w].items.length, who); await p.locator('.cbox textarea').click(); await p.locator('.cbox textarea').fill(text); await p.keyboard.press('Enter'); await D.answered(who, n); };
-  D.answered = async (who, n) => { await D.page.waitForFunction(([w, n]) => !gyeop.talks[w].busy && gyeop.talks[w].items.length > n, [who, n], { timeout: 25000 }); await D.wait(200); };
+  D.answered = async (who, n) => { await D.page.waitForFunction(([w, n]) => !gyeop.talks[w].busy && gyeop.talks[w].items.length > n, [who, n], { timeout: 25000 * SLOW }); await D.wait(200); };
   /** 시험용 API 키를 넣고 두 AI를 API 방식으로 돌려 둔다 */
   D.keys = () => D.js(async () => { await gy.ai.ask('setKey', 'claude', 'sk-ant-test-0123456789'); await gy.ai.ask('setKey', 'gpt', 'sk-test-0123456789abcdef'); gyeop.setPref('ai', { ...gyeop.prefs.ai, mode: { claude: 'api', gpt: 'api' } }); });
   return D;

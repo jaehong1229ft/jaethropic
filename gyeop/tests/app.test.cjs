@@ -90,6 +90,12 @@ test('막대를 한 번 끌면 기록도 하나 남는다', async () => {
   await run('layer.adjust', { type: 'exposure' }); await wait(150); await pull('조정', '.props .sl [role=slider]'); assert.deepEqual(out, Object.fromEntries(Object.keys(out).map(k => [k, [2, true]])), '두 번 끌었으니 기록은 둘이다'); assert.equal(Object.keys(out).length, 5);
   await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
+test('메뉴가 마우스 아래에서 열려도 저절로 골라지지 않는다', async () => {
+  const p = D.page, m = p.mouse, mode = () => js(() => [gyeop.doc.active.mode, !!gyeop.doc.live]); await run('file.new', { w: 600, h: 400 }); await run('layer.shape', { kind: 'rect', x: 100, y: 100, w: 200, h: 200, fill: '#5b8def' }); await wait(150);
+  const b = await p.locator('.lp [aria-label^="혼합 모드"]').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await m.move(x, y); await m.down(); await m.up(); await wait(200); assert.equal(await p.locator('.menupop').count(), 1); assert.deepEqual(await mode(), ['normal', false], '움직이기 전에는 미리 보지 않는다');
+  await m.down({ clickCount: 2 }); await m.up({ clickCount: 2 }); await wait(150); assert.deepEqual(await mode(), ['normal', false], '두 번 눌러도 값이 그대로다'); await p.locator('.menupop .mi', { hasText: '곱하기' }).first().hover(); await wait(100); assert.deepEqual(await mode(), ['normal', true], '올려놓으면 미리 보고'); await key('Escape'); assert.deepEqual(await mode(), ['normal', false], 'esc로 되돌아온다');
+  await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
 test('메뉴를 자판만으로 쓴다', { skip: MAC && '맥에서는 화면 위 메뉴 막대를 쓴다' }, async () => {
   const p = D.page, on = async n => (await p.locator('.menupop').nth(n).locator('.mi.on .ml').allInnerTexts())[0], b = p.locator('[aria-label="메뉴"]').first(); await run('file.new', { w: 300, h: 200 }); await b.focus(); await p.keyboard.press('Enter'); await wait(150); for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowDown'); assert.equal(await on(0), '편집'); await p.keyboard.press('ArrowRight'); await wait(120);
   assert.ok(await p.locator('.menupop').nth(1).locator('.mi').first().isDisabled(), '되돌릴 것이 없다'); assert.ok(!(await p.locator('.menupop').nth(1).locator('.mi.on').isDisabled()), '쓸 수 없는 항목은 건너뛴다'); await p.keyboard.press('ArrowLeft'); await wait(80); assert.equal(await p.locator('.menupop').count(), 1); await key('Escape'); assert.equal(await js(() => document.activeElement.getAttribute('aria-label')), '메뉴', '연 단추로 돌아간다');

@@ -41,9 +41,11 @@ jobs:
       - name: 앱 시험
         run: |
           cd gyeop && set -o pipefail
-          node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
+          # 로제타로 돌리는 인텔용 앱은 열 배 넘게 느리다. 핵심 시험만 기다림을 늘려 돌린다
+          if [ "$GYEOP_ARCH" = x86_64 ]; then export GYEOP_SLOW=4; only=(--test-name-pattern='연습용 그림|붓으로|한글을 조합|선택하고|물체를|저장하고|PNG, JPEG|HEIC|사용자가|매크로|Claude와|단추에|메뉴 막대|갑자기|오류가 없었다'); fi
+          node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
-        if: always()
+        if: always() && matrix.chip != 'x86_64'
         timeout-minutes: 12
         run: |
           cd gyeop && set -o pipefail

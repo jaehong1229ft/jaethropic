@@ -28,19 +28,20 @@ export function popover(anchor, view, { side = 'down', cls = '', onClose, keep, 
 
 /** 메뉴. items: [{label, icon, key, on, off(비활성), check, sub, hover}, '-', …] */
 export function menu(anchor, items, o = {}) {
-  const list = () => items.filter(x => x && x !== '-' && !x.head); let i = list().findIndex(x => x.check), sub = null;
+  const list = () => items.filter(x => x && x !== '-' && !x.head); let i = list().findIndex(x => x.check), at = -1, sub = null;
   const fire = (x, p) => { if (x.off || x.sub) return; closePops(); x.on?.(); };
   const open = (x, el, first) => { sub = menu(el, typeof x.sub === 'function' ? x.sub() : x.sub, { side: 'right', gap: -2, first }); };
   // 자판: 위아래로 옮기고, 오른쪽이나 Return으로 하위 메뉴를 열고, 왼쪽으로 나온다. 쓸 수 없는 항목은 건너뛴다
-  const step = k => { const L = list(); if (i < 0) i = k > 0 ? -1 : 0; for (let n = 0; n < L.length; n++) { i = (i + k + L.length) % L.length; if (!L[i].off) break; } L[i]?.hover?.(); p.update(); p.el.querySelector('.mi.on')?.scrollIntoView({ block: 'nearest' }); };
+  const step = k => { const L = list(); at = -1; if (i < 0) i = k > 0 ? -1 : 0; for (let n = 0; n < L.length; n++) { i = (i + k + L.length) % L.length; if (!L[i].off) break; } L[i]?.hover?.(); p.update(); p.el.querySelector('.mi.on')?.scrollIntoView({ block: 'nearest' }); };
   const onkeydown = e => {
     const x = list()[i], k = e.key; if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter', ' '].includes(k)) return; e.preventDefault(); e.stopPropagation();
     if (k === 'ArrowDown' || k === 'ArrowUp') step(k === 'ArrowDown' ? 1 : -1); else if (k === 'ArrowLeft') { if (o.side === 'right') p.close(); } else if (x?.sub && !x.off) open(x, p.el.querySelectorAll('.mi')[i], true); else if (x && k !== 'ArrowRight') fire(x, p);
   };
   const p = popover(anchor, p => h('div.menu', { role: 'menu', tabIndex: -1, mount: el => setTimeout(() => { if (o.side !== 'right' || o.first) el.focus({ preventScroll: true }); if (o.first) step(1); }), onkeydown }, items.filter(Boolean).map((x, n) => x === '-' ? h('div.sep', { key: 's' + n }) : x.head ? h('div.mhead', { key: 'h' + n }, x.head) : h('button.mi', {
     key: 'm' + n, role: x.check != null ? 'menuitemradio' : 'menuitem', 'aria-checked': x.check != null ? String(!!x.check) : null, disabled: !!x.off, class: list()[i] === x ? 'on' : '', title: x.hint || '',
-    onpointerenter: e => { i = list().indexOf(x); p.update(); x.hover?.(); if (x.sub) open(x, e.currentTarget); else if (sub) { closePops(stack.indexOf(p) + 1); sub = null; } },
-    onclick: () => fire(x, p),
+    // 메뉴가 마우스 아래에서 열려도 움직이기 전에는 고르지 않는다. 두 번 누름의 둘째 누름이 엉뚱한 항목을 고르는 일도 막는다
+    onpointermove: e => { const k = list().indexOf(x); if (at === k) return; i = at = k; p.update(); x.hover?.(); if (x.sub) open(x, e.currentTarget); else if (sub) { closePops(stack.indexOf(p) + 1); sub = null; } },
+    onclick: e => { if (e.detail < 2) fire(x, p); },
   }, h('span.mk', x.check ? icon('check', 14) : x.icon ? icon(x.icon, 16) : x.dot ? h('i.dot', { style: { background: x.dot } }) : null), h('span.ml', x.label), x.key ? h('kbd', x.key) : null, x.sub ? icon('right', 14) : null))), { cls: 'menupop ' + (o.cls || ''), label: '메뉴', ...o });
   const on = p.el.querySelector('[aria-checked=true]'); if (on) on.scrollIntoView({ block: 'nearest' });
   return p;

@@ -35,7 +35,7 @@ async function first() {
 }
 /** 앱에 넣을 부품을 그대로 달고 잰다: 글마다 입력기가 처음 보는 앱을 켠다 */
 async function mend() {
-  const src = fs.readFileSync(path.join(T, '../app/ui/hangul.js'), 'utf8') + '\ninstallHangul({ nudge: () => window.nudge() }); window.moved = moved;';
+  const src = fs.readFileSync(path.join(__dirname, 'hangul.js'), 'utf8') + '\ninstallHangul({ nudge: () => window.nudge() }); window.moved = moved;';
   const start = async () => { const B = await open(VER.now); await B.p.exposeFunction('nudge', B.poke); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); const val = B.val; B.val = id => async () => { const raw = await val(id)(); await B.set(() => document.activeElement.blur()); const v = await val(id)(); return v === raw.normalize('NFC') ? v : `${v} (떠나기 전 ${raw})`; }; B.go = (name, w, id, ready, after) => trial(name, w, ready || B.at(id), B.val(id), B.dom, after); return B; };
   const one = async (name, w, id, ready) => { let B; try { B = await start(); await B.go('모으기 ' + name, w, id, ready?.(B)); } catch (e) { out.push([`멈춤 ${name}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); };
   for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자가', '15 4 40 13 40 15 40'], ['하나도', '5 40 1 40 14 4'], ['ㅋㅋ 그래', '6 6 49 15 46 3 31'], ['괜찮아요', '15 4 31 1 8 40 1 5 2 40 2 16'], ['의자가 많다', '2 46 37 13 40 15 40 49 0 40 1 5 14 40'], ['닭이 운다', '14 40 3 15 2 37 49 2 45 1 14 40'], ['한 글자 더', '5 40 1 49 15 46 3 13 40 49 14 38']]) await one(w[0], w, 'a');

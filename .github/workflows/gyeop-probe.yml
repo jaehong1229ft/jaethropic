@@ -13,7 +13,7 @@ jobs:
   probe:
     strategy:
       fail-fast: false
-      matrix: { os: [xcode-27, macos-26], order: [gyeop, others] }
+      matrix: { os: [xcode-27, macos-26], order: [bare, gyeop] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env: { GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop, NODE_PATH: /tmp/pw/node_modules }
@@ -22,4 +22,5 @@ jobs:
       - run: |
           mkdir -p /tmp/pw; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh > /tmp/install.log 2>&1 &
           (cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1); wait
-          node .github/probe/ime.cjs ${{ matrix.order }}
+          mkdir -p /tmp/bare; (cd /tmp/bare && unzip -q ~/Library/Caches/Gyeop/electron-*.zip)
+          BARE=/tmp/bare/Electron.app/Contents/MacOS/Electron node .github/probe/ime.cjs ${{ matrix.order }}

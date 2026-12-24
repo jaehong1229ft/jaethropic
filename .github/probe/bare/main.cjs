@@ -1,0 +1,1 @@
+const { app, BrowserWindow } = require('electron'); app.whenReady().then(() => { const w = new BrowserWindow({ width: 760, height: 640, webPreferences: { sandbox: true, spellcheck: false } }); w.loadFile(__dirname + '/index.html'); });

@@ -11,7 +11,7 @@ const KEY = 'madi-prefs', NONE = { v: 1, id: '', name: '', events: [], media: {}
 const PREFS = {
   still: 4, only: 'all', trans: 'dissolve', transDur: 1, skim: true, skimSound: false, snap: true, vol: 1, quality: 'best', caps: true, over: { title: false, action: false, grid: false },
   sidebar: true, sideTab: 'lib', browser: true, inspector: true, timeline: true, index: false, indexTab: 'clips', fx: '', meters: true, scope: '', sideW: 208, inW: 318, tlH: 372, brW: 0, chatW: 356, indexW: 250, fxW: 300,
-  film: 'film', thumbH: 84, thumbSec: 0, waves: true, sortBy: 'date', filter: 'keep', clipH: 82, clipMode: 2, names: true, inTab: 'video', ask: true, exp: {}, myFx: [], last: {},
+  film: 'film', thumbH: 84, thumbSec: 0, waves: true, sortBy: 'date', filter: 'keep', clipH: 82, clipMode: 2, names: true, inTab: {}, ask: true, exp: {}, myFx: [], last: {},
   ai: { mode: { claude: 'cli', gpt: 'cli' }, model: {}, effort: {}, ask: false, see: true },
 };
 export class App {

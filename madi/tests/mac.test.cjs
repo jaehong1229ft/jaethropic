@@ -1,0 +1,141 @@
+// 맥에서만 다르게 움직이는 곳을 진짜 키보드 신호, 진짜 한글 입력기, 맥에 든 영상 변환기와 목소리로 확인한다. app.test.cjs를 먼저 통과해야 한다.
+//
+//   준비   npm i -g playwright, 그리고 Xcode 명령줄 도구(swiftc). 앱을 install.sh로 먼저 설치한다.
+//          터미널에 '손쉬운 사용'과 '화면 기록' 권한이 있어야 키를 누르고 창을 찍을 수 있다.
+//   실행   MADI_APP=/Applications/Madi.app/Contents/MacOS/Madi NODE_PATH=$(npm root -g) node --test --test-concurrency=1 tests/mac.test.cjs
+//   주의   시험하는 동안 키보드와 마우스를 건드리지 않는다. 입력기가 바뀐다. 진짜 마이크는 시험하지 않는다(크롬의 가짜 마이크를 쓴다).
+//          받아쓰기 모델 약 163MB를 한 번 내려받는다. 마지막 시험은 앱을 평소처럼 켜므로 내 보관함에 시험용 영상이 하나 남는다.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync, spawnSync } = require('node:child_process');
+const { driver, MAC } = require('./drive.cjs'), M = require('./media.cjs');
+if (!MAC || !process.env.MADI_APP) { test('맥에서만 하는 시험', { skip: true }, () => {}); return; }
+
+const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-mac-'))), DATA = path.join(TMP, 'data'), HELP = path.join(TMP, 'help'), BUNDLE = process.env.MADI_APP.replace(/\/Contents\/MacOS\/.*$/, ''), at = n => path.join(TMP, n);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), facts = [], fact = (k, v) => { facts.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`); if (process.env.MADI_SHOTS) fs.writeFileSync(path.join(process.env.MADI_SHOTS, 'facts.txt'), facts.join('\n') + '\n'); };
+const osa = (...lines) => execFileSync('/usr/bin/osascript', lines.flatMap(l => ['-e', l]), { encoding: 'utf8', timeout: 45000 }).trim(), help = (...a) => { const r = spawnSync(HELP, a.map(String), { encoding: 'utf8', timeout: 45000 }); if (r.status) throw new Error(`도우미 ${a[0]}: ${r.stdout || r.stderr || r.signal}`); return r.stdout.trim(); };
+let D, film, sound; const js = (...a) => D.js(...a), SEC = 705600000;
+/** 앱을 맨 앞으로 부른다 */
+const front = async () => { await D.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0]?.focus(); }); await sleep(450); };
+/** 진짜 키보드 신호. 글쇠 번호 앞에 함께 누를 키를 붙인다: 'cmd shift 6' */
+const MOD = { cmd: 55, shift: 56, alt: 58, ctrl: 59 }, hit = async k => { const L = k.split(' ').map(x => MOD[x] ?? x); help('keys', [...L.map(x => x + '+'), ...L.reverse().map(x => x + '-')].join(' ')); await sleep(300); };
+const K = { a: 0, s: 1, d: 2, f: 3, h: 4, z: 6, x: 7, c: 8, v: 9, b: 11, q: 12, w: 13, e: 14, r: 15, t: 17, o: 31, i: 34, p: 35, l: 37, j: 38, k: 40, n: 45, m: 46, ',': 43, '[': 33, ']': 30, 9: 25, 0: 29, enter: 36, space: 49, del: 51, esc: 53, left: 123, right: 124, home: 115 }, tap = k => hit(k.split(' ').map(x => MOD[x] ? x : K[x]).join(' '));
+const dialogs = () => js(() => [...document.querySelectorAll('.dlgwrap')].map(d => d.textContent.slice(0, 60))), ids = () => js(() => app.L.all.filter(e => !e.owner).map(e => e.it.id)), now = () => js(() => app.now / 705600000), count = () => js(() => app.L.all.length);
+/** 새 프로젝트를 연다. 영상 클립을 차례로 놓아 둔다 */
+const fresh = async (...clips) => { for (let i = 0; i < 4 && (await dialogs()).length; i++) await D.key('Escape'); await js(() => { if (app.chatOpen) app.closeChat(); app.player.on && app.halt(); app.setPref('fx', ''); }); await D.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); for (const c of clips) await D.run('edit.append', { clips: [c] }); await js(() => { app.pick({ items: [], clips: [], range: null }); app.goto(0); app.tl?.fit(); app.setFocus('tl'); document.activeElement?.blur?.(); }); await sleep(250); };
+/** sec초 동안 재생하며 보인 프레임과 건너뛴 프레임을 센다 */
+const watch = async (sec, t = 0) => { await js(t => { app.goto(t); window.seen = []; window.unsee?.(); window.unsee = app.player.listen('time', m => seen.push([performance.now(), m.t / app.S.fd, m.drops])); return app.player.play({ t }); }, t); await sleep(sec * 1000); return js(() => { app.halt(); unsee(); const n = seen.length; return n < 2 ? { 초당: 0 } : { 초당: +((n - 1) / (seen[n - 1][0] - seen[0][0]) * 1000).toFixed(1), 건너뜀: seen[n - 1][2] }; }); };
+const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 240000 });
+
+test.before(async () => {
+  execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); [sound] = await D.media(M.wav(at('박자.wav'), M.beat(120, 6)));
+  const ms = await M.film(D, at('산책.mp4'), { sec: 4, w: 1280, h: 720, sound }); fact('720p 4초를 H.264로 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); [film] = await D.media(at('산책.mp4')); await front();
+}, { timeout: 420000 });
+test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); await D?.sweep(TMP); });
+
+test('파인더에서 켜도 Claude Code와 Codex를 찾는다', () => {
+  // 파인더에서 켠 앱은 터미널의 PATH를 모른다. 하나는 공식 설치 자리에, 하나는 .zshrc만 아는 자리에 두고 찾게 한다(빈 홈 폴더를 쓴다)
+  const home = at('home'), mine = path.join(home, '내 도구/bin'), put = (d, n, text) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, n), text, { mode: 0o755 }); return path.join(d, n); };
+  const claude = put(path.join(home, '.local/bin'), 'claude', '#!/bin/bash\n[ "$1" = auth ] && echo \'{"loggedIn":true,"subscriptionType":"pro"}\' || echo "9.8.7 (Claude Code)"\n'); put(mine, 'runner', '#!/bin/bash\necho "codex 1.2.3"\n'); const codex = put(mine, 'codex', '#!/usr/bin/env runner\n'); fs.writeFileSync(path.join(home, '.zshrc'), `export PATH="${mine}:$PATH"\n`);
+  const main = path.join(BUNDLE, 'Contents/Resources/app/main/ai/'), code = `const { find, quick } = require(${JSON.stringify(main + 'find.js')}), { ClaudeCli } = require(${JSON.stringify(main + 'claude-cli.js')}); (async () => { const c = await find('codex'); console.log(JSON.stringify([await ClaudeCli.status(), c, c && await quick(c, ['--version'])])); })()`;
+  const r = spawnSync(process.env.MADI_APP, ['-e', code], { encoding: 'utf8', timeout: 60000, env: { HOME: home, USER: os.userInfo().username, SHELL: '/bin/zsh', PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: os.tmpdir(), ELECTRON_RUN_AS_NODE: '1' } }), line = r.stdout.trim().split('\n').at(-1); fact('찾은 프로그램', line || r.stderr.slice(0, 300));
+  const [c, x, v] = JSON.parse(line); assert.deepEqual([c.found, c.file, c.version, c.signedIn, c.plan], [true, claude, '9.8.7', true, 'pro']); assert.equal(x, codex); assert.match(v.out, /codex 1\.2\.3/, JSON.stringify(v));
+});
+
+test('이 맥이 다루는 압축 방식', async () => {
+  const r = await js(async () => { const B = await import('/app/vendor/mediabunny.mjs'), o = { 화면장치: '' }; try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info'); o.화면장치 = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); } catch (e) { o.화면장치 = e.message; } for (const c of ['avc', 'hevc', 'av1']) for (const [w, h] of [[1920, 1080], [3840, 2160]]) o[`${c} ${h} 만들기`] = await B.canEncodeVideo(c, { width: w, height: h, bitrate: w * h * 6 }); o['aac 만들기'] = await B.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 256000 }); for (const [n, c] of [['hevc 8비트', 'hvc1.1.6.L153.B0'], ['hevc 10비트', 'hvc1.2.4.L153.B0'], ['prores', 'apch'], ['avc', 'avc1.640033']]) for (const hw of ['prefer-hardware', 'no-preference']) o[`${n} 읽기 ${hw === 'no-preference' ? '아무거나' : '전용 장치'}`] = await VideoDecoder.isConfigSupported({ codec: c, codedWidth: 1920, codedHeight: 1080, hardwareAcceleration: hw }).then(x => x.supported, () => false); return o; });
+  fact('압축 방식', r); assert.equal(r['avc 1080 만들기'], true); assert.equal(r['aac 만들기'], true, '맥에 든 AAC 압축기를 쓴다');
+});
+
+test('모든 형식으로 내보내고 다시 읽으면 같은 화면이다', async () => {
+  await fresh(film); await D.run('title.add', { kind: 'lower', text: '아침 산책', at: 1, dur: 2 }).catch(() => {}); const want = await M.pixels(D, .5), took = {}, off = {}, bad = [], base = M.mean(want);
+  for (const [fmt, ext] of [['h264', 'mp4'], ['hevc', 'mp4'], ['mov', 'mov'], ['prores', 'mov'], ['m4a', 'm4a'], ['mp3', 'mp3'], ['wav', 'wav']]) {
+    const f = at(`내보낸 ${fmt}.${ext}`); try { took[fmt] = +((await M.exportTo(D, f, { fmt })) / 1000).toFixed(1); } catch (e) { bad.push([fmt, e.message]); continue; } const [c] = await D.media(f), m = await js(c => { const m = app.lib.media[app.lib.clips[c].media]; return { sec: m.dur / 705600000, w: m.video?.w, h: m.video?.h, codec: m.video?.codec, a: m.audio?.codec, copy: !!m.proxy }; }, c); if (Math.abs(m.sec - 4) > .12) bad.push([fmt, '길이', m.sec]);
+    if (m.w) { if (m.w !== 1280 || m.h !== 720) bad.push([fmt, '크기', m.w, m.h]); const T = []; for (const t of [0, 1, 2.5, 3.9]) T.push(+M.whenIs(await M.pixels(D, t, { view: { id: c } }), 4).toFixed(3)); const p = await M.pixels(D, .5, { view: { id: c } }), q = M.mean(p); off[fmt] = [...T, 'dRGB ' + q.map((v, i) => (v - base[i]).toFixed(1)).join('/')]; [0, 1, 2.5, 3.9].forEach((t, i) => { if (Math.abs(T[i] - t) > .034) bad.push([fmt, '시각', t, T[i]]); }); if (q.some((v, i) => Math.abs(v - base[i]) > 4)) bad.push([fmt, '색', q.map(v => +v.toFixed(1)), base.map(v => +v.toFixed(1))]); } off[fmt + ' 정보'] = `${m.codec || ''} ${m.a || ''}${m.copy ? ' 읽을 사본을 만듦' : ''}`;
+  }
+  fact('내보내기에 걸린 시간(초)', took); fact('다시 읽은 화면', off); assert.deepEqual(bad, []);
+});
+
+test('맥이 만든 영상, 소리, 사진을 읽는다', async () => {
+  const src = at('내보낸 h264.mp4'), L = [], V = [['아이폰 HEVC.mov', 'PresetHEVCHighestQuality'], ['프로레스.mov', 'PresetAppleProRes422LPCM'], ['작은 영상.m4v', 'PresetAppleM4V480pSD']]; for (const [n, p] of V) { try { run('/usr/bin/avconvert', '--source', src, '--preset', p, '--output', at(n), '--replace'); L.push(at(n)); } catch (e) { fact('avconvert ' + p, String(e.stderr || e.message).trim().slice(-200)); } }
+  for (const [n, a] of [['애플 AAC.m4a', ['-f', 'm4af', '-d', 'aac']], ['무손실.m4a', ['-f', 'm4af', '-d', 'alac']], ['에이아이프.aiff', ['-f', 'AIFF', '-d', 'BEI16']], ['코어.caf', ['-f', 'caff', '-d', 'LEI24']]]) { run('/usr/bin/afconvert', ...a, at('박자.wav'), at(n)); L.push(at(n)); }
+  M.png(at('그림.png'), 640, 360, x => x < 320 ? [220, 120, 110, 255] : [110, 160, 220, 255]); for (const [n, f] of [['사진.heic', 'heic'], ['사진.tiff', 'tiff'], ['사진.jpg', 'jpeg']]) { run('/usr/bin/sips', '-s', 'format', f, at('그림.png'), '--out', at(n)); L.push(at(n)); }
+  const got = [], bad = []; for (const f of L) { const n = path.basename(f); try { const [c] = await D.media(f), m = await js(c => { const m = app.lib.media[app.lib.clips[c].media]; return { sec: +(m.dur / 705600000).toFixed(2), w: m.video?.w, codec: m.video?.codec || m.audio?.codec || '', kind: m.kind, copy: !!m.proxy }; }, c); got.push(`${n} ${m.kind} ${m.codec} ${m.sec}초${m.copy ? ' 사본' : ''}`); if (m.kind === 'video') { const t = M.whenIs(await M.pixels(D, 2, { view: { id: c } }), 4); if (!(Math.abs(t - 2) < .05)) bad.push([n, '2초 화면이 아님', t]); } else if (m.kind === 'audio') { if (Math.abs(m.sec - 6) > .12) bad.push([n, m.sec]); } else { const p = await M.pixels(D, 0, { view: { id: c } }); const i = (45 * 160 + 40) * 4, j = (45 * 160 + 120) * 4; if (!(p.d[i] > p.d[i + 2] && p.d[j] < p.d[j + 2])) bad.push([n, '색', p.d.slice(i, i + 3), p.d.slice(j, j + 3)]); } } catch (e) { bad.push([n, e.message.split('\n')[0]]); } }
+  fact('가져온 것', got); assert.ok(L.length >= 9, '만든 파일 ' + L.length); assert.deepEqual(bad, []);
+});
+
+test('진짜 키보드: 놓고, 자르고, 되돌린다', async () => {
+  await fresh(); await js(c => { app.pick({ clips: [c] }); app.setFocus('br'); }, film); await front(); await tap('e'); assert.equal(await count(), 1, 'E'); await js(c => { app.pick({ clips: [c] }); app.goto(705600000); }, film); await tap('q'); assert.equal(await count(), 2, 'Q'); await js(c => { app.pick({ clips: [c] }); app.goto(2 * 705600000); }, film); await tap('w'); assert.equal(await count(), 4, 'W는 클립 가운데에 끼워 넣는다');
+  await tap('cmd z'); assert.equal(await count(), 2, '⌘Z'); await tap('cmd shift z'); assert.equal(await count(), 4, '⇧⌘Z'); await tap('cmd z'); await tap('cmd z'); assert.equal(await count(), 1);
+  await js(() => { app.pick({ items: [], clips: [] }); app.setFocus('tl'); app.goto(2 * 705600000); }); await tap('cmd b'); assert.equal(await count(), 2, '⌘B'); const [, b] = await ids(); await js(b => app.pick({ items: [b] }), b); await tap('cmd t'); assert.ok(await js(() => app.L.all.some(e => e.it.tin || e.it.tout)), '⌘T 트랜지션'); await tap('cmd z'); await tap('ctrl t'); assert.equal(await js(() => app.L.all.filter(e => e.it.type === 'title').length), 1, '⌃T 타이틀'); await tap('cmd z'); await js(b => app.pick({ items: [b] }), b); await tap('del'); assert.equal(await count(), 1, '⌫');
+  const s = await js(() => app.prefs.snap); await tap('n'); assert.equal(await js(() => app.prefs.snap), !s, 'N'); await tap('n'); await tap('b'); assert.equal(await js(() => app.tool), 'blade', 'B'); await tap('a'); assert.equal(await js(() => app.tool), 'select', 'A'); help('keys', '15+'); await sleep(700); help('keys', '15-'); await sleep(250); assert.equal(await js(() => app.tool), 'select', 'R을 누르고 있던 동안만 범위 도구');
+});
+
+test('진짜 키보드: 재생과 창', async () => {
+  await fresh(film, film); await front(); await tap('space'); await sleep(1300); const t = await now(); await tap('space'); assert.equal(await js(() => !!app.player.on), false, '스페이스로 멈춘다'); assert.ok(t > .5 && t < 4, '재생한 자리 ' + t); fact('재생', { '1.3초 뒤 자리': +t.toFixed(2), '소리 장치': await js(() => { const c = app.player.ctx; return c ? [c.sampleRate, +(c.baseLatency * 1000).toFixed(1), +(c.outputLatency * 1000).toFixed(1)] : null; }) });
+  await tap('home'); assert.equal(await now(), 0, 'Home'); await tap('right'); await tap('right'); assert.ok(Math.abs(await now() - 2 / 30) < .001, '→'); await tap('l'); await tap('l'); assert.equal(await js(() => app.player.rate), 2, 'L 두 번은 두 배'); await tap('k'); assert.equal(await js(() => !!app.player.on), false, 'K');
+  await tap('i'); await tap('right'); await tap('right'); await tap('right'); await tap('o'); assert.ok(await js(() => { const r = app.sel.range; return r && r[1] > r[0]; }), 'I와 O'); await tap('alt x'); assert.equal(await js(() => app.sel.range), null, '⌥X');
+  await tap('cmd e'); assert.equal((await dialogs()).length, 1, '⌘E'); await tap('esc'); assert.equal((await dialogs()).length, 0); await tap('cmd ,'); assert.equal((await dialogs()).length, 1, '⌘,'); await tap('esc'); await tap('cmd shift p'); assert.ok(await js(() => !!document.querySelector('.pal')), '⇧⌘P'); await tap('esc'); for (const [k, w] of [['9', 'claude'], ['0', 'gpt']]) { await tap('cmd alt ' + k); assert.deepEqual(await js(() => [app.chatOpen, app.chatWho]), [true, w]); } await js(() => document.activeElement?.blur?.()); await tap('cmd alt 0'); assert.equal(await js(() => app.chatOpen), false);
+});
+
+test('재생 속도: 1080p와 4K, 겹친 화면과 효과', async () => {
+  const f4 = at('4K.mp4'), ms = await M.film(D, f4, { sec: 3, w: 3840, h: 2160, fmt: 'hevc' }).catch(async e => { fact('4K HEVC', e.message); return M.film(D, f4, { sec: 3, w: 3840, h: 2160 }); }); fact('4K 3초를 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); const [c4] = await D.media(f4), out = {}; await fresh(film, film); out['720p 한 겹'] = await watch(3);
+  await D.run('project.new', { name: '4K', w: 3840, h: 2160, fps: '30' }); await D.run('edit.append', { clips: [c4] }); out['4K 한 겹'] = await watch(2.5); const [a] = await ids(); await D.run('edit.connect', { clips: [c4], at: 0 }); const b = await js(() => app.L.all.find(e => e.owner).it.id); await D.run('pose.set', { items: [b], scale: 40, pos: [900, 500] }); await D.run('color.adjust', { items: [a], exp: 20, sat: 20 }); await D.run('fx.add', { items: [a], kind: 'gauss' }); out['4K 두 겹에 색과 흐림'] = await watch(2.5); fact('재생 프레임', out); assert.ok(out['720p 한 겹'].초당 > 20, JSON.stringify(out));
+});
+
+/** 두벌식으로 친 글쇠 번호 */
+const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 자막: '13 40 0 40 15' };
+const type = async s => { help('keys', (HAN[s] || s).split(' ').flatMap(k => [k + '+', k + '-']).join(' ')); await sleep(350); }, ENTER = '36', ESC = '53';
+const korean = async t => { let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); t.skip('한글 입력기를 켜지 못함'); return false; } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) { t.skip('한글 입력기를 고르지 못함'); return false; } t.after(() => help('input', 'com.apple.keylayout.ABC')); return true; };
+
+test('한글 입력기: 단축키, 이름, 타이틀, 채팅, 명령 찾기', async t => {
+  if (!await korean(t)) return; await fresh(film); await front(); await js(() => app.goto(705600000)); await type('11'); assert.equal(await js(() => app.tool), 'blade', '한글 상태의 B'); await type('0'); assert.equal(await js(() => app.tool), 'select', '한글 상태의 A'); await tap('cmd b'); assert.equal(await count(), 2, '한글 상태의 ⌘B');
+  // 앱을 처음 켜고 치는 첫 한글이다. 어긋나면 입력기가 보낸 것을 차례대로 남겨 원인을 찾는다
+  await js(() => { window.said = []; for (const k of ['keydown', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend']) addEventListener(k, e => said.push([k.replace('composition', 'c-'), e.key || e.data || '', e.inputType || '', e.target.value ?? '', e.target.selectionStart ?? ''].join('/')), { capture: true, passive: true }); });
+  const id = (await ids())[0], name = () => js(id => app.L.by.get(id).it.name, id), got = []; for (const w of ['한글', '안녕']) { await js(id => { app.pick({ items: [id] }); app.dlg('renameItem'); }, id); await sleep(350); await js(() => document.querySelector('.dlg input').select()); await type(w); await type(ENTER); await sleep(250); if ((await dialogs()).length) { await type(ENTER); await sleep(200); } got.push(await name()); } fact('클립 이름', got); if (got[0] !== '한글') (await js(() => said.join(' '))).match(/.{1,400}/gs).slice(0, 6).forEach((x, i) => fact('입력기가 보낸 것 ' + i, x));
+  const { item } = await D.run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await js(id => app.pick({ items: [id] }), item); await sleep(300); const area = D.page.locator('#insp textarea').first(); await area.click(); await js(() => document.activeElement.select()); await type('닭과 값'); await sleep(300); fact('타이틀 글', await js(id => app.L.by.get(id).it.p.t, item)); assert.equal(await js(id => app.L.by.get(id).it.p.t, item), '닭과 값', '치는 대로 화면에 나온다'); await js(() => document.activeElement?.blur?.());
+  await D.keys(); await js(() => app.chat('claude', true)); await D.until(() => app.talks.claude.ready); await D.wait(500); await front(); const box = D.page.locator('.cbox textarea'), sent = [], want = ['안녕', '한글', '안녕하세요 한글을 적습니다']; await box.click();
+  for (const w of want) { const n = await js(() => app.talks.claude.items.length); await type(w); fact('채팅 칸', await box.inputValue()); await type(ENTER); await D.answered('claude', n); sent.push(await js(n => app.talks.claude.items[n].text, n)); assert.equal(await box.inputValue(), '', '채팅 칸에 남은 글자'); } fact('보낸 말', sent); assert.deepEqual(sent, want); assert.deepEqual(got, ['한글', '안녕']);
+  await js(() => { app.closeChat(); document.activeElement?.blur?.(); }); await tap('cmd shift p'); await type('자막'); assert.equal(await js(() => document.querySelector('.palq input')?.value), '자막'); fact('자막으로 찾은 명령', await js(() => [...document.querySelectorAll('.pal .pl')].slice(0, 5).map(x => x.textContent))); await type(ESC); if (await js(() => !!document.querySelector('.pal'))) await type(ESC);
+});
+
+test('말을 받아써서 자막을 만든다(진짜 모델)', { timeout: 420000 }, async t => {
+  // 맥에 든 목소리로 말소리를 만들어 넣고, 나온 자막이 읽은 글과 얼마나 같은지 잰다. 사람이 말한 것보다 알아듣기 쉽다
+  const voices = execFileSync('/usr/bin/say', ['-v', '?'], { encoding: 'utf8' }), ko = /^Yuna/m.test(voices), text = ko ? ['오늘은 강가를 천천히 걸었습니다.', '날씨가 맑아서 사진을 많이 찍었습니다.', '저녁에는 따뜻한 국수를 먹었습니다.'] : ['Today I walked slowly by the river.', 'The weather was clear so I took many pictures.', 'In the evening I ate a warm bowl of noodles.']; run('/usr/bin/say', ...(ko ? ['-v', 'Yuna'] : []), '-r', '170', '-o', at('말.aiff'), text.join(' [[slnc 900]] ')); run('/usr/bin/afconvert', '-f', 'WAVE', '-d', 'LEI16@48000', '-c', '1', at('말.aiff'), at('말.wav')); if (fs.statSync(at('말.wav')).size < 3e5) { t.skip('이 맥에는 목소리가 없다'); return; }
+  const [c] = await D.media(at('말.wav')); await fresh(c); const t0 = Date.now(), ok = await js(async () => (await import('/app/speech.js')).getModel(app)); assert.ok(ok, '모델을 내려받는다'); const t1 = Date.now(); await D.run('auto.captions', { lang: ko ? 'ko' : 'en', chars: 18, lines: 1 }); const L = await js(() => app.L.all.filter(e => e.it.type === 'cap').map(e => [+(e.abs / 705600000).toFixed(2), +(e.end / 705600000).toFixed(2), e.it.text ?? e.it.p?.t ?? '']));
+  const bare = s => s.replace(/[\s.,?!]/g, '').toLowerCase(), a = bare(text.join('')), b = bare(L.map(x => x[2]).join('')); let row = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = next; } const wrong = row[b.length] / a.length;
+  fact('받아쓰기', { 목소리: ko ? 'Yuna' : '기본', 내려받기초: +((t1 - t0) / 1000).toFixed(1), 소리초: +(await js(() => app.end / 705600000)).toFixed(1), 받아쓰기초: +((Date.now() - t1) / 1000).toFixed(1), 틀린글자율: +wrong.toFixed(3) }); fact('자막', L); assert.ok(L.length >= 3, JSON.stringify(L)); assert.ok(wrong < .2, `틀린 글자 ${(wrong * 100).toFixed(0)}%`);
+});
+
+test('화면 읽기 기능이 단추 이름을 읽는다', async t => {
+  await fresh(film); await sleep(400); const pid = await D.app.evaluate(({ app }) => { app.setAccessibilitySupportEnabled(true); return process.pid; }); await sleep(1500); let r; try { r = help('names', pid); } catch (e) { fact('화면 읽기', e.message); t.skip('권한 없음'); return; }
+  const [n, L = ''] = r.split('\n'); fact('화면 읽기', n); fact('단추 이름', L.slice(0, 500)); assert.ok(+/단추 (\d+)/.exec(n)[1] > 40, n); assert.ok(L.includes('Claude') && L.includes('GPT'), L.slice(0, 300));
+});
+
+test('실제 창을 찍는다', async () => {
+  await fresh(film, film, film); const id = await ids(); await D.run('trans.add', { kind: 'dissolve', items: [id[1]], where: 'start', dur: .5 }); await D.run('title.add', { kind: 'lower', text: '아침 산책', at: 1, dur: 3 }); await D.run('edit.connect', { clips: [sound], at: 0, from: 0, to: 6, only: 'a' }); await js(() => { app.goto(2.2 * 705600000); app.tl.fit(); app.chat('claude', true); }); await sleep(1500); await front();
+  const w = await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMediaSourceId().split(':')[1]), f = path.join(process.env.MADI_SHOTS || TMP, 'window.png'); run('/usr/sbin/screencapture', '-x', '-o', '-l' + w, f); assert.ok(fs.statSync(f).size > 20000); await js(() => app.closeChat());
+});
+
+test('켜 둔 앱으로 영상과 보관함을 연다', async () => {
+  const copy = at('열어 볼 영상.mp4'), lib = at('다른 보관함.madi'); fs.copyFileSync(at('산책.mp4'), copy); run('/usr/bin/open', '-a', BUNDLE, copy); await D.until(() => Object.values(app.lib.media).some(m => m.name.normalize('NFC') === '열어 볼 영상.mp4'));
+  await js(() => app.doc && import('/app/files.js').then(f => f.flush(app))); const was = await js(() => app.doc.path); fs.cpSync(was, lib, { recursive: true }); const j = path.join(lib, 'library.json'), L = JSON.parse(fs.readFileSync(j, 'utf8')); L.events[0].name = '다른 이벤트'; fs.writeFileSync(j, JSON.stringify(L)); run('/usr/bin/open', '-a', BUNDLE, lib); await D.until(() => app.lib.events[0].name === '다른 이벤트'); assert.match(await js(() => app.doc.path.normalize('NFC')), /다른 보관함\.madi$/); await js(p => import('/app/files.js').then(f => f.openLibrary(app, p)), was); await D.until(p => app.doc.path === p, was);
+});
+
+test('창을 닫아도 앱은 남고, 메뉴로 다시 연다', async () => {
+  await fresh(film); await D.run('project.set', { name: '닫기 직전 이름' }); const n = await count(); await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); for (let i = 0; i < 20 && await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length); i++) await sleep(250); assert.equal(await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 0, '창이 닫히고 앱은 남는다');
+  const pid = await D.app.evaluate(() => process.pid), next = D.app.waitForEvent('window', { timeout: 20000 }); osa(`tell application "System Events" to tell (first process whose unix id is ${pid})`, 'set frontmost to true', 'set L to name of every menu item of menu 1 of menu bar item "파일" of menu bar 1', 'click menu item 1 of menu 1 of menu bar item "파일" of menu bar 1', 'end tell'); await D.attach(await next); await sleep(900); const d = await dialogs(); assert.equal(d.length, 1, JSON.stringify(d)); await D.key('Escape'); assert.equal(await js(() => Object.values(app.lib.projects).some(p => p.name === '닫기 직전 이름')), true, '닫기 직전에 고친 것도 남는다'); void n;
+  fact('메뉴', osa(`tell application "System Events" to tell (first process whose unix id is ${pid})`, 'set frontmost to true', 'get name of every menu bar item of menu bar 1', 'end tell'));
+});
+
+test('고치자마자 ⌘Q를 눌러도 저장된다. API 키는 암호로 남는다', async () => {
+  await js(() => md.ai.ask('setKey', 'claude', 'sk-ant-test-0123456789')); const f = path.join(DATA, 'ai', 'keys.json'), raw = fs.readFileSync(f, 'utf8'); assert.ok(!raw.includes('sk-ant') && !raw.includes('6789'), '키가 그대로 적혀 있다'); assert.equal(fs.statSync(f).mode & 0o77, 0);
+  await fresh(film); const lib = await js(() => app.doc.path); await front(); const gone = new Promise(ok => D.app.process().once('exit', ok)); await D.run('project.set', { name: '끄기 직전 이름' }); help('keys', '55+ 12+ 12- 55-'); await Promise.race([gone, sleep(12000)]); assert.notEqual(D.app.process().exitCode, null, '⌘Q로 꺼진다'); assert.ok(Object.values(JSON.parse(fs.readFileSync(path.join(lib, 'library.json'), 'utf8')).projects).some(p => p.name === '끄기 직전 이름'));
+  await sleep(800); await D.launch(DATA); const key = () => js(async () => (await md.ai.ask('status', 'claude')).key); assert.equal(await key(), '저장됨', '상태만 볼 때는 키를 풀지 않는다'); await js(() => md.ai.ask('models', 'claude', 'api')); fact('다시 켠 뒤 키', await key()); assert.equal(await key(), '…6789'); assert.ok(await js(() => Object.values(app.lib.projects).some(p => p.name === '끄기 직전 이름')));
+});
+
+test('쓰는 동안 오류가 없었다', () => { assert.deepEqual(D.errors, []); });
+
+test('앱이 꺼져 있을 때 영상으로 켠다(평소 모드)', async () => {
+  const f = at('산책.mp4'), lib = path.join(os.homedir(), 'Movies/마디 보관함.madi/library.json'); await D.quit(); await sleep(1500); run('/usr/bin/open', '-a', BUNDLE, f); let ok = false; for (let i = 0; i < 40 && !ok; i++) { await sleep(500); try { ok = fs.readFileSync(lib, 'utf8').normalize('NFC').includes('산책.mp4'); } catch { /* 아직 */ } }
+  if (process.env.MADI_SHOTS) run('/usr/sbin/screencapture', '-x', path.join(process.env.MADI_SHOTS, 'screen.png'));
+  const again = spawnSync('/bin/bash', [path.join(__dirname, '../install.sh')], { encoding: 'utf8', env: { ...process.env, MADI_NO_OPEN: '1' } }); assert.equal(again.status, 1, '켜져 있을 때는 다시 설치하지 않는다'); assert.match(again.stderr, /마디가 켜져 있습니다/); osa('tell application id "local.madi.app" to quit'); await sleep(2500); const left = spawnSync('/usr/bin/pgrep', ['-f', 'Madi.app/Contents/MacOS/Madi'], { encoding: 'utf8' }).stdout.trim(); assert.ok(ok, '보관함에 들어가지 않았다'); assert.equal(left, '', '끝내기가 안 됐다');
+});

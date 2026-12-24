@@ -27,6 +27,8 @@ async function driver() {
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
   D.wait = ms => D.page.waitForTimeout(ms * SLOW); D.js = (f, a) => D.page.evaluate(f, a);
+  /** 조건이 맞을 때까지 기다린다. 얼마나 걸릴지 모르는 일에는 wait 대신 이것을 쓴다 */
+  D.until = (f, a = null, ms = 20000) => D.page.waitForFunction(f, a, { timeout: ms * SLOW });
   D.run = (id, p = {}) => D.js(async ([id, p]) => { await gyeop.run(id, p, { raise: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
   D.shot = async n => { if (process.env.GYEOP_SHOTS) await D.page.screenshot({ path: path.join(process.env.GYEOP_SHOTS, n + '.png') }); };
   /** 문서 좌표를 창 좌표로 바꾼다 */

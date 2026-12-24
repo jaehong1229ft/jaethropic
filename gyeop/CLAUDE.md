@@ -43,6 +43,16 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 - 시험의 Claude와 GPT는 가짜 서버다. 실제 계정으로는 확인하지 못했다.
 - 화면을 고쳤으면 밝은·어두운 테마와 가장 작은 창(960×620)을 눈으로 본다.
 
+## 새 판 보내기
+
+저장소 맨 위에서 아래 줄로 묶어 사용자에게 보낸다. 사용자는 압축을 풀고 `bash ~/Downloads/gyeop/install.sh`를 다시 실행한다. 설정과 작업 파일은 남는다.
+
+```bash
+git archive --prefix=gyeop/ -o gyeop.zip HEAD:gyeop
+```
+
+로고, 글꼴, 인식 모델이 빠져 있어도 된다. 로고는 이미 설치된 겹에서 물려받고, 나머지는 `install.sh`가 받는다.
+
 ## 정해진 디자인
 
 - 차가운 회색 바탕, 얇은 선, 무광. 전통풍, 장난감 같은 모양은 사용자가 싫어한다.

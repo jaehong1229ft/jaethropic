@@ -10,7 +10,8 @@ export function flux(x, sr, hop = 480, N = 1024) {
 }
 /** 타격이 시작하는 자리(초). sens 0~100 */
 export function onsets(x, sr, sens = 50) {
-  const hop = 240, f = flux(x, sr, hop), out = [], W = 30; let last = -99, max = 0; for (const v of f) max = Math.max(max, v); const th = max * (.32 - sens / 100 * .29); let sum = 0; const Q = []; for (let i = 1; i < f.length - 1; i++) { Q.push(f[i]); sum += f[i]; if (Q.length > W) sum -= Q.shift(); if (f[i] > th && f[i] > sum / Q.length * 1.6 && f[i] >= f[i - 1] && f[i] > f[i + 1] && i - last > 10) { last = i; let p = i * hop + 200, e = 0; const a = Math.max(0, p - 1400), S = 48; let top = 0; for (let j = a; j < Math.min(x.length, p + 480); j++) top = Math.max(top, Math.abs(x[j])); let q = a; for (let j = a; j < p + 480 && j < x.length; j++) if (Math.abs(x[j]) > top * .18) { q = j; break; } while (q > a && Math.abs(x[q]) > top * .02) q--; out.push(q / sr); } } return out.filter((t, i) => !i || t - out[i - 1] > .03);
+  const hop = 240, f = flux(x, sr, hop), out = [], W = 30; let last = -99, max = 0, loud = 0, head = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > loud) loud = v; if (i < sr * .012 && v > head) head = v; } if (head > .01 && head > loud * .18) { out.push(0); last = 0; } // 맨 처음부터 소리가 나면 그것도 타격이다
+  for (const v of f) max = Math.max(max, v); const th = max * (.32 - sens / 100 * .29); let sum = 0; const Q = []; for (let i = 1; i < f.length - 1; i++) { Q.push(f[i]); sum += f[i]; if (Q.length > W) sum -= Q.shift(); if (f[i] > th && f[i] > sum / Q.length * 1.6 && f[i] >= f[i - 1] && f[i] > f[i + 1] && i - last > 10) { last = i; let p = i * hop + 200, e = 0; const a = Math.max(0, p - 1400), S = 48; let top = 0; for (let j = a; j < Math.min(x.length, p + 480); j++) top = Math.max(top, Math.abs(x[j])); let q = a; for (let j = a; j < p + 480 && j < x.length; j++) if (Math.abs(x[j]) > top * .18) { q = j; break; } while (q > a && Math.abs(x[q]) > top * .02) q--; out.push(q / sr); } } return out.filter((t, i) => !i || t - out[i - 1] > .03);
 }
 /** 빠르기와 첫 박 자리 */
 export function tempo(x, sr, lo = 60, hi = 200) {
@@ -42,3 +43,18 @@ export function notes({ hop, f, e }) { const out = []; let a = -1, gap = 0, med 
 export function loudness(ch, sr) { const l = new Loudness(sr); l.run(ch[0], ch[1] || ch[0], ch[0].length); return { lufs: l.whole(), short: l.s, peak: l.peak }; }
 /** 저음, 중음, 고음의 비율과 폭(AI가 소리를 글로 읽을 때 쓴다) */
 export function balance(ch, sr) { const N = 8192, F = new FFT(N), w = hann(N), re = new Float32Array(N), im = new Float32Array(N), B = [[20, 60], [60, 120], [120, 250], [250, 500], [500, 2000], [2000, 4000], [4000, 8000], [8000, 16000]], s = new Float64Array(8), L = ch[0], R = ch[1] || L; let n = 0; const st = Math.max(N, Math.floor(L.length / 400)); let a = 0, b = 0, c = 0; for (let at = 0; at + N < L.length; at += st) { for (let i = 0; i < N; i++) { re[i] = (L[at + i] + R[at + i]) * .5 * w[i]; im[i] = 0; a += L[at + i] ** 2; b += R[at + i] ** 2; c += L[at + i] * R[at + i]; } F.run(re, im); for (let k = 1; k < N / 2; k++) { const f = k * sr / N, i = B.findIndex(([x, y]) => f >= x && f < y); if (i >= 0) s[i] += re[k] ** 2 + im[k] ** 2; } n++; } const t = s.reduce((x, y) => x + y, 0) || 1; return { bands: B.map(([x, y], i) => ({ from: x, to: y, db: Math.round(100 * Math.log10(s[i] / t + 1e-9)) / 10 })), corr: a && b ? Math.round(c / Math.sqrt(a * b) * 100) / 100 : 1 }; }
+
+/* ───────── 타격이 어떤 북인지 ───────── */
+/**
+ * 타격마다 앞 90밀리초를 음높이별로 나눠(FFT) 킥 36, 스네어 38, 하이햇 42로 가른다.
+ *   킥      낮은 소리(300Hz 아래)가 크고, 지직거리는 소리(1~8kHz)가 그보다 훨씬 작다
+ *   스네어  지직거리는 소리가 크다
+ *   하이햇  8kHz 위의 몫이 크고 전체는 작다
+ * 킥과 하이햇이 같이 나면 둘 다 적는다. 톰이나 심벌은 셋 중 가장 비슷한 것이 된다.
+ */
+export function drums(x, sr, sens = 50) {
+  const N = 8192, F = new FFT(N), re = new Float32Array(N), im = new Float32Array(N), n = Math.min(N, Math.round(sr * .09)), hz = sr / N, bands = (i0, up) => { re.fill(0); im.fill(0); for (let i = 0; i < n; i++) re[i] = (x[i0 + i] || 0) * (up ? Math.sin(i / n * Math.PI / 2) : Math.cos(i / n * Math.PI / 2)); F.run(re, im); const o = [0, 0, 0, 0]; for (let k = Math.ceil(30 / hz); k < N / 2; k++) { const e = re[k] * re[k] + im[k] * im[k], f = k * hz; if (f < 110) o[0] += e; if (f < 300) o[1] += e; else if (f > 8000) o[3] += e; else if (f > 1000) o[2] += e; } return o; };
+  // 앞 타격의 꼬리(808 킥처럼 길게 남는 저음)를 새 타격으로 잘못 세지 않게, 바로 앞에서 나던 만큼을 뺀다
+  const H = onsets(x, sr, sens).map(t => { const i0 = Math.max(0, Math.round((t - .003) * sr)), a = bands(i0), b = bands(i0 - n, true); let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(x[i0 + i] || 0)); const [sub, lo, mid, hi] = a.map((v, k) => Math.max(v * .02, v - b[k] * 1.1)); return { t, pk, sub, lo, mid, hi }; }), top = k => Math.max(1e-9, ...H.map(h => h[k])), L = top('lo'), M = top('mid'), U = top('hi'), T = Math.max(1e-9, ...H.map(h => h.lo + h.mid + h.hi)), out = [];
+  for (const h of H) { const v = Math.max(20, Math.min(127, Math.round(30 + h.pk * 110))), kick = h.lo > L * .06 && ((h.lo > h.mid * 14 && h.sub > h.lo * .03) || (h.sub > h.lo * .4 && h.lo > h.mid * 1.5)), snare = !kick && (h.mid > M * .06 || h.lo > L * .1) && h.mid > h.hi * .35 && h.lo + h.mid + h.hi > T * .012; if (kick || snare) out.push({ t: h.t, p: kick ? 36 : 38, v }); if ((!kick && !snare) || (kick && h.hi > U * .02)) out.push({ t: h.t, p: 42, v: kick ? Math.round(v * .7) : v }); } return out;
+}

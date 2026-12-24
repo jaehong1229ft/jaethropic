@@ -29,7 +29,7 @@ const RULES = who => `너는 음악 작업실 앱 "가락" 안에서 사용자�
 3. 믹스나 소리를 바꿨으면 listen으로 재서 확인한다. 음만 바꿨으면 get_project로 확인한다.
 
 # 자리와 길이
-- 자리와 길이의 단위는 박(4분음표 1개 = 1)이다. 곡의 처음이 0이다. 글로 "5:1"이라고 쓰면 5마디 1박, "4마디"라고 쓰면 네 마디 길이다. 4/4박자에서 5마디 1박은 16박이다.
+- 자리와 길이의 단위는 박(4분음표 1개 = 1)이다. 곡의 처음이 0이다. 글로 "5:1"이나 "5"라고 쓰면 5마디 1박, "4마디"라고 쓰면 네 마디 길이다. 4/4박자에서 5마디 1박은 16박이다.
 - 음의 자리는 조각의 처음에서부터 잰다. 음높이는 "C3"(가운데 도 = 60)이나 숫자로 쓴다. 옥타브는 C3 = 60이 기준이다. 세기는 1~127이다.
 - track과 region에는 번호나 이름을 쓴다. 비우면 사용자가 고른 것이 대상이 되므로, 확실할 때만 비운다.
 
@@ -68,11 +68,11 @@ export function manual(who) {
 }
 
 /* ---------- 도구 ---------- */
-const N = d => ({ type: 'number', description: d }), S = d => ({ type: 'string', description: d }), O = (properties, required, extra) => ({ type: 'object', properties, ...(required ? { required } : {}), ...extra });
+const N = d => ({ type: 'number', description: d }), S = d => ({ type: 'string', description: d }), A = d => ({ type: ['string', 'number'], description: d }), O = (properties, required, extra) => ({ type: 'object', properties, ...(required ? { required } : {}), ...extra });
 export const TOOLS = [
-  { name: 'get_project', title: '곡 살펴보기', readOnly: true, description: '곡의 빠르기, 조, 화음, 트랙, 조각, 효과를 글로 돌려준다. region을 주면 그 조각의 음을 하나하나, track을 주면 그 트랙의 악기와 효과 값을 모두 보여 준다.', schema: O({ region: S('조각 번호나 이름'), track: S('트랙 번호나 이름'), from: S('region과 함께: 이 자리부터. 예: "9:1"'), to: S('이 자리까지') }) },
+  { name: 'get_project', title: '곡 살펴보기', readOnly: true, description: '곡의 빠르기, 조, 화음, 트랙, 조각, 효과를 글로 돌려준다. region을 주면 그 조각의 음을 하나하나, track을 주면 그 트랙의 악기와 효과 값을 모두 보여 준다.', schema: O({ region: S('조각 번호나 이름'), track: S('트랙 번호나 이름'), from: A('region과 함께: 이 자리부터. 예: "9:1"'), to: A('이 자리까지') }) },
   { name: 'edit', title: '편집', description: '편집 명령을 차례로 실행한다. 하나가 실패하면 거기서 멈추고, 앞에서 한 것은 남는다. 쓸 수 있는 명령과 값은 시스템 안내에 모두 있다. 앞 명령이 만든 트랙이나 조각은 "$1", "$2"로 가리킨다. 예: {"commands":[{"id":"track.new","params":{"patch":"손가락 베이스"}},{"id":"midi.write","params":{"track":"$1","at":"1:1","notes":[["C1",0,1,100],["G1",2,1,90]]}}],"note":"베이스 넣기"}', schema: O({ commands: { type: 'array', minItems: 1, maxItems: 40, items: O({ id: S('명령 번호. 예: midi.write'), params: { type: 'object', description: '명령에 넘길 값' } }, ['id']) }, note: S('사용자에게 보일 이 작업의 이름. 열 글자 안팎의 한국어') }, ['commands']) },
-  { name: 'listen', title: '소리 재기', readOnly: true, description: '곡의 한 구간을 끝까지 계산해 크기(LUFS), 가장 큰 곳, 음역마다의 양, 트랙마다의 크기와 음역, 마디마다의 흐름을 숫자로 돌려준다. 파형과 시간-높낮이 그림도 함께 온다. 믹스를 고치기 전과 뒤에 견주어 본다. 너는 소리를 직접 들을 수 없다.', schema: O({ from: S('시작 자리. 예: "9:1". 비우면 처음'), to: S('끝 자리. 비우면 곡 끝(from을 주었으면 8마디)'), tracks: { type: 'array', items: { type: 'string' }, description: '이 트랙들만 울려서 잰다' }, picture: { type: 'boolean', description: '그림도 받을지. 기본 true' } }) },
+  { name: 'listen', title: '소리 재기', readOnly: true, description: '곡의 한 구간을 끝까지 계산해 크기(LUFS), 가장 큰 곳, 음역마다의 양, 트랙마다의 크기와 음역, 마디마다의 흐름을 숫자로 돌려준다. 파형과 시간-높낮이 그림도 함께 온다. 믹스를 고치기 전과 뒤에 견주어 본다. 너는 소리를 직접 들을 수 없다.', schema: O({ from: A('시작 자리. 예: "9:1". 비우면 처음'), to: A('끝 자리. 비우면 곡 끝(from을 주었으면 8마디)'), tracks: { type: 'array', items: { type: 'string' }, description: '이 트랙들만 울려서 잰다' }, picture: { type: 'boolean', description: '그림도 받을지. 기본 true' } }) },
   { name: 'see_screen', title: '창 보기', screen: true, readOnly: true, description: '이 앱의 창을 그림으로 본다. 단추 자리와 열린 창을 확인할 때 쓴다. 곡의 내용은 get_project가 정확하다. 그림의 1픽셀이 use_screen 좌표의 1이다.', schema: O({ zoom: { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4, description: '크게 볼 부분 [x0,y0,x1,y1] (창 그림 좌표)' } }) },
   { name: 'use_screen', title: '창에서 직접 하기', screen: true, description: '이 앱의 창 안에서 마우스와 키보드를 쓴다. 동작을 차례로 하고 마지막 창 그림을 돌려준다. 좌표는 see_screen 그림의 픽셀이다. edit로 되는 일에는 쓰지 않는다.', schema: O({ actions: { type: 'array', minItems: 1, maxItems: 20, items: O({ type: { type: 'string', enum: ['click', 'move', 'down', 'up', 'drag', 'scroll', 'type', 'key', 'hold', 'wait', 'screenshot'] }, x: N('가로'), y: N('세로'), button: { type: 'string', enum: ['left', 'right', 'middle'] }, count: { type: 'integer', description: '2면 두 번 누르기' }, keys: { type: 'array', items: { type: 'string' }, description: '함께 누를 키. 예: ["shift"]' }, path: { type: 'array', description: 'drag의 길 [[x,y],…]' }, dx: N('scroll 가로'), dy: N('scroll 세로. 양수면 아래로'), text: S('type에 넣을 글'), key: S('누를 키. 예: "cmd+z", "Return"'), sec: N('hold와 wait의 초') }, ['type']) } }, ['actions']) },
 ];

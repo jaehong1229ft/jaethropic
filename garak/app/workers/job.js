@@ -15,7 +15,7 @@ const DO = {
   },
   analyze({ ch, what, o }) {
     const m = A.mono(ch); switch (what) {
-      case 'tempo': return A.tempo(m, SR); case 'key': return A.key(m, SR); case 'chords': return A.chords(m, SR, o.seg || .5, o.start || 0); case 'onsets': return A.onsets(m, SR, o.sens ?? 50);
+      case 'tempo': return A.tempo(m, SR); case 'key': return A.key(m, SR); case 'chords': return A.chords(m, SR, o.seg || .5, o.start || 0); case 'onsets': return A.onsets(m, SR, o.sens ?? 50); case 'drums': return A.drums(m, SR, o.sens ?? 50);
       case 'notes': { const c = A.pitch(m, SR); return { notes: A.notes(c), hop: c.hop, f: c.f }; } case 'loud': return { ...A.loudness(ch, SR), ...A.balance(ch, SR) };
     } throw new Error('모르는 분석');
   },

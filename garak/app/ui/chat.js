@@ -38,12 +38,12 @@ function values({ id, p }) {
 }
 const STATE = p => { const n = p.lines.length; return { run: n > 1 ? `${p.lines.filter(l => l.ok).length}/${n}` : '하는 중', wait: '손을 떼길 기다리는 중', ask: '허락이 필요합니다', no: '하지 않음', stop: '멈춤', fail: '실패' }[p.state] || (n > 1 ? `${n}가지` : ''); };
 const answers = (t, p, yes) => h('div.askb', h('button.btn.sm.pri', { onclick: () => p.answer?.(true) }, yes), h('button.btn.sm', { onclick: () => p.answer?.(false) }, '하지 않기'));
-/** 명령 하나가 종이 한 장이다. 접으면 쌓이고, 펼치면 한 장씩 제 줄 옆에 놓인다 */
+/** 명령 하나가 조각 하나다. 접으면 한 줄로 이어지고, 펼치면 제 줄 옆에 놓인다 */
 function act(app, t, p) {
   if (p.tool === 'confirm') return h('div.act.confirm', { key: p.key, class: p.state }, h('div.asay', h('b', p.note), h('p', p.say || '')), p.state === 'ask' ? answers(t, p, '허락') : h('p.faint', p.state === 'ok' ? '허락함' : '하지 않음'));
   const open = p.open ?? p.state === 'ask', L = p.lines, bad = p.err || L.find(l => l.err)?.err, live = ['run', 'wait'].includes(p.state);
   return h('div.act', { key: p.key, class: [p.state, open ? 'open' : ''].join(' ') },
-    h('span.stk', { 'aria-hidden': 'true' }, (L.length ? L : [{}]).map((l, i, A) => h('i', { key: 's' + i, class: l.err ? 'bad' : l.ok || p.state === 'ok' ? '' : l.on || (live && !L.length) ? 'on' : 'todo', style: { '--i': i, '--c': Math.min(i, 4), '--n': Math.min(A.length - 1, 4) } }))),
+    h('span.stk', { 'aria-hidden': 'true' }, (L.length ? L : [{}]).map((l, i, A) => h('i', { key: 's' + i, class: l.err ? 'bad' : l.ok || p.state === 'ok' ? '' : l.on || (live && !L.length) ? 'on' : 'todo', style: { '--i': i, '--n': A.length } }))),
     h('button.ah', { 'aria-expanded': String(!!open), onclick: () => { p.open = !open; t.draw(); } }, h('b', p.note), h('span', STATE(p)), icon('down', 13)),
     open && L.length ? h('div.aclist', L.map((l, i) => h('div.acline', { key: 'l' + i, class: l.err ? 'bad' : l.ok || p.state === 'ok' ? '' : 'todo', title: l.r || '' }, h('span', l.name), h('small', values(l))))) : null,
     bad ? h('p.aerr.sel', { title: bad }, L.length || p.tool !== 'edit' ? String(bad).split('\n')[0] : '명령을 잘못 적어 실행하지 않았습니다. 고쳐서 다시 할 수 있습니다.') : null, open && p.pic ? h('figure', h('img', { src: p.pic, alt: 'AI가 받은 결과 그림' }), h('figcaption', `${NAME[t.who]}가 받은 그림`)) : null,

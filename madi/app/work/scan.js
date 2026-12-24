@@ -67,7 +67,7 @@ const JOBS = {
 self.onmessage = async e => {
   const m = e.data; switch (m.type) {
     case 'lib': { const old = lib; lib = patch(lib, m.d); for (const id in old.media) { const a = old.media[id], b = lib.media[id]; if (a !== b && (!b || a.path !== b.path || a.proxy !== b.proxy || a.gone !== b.gone)) { dropFile(a.proxy || a.path); const t = tubes.get(a.proxy || a.path); if (t && !using.has(a.proxy || a.path)) { t.f.close(); tubes.delete(a.proxy || a.path); } } } break; }
-    case 'thumbs': for (const j of jobs.values()) j.late = 1; for (const j of m.list) { jobs.delete(j.k); jobs.set(j.k, j); } while (runs < Math.min(2, jobs.size)) pump(); break; case 'forget': for (const k of m.list) jobs.delete(k); break; case 'shot': shot(m); break; case 'stop': stop.add(m.id); break;
+    case 'thumbs': for (const j of jobs.values()) j.late = 1; for (const j of m.list) { jobs.delete(j.k); jobs.set(j.k, j); } for (let n = Math.min(2, jobs.size) - runs; n > 0; n--) pump(); break; case 'forget': for (const k of m.list) jobs.delete(k); break; case 'shot': shot(m); break; case 'stop': stop.add(m.id); break;
     case 'fonts': for (const f of m.list) { const x = new FontFace(f.name, `url(${f.url})`, f.o || {}); await x.load().then(() => self.fonts.add(x), () => {}); } if (R) R.fonts++; break;
     case 'job': try { const r = await JOBS[m.what](m); post('done', { id: m.id, r }, r?.buf ? [r.buf] : []); } catch (x) { if (!x.halt) console.error(m.what, x); post('done', { id: m.id, error: x.halt ? 'halt' : x.message, gone: x.gone }); } finally { stop.delete(m.id); }
   }

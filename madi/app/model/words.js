@@ -16,15 +16,24 @@ export function spoken(S, lib, { items, deep = 0 } = {}) {
 }
 /** 낱말들을 이어 글로 */
 export const textOf = W => W.reduce((s, w, i) => s + (i && !w.glue ? ' ' : '') + w.w, '');
+/** 화면에서 차지하는 글자 수. 한글과 한자는 1, 로마자와 숫자는 절반 */
+const wide = s => { let n = 0; for (const c of s) n += /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7a3\uff00-\uff60]/.test(c) ? 1 : .5; return n; };
 const END = /[.!?…。！？]["'”’)]?$/, SOFT = /[,;:、，]$/;
-/** 자막 한 장씩으로 나눈다. chars: 한 줄 글자 수, rows: 줄 수. 문장 끝, 쉬는 곳, 쉼표 차례로 끊을 자리를 고른다 */
+/** 자막 한 장씩으로 나눈다. chars: 한 줄 글자 수, rows: 줄 수, most: 한 장의 최대 길이(초). 문장 끝과 쉬는 곳에서 먼저 끊고, 긴 문장은 고르게 나눈다 */
 export function captions(W, { chars = 18, rows = 1, most = 6 } = {}) {
-  const max = chars * rows, out = []; let g = []; const push = L => { if (L.length) out.push(L); };
-  W.forEach((w, i) => { const p = W[i - 1]; if (p && (w.a - p.b > .55 * SEC || END.test(p.w) || (w.id !== p.id && w.a - p.b > .2 * SEC))) { push(g); g = []; }
-    while (g.length && (textOf([...g, w]).length > max || w.b - g[0].a > most * SEC)) { let cut = g.length, best = -1; for (let k = 1; k <= g.length; k++) { const n = g[k] || w, fill = textOf(g.slice(0, k)).length / max, v = fill + (SOFT.test(g[k - 1].w) ? .55 : 0) + Math.min(.4, (n.a - g[k - 1].b) / SEC); if (fill >= .35 && v > best) { best = v; cut = k; } } push(g.slice(0, cut)); g = g.slice(cut); } g.push(w); }); push(g);
-  const R = out.map(L => ({ a: L[0].a, b: L.at(-1).b, t: fold(tidy(textOf(L)), chars, rows) })); // 한 장이 너무 빨리 지나가거나 깜빡이지 않게 끝을 조금 늘린다
+  const max = chars * rows, G = []; W.forEach((w, i) => { const p = W[i - 1]; if (!p || w.a - p.b > .55 * SEC || END.test(p.w) || (w.id !== p.id && w.a - p.b > .2 * SEC)) G.push([]); G.at(-1).push(w); });
+  const R = G.flatMap(L => split(L, max, most * SEC)).map(L => ({ a: L[0].a, b: L.at(-1).b, t: fold(tidy(textOf(L)), chars, rows) })); // 한 장이 너무 빨리 지나가거나 깜빡이지 않게 끝을 조금 늘린다
   R.forEach((c, i) => { const n = R[i + 1]?.a ?? Infinity; c.b = Math.min(n, Math.max(c.b + .12 * SEC, c.a + .8 * SEC)); if (n - c.b < .3 * SEC) c.b = n; }); return R.filter(c => c.t && c.b > c.a);
+}
+/** 한 문장을 비슷한 길이로 나눈다. 쉼표나 쉬는 곳에서 끊으면 더 좋게 본다. 마지막에 한 낱말만 남는 일을 막는다 */
+function split(L, max, most) {
+  const N = L.length, W = L.map(w => wide(w.w)), P = [0]; L.forEach((w, i) => P.push(P[i] + W[i] + (w.glue ? 0 : .5))); const width = (i, j) => P[j] - P[i] - (L[i].glue ? 0 : .5), fits = (i, j) => j - i === 1 || (width(i, j) <= max && L[j - 1].b - L[i].a <= most);
+  for (let n = Math.max(1, Math.ceil(width(0, N) / max), Math.ceil((L[N - 1].b - L[0].a) / most)); n <= N; n++) {
+    const aim = width(0, N) / n, C = Array.from({ length: n + 1 }, () => new Array(N + 1).fill(Infinity)), F = C.map(r => r.map(() => 0)); C[0][0] = 0;
+    for (let k = 1; k <= n; k++) for (let j = k; j <= N; j++) for (let i = j - 1; i >= k - 1; i--) { if (!fits(i, j)) break; const good = j < N ? (SOFT.test(L[j - 1].w) ? .16 : 0) + Math.min(.12, Math.max(0, L[j].a - L[j - 1].b) / SEC * .4) - (L[j].glue ? .3 : 0) : 0, c = C[k - 1][i] + ((width(i, j) - aim) / max) ** 2 - good; if (c < C[k][j]) { C[k][j] = c; F[k][j] = i; } }
+    if (C[n][N] === Infinity) continue; const out = []; for (let k = n, j = N; k > 0; k--) { out.unshift(L.slice(F[k][j], j)); j = F[k][j]; } return out;
+  } return L.map(w => [w]);
 }
 /** 한글 자막은 관례대로 끝의 마침표를 뺀다 */
 const tidy = s => /[가-힣]/.test(s) ? s.replace(/\.$/, '') : s;
-function fold(s, chars, rows) { if (rows < 2 || s.length <= chars) return s; const mid = s.length / 2; let at = -1; for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i; return at < 0 ? s.slice(0, Math.ceil(mid)) + '\n' + s.slice(Math.ceil(mid)) : s.slice(0, at) + '\n' + s.slice(at + 1); }
+function fold(s, chars, rows) { if (rows < 2 || wide(s) <= chars) return s; const mid = s.length / 2; let at = -1; for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i; return at < 0 ? s.slice(0, Math.ceil(mid)) + '\n' + s.slice(Math.ceil(mid)) : s.slice(0, at) + '\n' + s.slice(at + 1); }

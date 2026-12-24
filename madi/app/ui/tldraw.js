@@ -37,7 +37,7 @@ export function arrange(S, lib, p, viewH) {
 
 /** 소리 부분과 그림 부분을 나눈다. y는 클립의 위쪽 */
 export function split(it, lib, p, y, h) {
-  const bar = p.names || it.type !== 'clip' ? HEAD : 4, ret = it.ret || p.retime ? 13 : 0, y1 = y + bar + ret, room = h - bar - ret; if (it.type !== 'clip' || p.clipMode === 5 || room < 8) return { bar, ret, film: null, wave: null };
+  const bar = p.names || it.type !== 'clip' ? HEAD : 4, ret = it.type === 'clip' && h > 34 && (it.ret || (p.retime && lib.media[it.media]?.kind !== 'image')) ? 13 : 0, y1 = y + bar + ret, room = h - bar - ret; if (it.type !== 'clip' || p.clipMode === 5 || room < 8) return { bar, ret, film: null, wave: null };
   const V = hasVideo(it, lib), A = hasAudio(it, lib), k = !V ? 0 : !A ? 1 : FILM[p.clipMode], fh = Math.round(room * k); return { bar, ret, film: fh > 5 ? { y: y1, h: fh } : null, wave: A && room - fh > 5 ? { y: y1 + fh, h: room - fh } : null };
 }
 

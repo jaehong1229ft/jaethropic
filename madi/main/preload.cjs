@@ -4,7 +4,7 @@ const ask = ch => (...a) => ipc.invoke(ch, ...a).catch(e => { throw new Error(St
 const tell = ch => (...a) => ipc.send(ch, ...a), hear = ch => fn => { const f = (_, ...a) => fn(...a); ipc.on(ch, f); return () => ipc.removeListener(ch, f); };
 contextBridge.exposeInMainWorld('md', {
   mac: process.platform === 'darwin', test: process.env.MADI_TEST === '1',
-  pickMedia: ask('pick-media'), expand: ask('expand'), stat: ask('stat'), saveDialog: ask('save-dialog'), reveal: ask('reveal'), openFile: ask('open-file'), readText: ask('read-text'), writeText: ask('write-text'),
+  pickMedia: ask('pick-media'), expand: ask('expand'), stat: ask('stat'), saveDialog: ask('save-dialog'), reveal: ask('reveal'), openFile: ask('open-file'), readText: ask('read-text'), writeText: ask('write-text'), writeBeside: ask('write-beside'),
   pathOf: f => { const p = webUtils.getPathForFile(f); if (p) ipc.send('grant-drop', p); return p || null; },
   lib: { start: ask('lib-start'), create: ask('lib-create'), open: ask('lib-open'), list: ask('lib-list'), write: ask('lib-write'), backups: ask('lib-backups'), restore: ask('lib-restore'), file: ask('lib-file') },
   out: { open: ask('out-open'), close: ask('out-close') }, toPng: ask('to-png'), avconvert: ask('avconvert'), stopJob: tell('job-stop'), onJob: hear('job'), dropFile: ask('drop-file'), scratch: ask('scratch'), cache: { size: ask('cache-size'), clear: ask('cache-clear') },

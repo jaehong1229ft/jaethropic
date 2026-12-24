@@ -68,6 +68,8 @@ ipcMain.handle('out-open', async (_, p) => { p = norm(p); if (!canWrite.has(p)) 
 ipcMain.handle('out-close', async (_, id, ok) => { const o = outs.get(id); if (!o) return null; outs.delete(id); await o.f.close(); if (!ok) { await fsp.rm(o.tmp, { force: true }); return null; } forget(o.p); await fsp.rename(o.tmp, o.p); grant(o.p); return info(o.p); });
 ipcMain.handle('save-dialog', async (_, { name = '제목 없음', ext = 'mp4' } = {}) => { const dir = app.getPath('desktop'), r = await dialog.showSaveDialog(win, { defaultPath: path.join(dir, String(name).replace(/[/\\:]/g, '-') + '.' + ext), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }); if (r.canceled || !r.filePath) return null; canWrite.add(norm(r.filePath)); return norm(r.filePath); });
 ipcMain.handle('write-text', async (_, p, text) => { p = norm(p); if (!canWrite.has(p)) throw new Error('이 위치에는 저장할 수 없습니다.'); await swap(p, String(text)).catch(wfail); grant(p); });
+/** 내보낸 영상 옆에 같은 이름으로 두는 자막 파일. 이번에 만든 것이 아닌 파일이 이미 있으면 덮어쓰지 않고 번호를 붙인다 */
+const beside = new Set(); ipcMain.handle('write-beside', async (_, p, ext, text) => { p = norm(p); if (!canWrite.has(p) || !/^(srt|vtt)$/.test(ext)) throw new Error('이 위치에는 저장할 수 없습니다.'); const b = p.replace(/\.[^./\\]+$/, ''); let to = `${b}.${ext}`; for (let i = 2; fs.existsSync(to) && !beside.has(to); i++) to = `${b} ${i}.${ext}`; await swap(to, String(text)).catch(wfail); beside.add(to); grant(to); return to; });
 ipcMain.handle('read-text', async (_, p) => { p = norm(p); if (!canRead.has(p)) throw new Error('고른 적이 없는 파일입니다.'); return fsp.readFile(p, 'utf8'); });
 
 /* ---------- 파일 고르기 ---------- */

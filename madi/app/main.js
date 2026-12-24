@@ -21,7 +21,7 @@ import { bindKeys, onNativeMenu, nativeTemplate } from './ui/menus.js';
 import { installHangul } from './ui/hangul.js';
 import { later, calmButtons } from './ui/dom.js';
 import { SEC } from './model/time.js';
-import { importFiles, startLibrary, startAutosave, closeAll } from './files.js';
+import { importFiles, startLibrary, startAutosave, closeAll, openLibrary } from './files.js';
 
 const $ = id => document.getElementById(id), bridge = window.md;
 installHangul(bridge); const app = window.app = new App(bridge); if (bridge.mac) document.documentElement.dataset.mac = '';
@@ -57,9 +57,10 @@ addEventListener('drop', async e => {
   if (!files(e)) return; e.preventDefault(); const F = [...e.dataTransfer.files], A = aim(e), event = e.target.closest?.('[data-drop]')?.dataset.drop; depth = 0; over(false); if (onChat(e)) return app.chatDrop?.(F); if (!app.doc) return;
   try { const r = await importFiles(app, await bridge.expand(F.map(f => bridge.pathOf(f)).filter(Boolean)), event ? { event } : {}); if (A && r?.clips.length) await app.browser.place(r.clips, A, e); } catch (x) { app.fail(x); }
 });
-bridge.onOpen(async list => { await app.started; try { await importFiles(app, await bridge.expand(list)); } catch (e) { app.fail(e); } });
+/** Finder에서 연 것: 보관함이면 그 보관함으로 바꾸고, 영상이나 사진이면 지금 이벤트에 넣는다 */
+bridge.onOpen(async list => { await app.started; try { const L = list.filter(p => /\.madi$/i.test(p)); if (L.length) return await openLibrary(app, L[0]); await importFiles(app, await bridge.expand(list)); } catch (e) { app.fail(e); } });
 let leaving = false; bridge.onClose(async () => { if (leaving) return; leaving = true; try { bridge.closeNow(await closeAll(app)); } finally { leaving = false; } });
 addEventListener('unhandledrejection', e => { console.error(e.reason); });
 
 bridge.logos().then(l => { app.logos = l || {}; app.emit('shell'); return frameLogos(app); }).catch(() => {});
-app.started = startLibrary(app).catch(e => { console.error(e); app.fail(e); }).finally(() => { bridge.ready(); app.ready = true; app.emit('shell'); });
+app.started = startLibrary(app).catch(e => { console.error(e); app.fail(e); }).finally(() => { bridge.ready(); app.ready = true; app.emit('shell'); if (!app.prefs.met && !bridge.test && app.lib && !Object.keys(app.lib.clips).length) { app.dlg('start'); app.setPref('met', true); } });

@@ -134,7 +134,8 @@ ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : w
 ipcMain.on('fullscreen', (_, on) => win?.setFullScreen(on ?? !win.isFullScreen()));
 ipcMain.on('external', (_, u) => external(u));
 let awake = null; ipcMain.on('awake', (_, on) => { if (on && awake == null) awake = powerSaveBlocker.start('prevent-display-sleep'); else if (!on && awake != null) { powerSaveBlocker.stop(awake); awake = null; } });
-ipcMain.on('progress', (_, v) => win?.setProgressBar(typeof v === 'number' ? v : -1));
+/** 내보내는 동안 독 아이콘에 진행 막대를 보이고, 맥이 저절로 잠들지 않게 한다 */
+let busy = null; ipcMain.on('progress', (_, v) => { const on = typeof v === 'number' && v >= 0; win?.setProgressBar(on ? Math.min(1, v) : -1); if (on && busy == null) busy = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && busy != null) { powerSaveBlocker.stop(busy); busy = null; } });
 ipcMain.handle('mic', async () => MAC && !TEST ? systemPreferences.askForMediaAccess('microphone') : true);
 /** 화면이 저장을 마친 뒤의 답. 닫지 않기로 했으면 끝내기도 없던 일로 한다 */
 ipcMain.on('close-now', (_, yes) => { if (yes === false) { quitting = false; return; } closing = true; win?.destroy(); if (quitting || !MAC) app.quit(); closing = false; });

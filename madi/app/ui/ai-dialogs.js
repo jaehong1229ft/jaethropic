@@ -30,7 +30,7 @@ const typed = {};                                   // 저장하기 전에 적�
 function keyForm(app, t, redraw) {
   const { who } = t, s = SETUP[who], hint = t.link?.key;
   const save = async e => {
-    e?.preventDefault(); const v = typed[who]; if (!v) return;
+    e?.preventDefault(); const v = typed[who]; if (!v) { e?.target?.querySelector?.('input')?.focus(); return; }
     try {
       const r = await t.ask('setKey', v); typed[who] = '';
       for (const el of document.querySelectorAll(`input[data-key=${who}]`)) el.value = '';
@@ -43,7 +43,7 @@ function keyForm(app, t, redraw) {
   if (hint) return [h('div.keyrow', icon('apikey', 15), h('span', `키 ${hint}`), h('span.grow'), h('button.btn.sm', { onclick: forget }, '키 지우기')),
     app.bridge.mac ? h('p.faint', "마디를 새 판으로 바꾼 뒤에는 맥이 '마디 Safe Storage'를 쓰겠다며 암호를 한 번 묻습니다. 맥 로그인 암호를 넣고 '항상 허용'을 누르세요.") : null];
   return h('form.stackv', { onsubmit: save },
-    h('div.row', h('input.num.long', { type: 'password', 'data-key': who, 'aria-label': `${FIRM[who]} API 키`, placeholder: s.like, autocomplete: 'off', spellcheck: false, oninput: e => { typed[who] = e.target.value.trim(); redraw?.(); } }), h('button.btn.pri', { type: 'submit', disabled: !typed[who] }, '저장')),
+    h('div.row', h('input.num.long', { type: 'password', 'data-key': who, 'aria-label': `${FIRM[who]} API 키`, placeholder: s.like, autocomplete: 'off', spellcheck: false, oninput: e => { typed[who] = e.target.value.trim(); } }), h('button.btn.pri', { type: 'submit' }, '저장')),
     h('p.faint', '키는 macOS 키체인으로 암호화해 이 맥에만 보관합니다. 쓴 만큼 요금이 나갑니다. ', web(app, s.keys, '키 만들기')));
 }
 export function guide(app, t, redraw) {

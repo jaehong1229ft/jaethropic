@@ -1,0 +1,28 @@
+// 시험에 쓸 파일을 만든다. 영상은 앱이 직접 만들어 내보낸 것을 쓴다(D.film).
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const RATE = 48000;
+
+/** 16비트 WAV. ch: [Float32Array…] */
+function wav(file, ...ch) { const n = ch[0].length, k = ch.length, b = Buffer.alloc(44 + n * k * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * k * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(k, 22); b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * k * 2, 28); b.writeUInt16LE(k * 2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * k * 2, 40); for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, ch[c][i])) * 32767), 44 + (i * k + c) * 2); fs.writeFileSync(file, b); return file; }
+/** 북과 심벌로 된 박자. bpm에 맞춰 sec초 */
+function beat(bpm, sec) { const x = new Float32Array(sec * RATE), step = 60 / bpm; let s = 7; const noise = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x40000000 - 1; }; for (let k = 0; k * step / 2 < sec; k++) { const a = Math.round(k * step / 2 * RATE), kick = k % 2 === 0; for (let i = 0; i < RATE * .12 && a + i < x.length; i++) { const t = i / RATE; x[a + i] += kick ? Math.sin(2 * Math.PI * (52 * t + 26 * (1 - Math.exp(-t * 34)) / 8)) * Math.exp(-t * 26) * .8 : noise() * Math.exp(-t * 90) * .16; } } return x; }
+/** 말소리를 흉내 낸 소리: on초 동안 떨리는 소리, off초 동안 아주 작은 잡음 */
+function talk(parts) { const n = Math.round(parts.reduce((a, p) => a + p[1], 0) * RATE), x = new Float32Array(n); let o = 0, s = 3; for (const [on, sec] of parts) { for (let i = 0; i < sec * RATE && o < n; i++, o++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const t = i / RATE, e = Math.min(1, t * 30, (sec - t) * 30); x[o] = on ? (Math.sin(2 * Math.PI * 170 * t) * .5 + Math.sin(2 * Math.PI * 510 * t) * .25 + Math.sin(2 * Math.PI * 1190 * t) * .12) * (.65 + .35 * Math.sin(2 * Math.PI * 4 * t)) * e * .5 : (s / 0x40000000 - 1) * 4e-4; } } return x; }
+/** RGBA 그림. at(x, y) → [r, g, b, a] */
+function png(file, w, h, at) { const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = at(x, y), o = y * (w * 4 + 1) + 1 + x * 4; raw[o] = c[0]; raw[o + 1] = c[1]; raw[o + 2] = c[2]; raw[o + 3] = c[3] ?? 255; } const T = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; }), crc = b => { let c = ~0; for (const x of b) c = T[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; }, chunk = (t, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4); d.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + d.length)), 8 + d.length); return b; }, H = Buffer.alloc(13); H.writeUInt32BE(w, 0); H.writeUInt32BE(h, 4); H[8] = 8; H[9] = 6; fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', H), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))])); return file; }
+/** 앱으로 영상을 만든다: 색 바탕 위를 흰 네모가 왼쪽 끝에서 오른쪽 끝까지 일정하게 지나간다. 네모의 자리로 몇 초 화면인지 알 수 있다(whenIs).
+ * sound(클립 번호)가 있으면 그 소리를 함께 넣는다. 만드는 데 쓴 프로젝트는 지운다 */
+async function film(D, file, { sec = 4, w = 640, h = 360, fps = '30', c = '#5a78d0', sound, fmt = 'h264' } = {}) {
+  const was = await D.js(() => app.view), name = path.basename(file).replace(/\.\w+$/, ''); await D.run('project.new', { name: '재료 ' + name, w, h, fps }); await D.run('title.gen', { kind: 'solid', at: 0, dur: sec, how: 'append', p: { c } }); const { item: b } = (await D.run('title.gen', { kind: 'shape', at: 0, dur: sec, p: { kind: 'rect', w: w * .1, h: h * .5, c: '#ffffff', round: 0, line: 0 } }));
+  await D.run('key.add', { items: [b], param: 'pos', at: 0, v: [-w * .4, 0], ease: 'l' }); await D.run('key.add', { items: [b], param: 'pos', at: sec, v: [w * .4, 0], ease: 'l' }); if (sound) await D.run('edit.connect', { clips: [sound], at: 0, from: 0, to: sec, only: 'a' });
+  const id = await D.js(() => app.S.id), ms = await exportTo(D, file, { fmt }); await D.run('project.delete', { project: id }); if (was) await D.js(v => { try { app.openView(v); } catch { /* 지운 프로젝트 */ } }, was); return ms;
+}
+/** 한 장면을 작게 그려 RGBA로 받는다. view가 없으면 지금 열린 타임라인 */
+const pixels = (D, sec, { w = 160, h = 90, view } = {}) => D.js(async ([sec, w, h, view]) => { const r = await app.scan.shot({ view: view || app.view, t: sec * 705600000, w, h, raw: true }); return { d: [...r.d], w: r.w, h: r.h }; }, [sec, w, h, view]);
+/** film으로 만든 영상의 몇 초 화면인지. 흰 네모의 가운데로 잰다 */
+function whenIs({ d, w, h }, sec) { let s = 0, n = 0; for (let y = h * .4 | 0; y < h * .6; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, v = Math.max(0, Math.min(d[i], d[i + 1], d[i + 2]) - 150); s += v * (x + .5); n += v; } return n ? ((s / n / w - .5) / .8 + .5) * sec : NaN; }
+/** 화면 평균색 */
+const mean = ({ d }) => { const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map(x => x / (d.length / 4)); };
+/** 내보내기 창 없이 바로 내보낸다. 걸린 시간(ms)을 돌려준다. o: { fmt, short, q, fps, a, b, caps, srt } */
+async function exportTo(D, file, o = {}) { await D.answer('save', [file]); const t = Date.now(); await D.js(async o => { const f = await import('/app/files.js'), r = await f.exportFile(app, { fmt: 'h264', ...o }); if (!r) throw new Error('내보내지 못했다'); if (r.bad?.length) throw new Error('읽지 못한 파일: ' + r.bad.join()); }, o); if (!fs.existsSync(file)) throw new Error('파일이 없다: ' + file); return Date.now() - t; }
+module.exports = { RATE, wav, beat, talk, png, film, exportTo, pixels, whenIs, mean };

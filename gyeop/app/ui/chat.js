@@ -118,7 +118,9 @@ export function mountChat(app, host) {
   }
   app.chat = (who, stay) => {
     if (app.chatOpen && app.chatWho === who && !stay) { app.chatOpen = false; host.hidden = true; app.emit('shell'); app.view.ov.focus({ preventScroll: true }); return; }
-    if (box && app.chatWho) app.talks[app.chatWho].draft = box.value; app.chatOpen = true; app.chatWho = who; host.hidden = false; toastClear(); stick = true; sr = ''; app.emit('shell'); paint(); const t = talk(); if (!t.ready) t.refresh().then(() => box?.focus()); box?.focus({ preventScroll: true });
+    const was = document.activeElement; if (box && app.chatWho) app.talks[app.chatWho].draft = box.value; app.chatOpen = true; app.chatWho = who; host.hidden = false; toastClear(); stick = true; sr = ''; app.emit('shell'); paint(); const t = talk(), enter = () => box?.focus({ preventScroll: true });
+    // 연결을 확인하는 동안에는 글 칸이 잠겨 있다. 확인이 끝나면 다시 그려서 푼 뒤 커서를 넣는다. 그사이 다른 칸에 쓰기 시작했으면 뺏지 않는다
+    if (!t.ready) t.refresh().then(() => { if (!app.chatOpen || talk() !== t) return; paint(); const a = document.activeElement; if (a === was || !a?.matches('input, textarea')) enter(); }); enter();
   };
   app.chatDrop = attach;
   app.on('chat', who => { if (who === app.chatWho) draw(); }); app.on('prefs shell state doc', draw); app.on('closed', draw);

@@ -14,33 +14,32 @@ async function trial(name, [want, keys], ready, read, dom, after) {
 }
 const VER = { new: '46.0.0-beta.7', now: '45.8.2', old: '44.13.3' };
 function electron(v) { const d = `/tmp/el-${v}`, f = d + '/Electron.app/Contents/MacOS/Electron'; if (!fs.existsSync(f)) { fs.mkdirSync(d, { recursive: true }); execFileSync('/bin/bash', ['-c', `cd ${d} && curl -fsSL --retry 3 -o z.zip https://github.com/electron/electron/releases/download/v${v}/electron-v${v}-darwin-arm64.zip && unzip -q z.zip`]); } return f; }
-async function open(v, env = {}) {
-  spawnSync('/usr/bin/defaults', ['delete', 'com.github.Electron']); const { _electron } = require('playwright'), app = await _electron.launch({ executablePath: electron(v), args: [path.join(__dirname, 'bare')], env: { ...process.env, SPY_LOG: LOG, ...env } }), p = await app.firstWindow(); await p.waitForLoadState();
+let serial = 0;
+/** 입력기가 처음 보는 앱으로 만든다: 식별자만 바꾼 사본 */
+function copy(v) {
+  electron(v); const n = `p${Date.now().toString(36)}${++serial}`, to = `/tmp/${n}/Electron.app`; fs.mkdirSync(path.dirname(to)); execFileSync('/bin/cp', ['-Rc', `/tmp/el-${v}/Electron.app`, to]);
+  execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIdentifier', '-string', 'local.gyeop.' + n, to + '/Contents/Info.plist']); execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', to], { stdio: 'pipe' }); return to + '/Contents/MacOS/Electron';
+}
+async function open(v, env = {}, exe = copy(v)) {
+  const { _electron } = require('playwright'), app = await _electron.launch({ executablePath: exe, args: [path.join(__dirname, 'bare')], env: { ...process.env, SPY_LOG: LOG, ...env } }), p = await app.firstWindow(); await p.waitForLoadState();
   await app.evaluate((_, f) => { try { process.dlopen({ exports: {} }, f); } catch { /* 노드 모듈이 아니라는 오류는 괜찮다 */ } }, SPY); await p.evaluate(LISTEN); await app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); }); await sleep(900);
-  const B = { app, p, end: () => app.evaluate(({ app }) => app.exit(0)).catch(() => {}), dom: () => p.evaluate(() => log.splice(0)), val: id => () => p.evaluate(id => document.getElementById(id)?.value, id), at: id => async () => { await p.locator('#' + id).click(); await sleep(250); }, set: (f, a) => p.evaluate(f, a), poke: () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' })) };
+  const B = { app, p, exe, end: () => app.evaluate(({ app }) => app.exit(0)).catch(() => {}), dom: () => p.evaluate(() => log.splice(0)), val: id => () => p.evaluate(id => document.getElementById(id)?.value, id), at: id => async () => { await p.locator('#' + id).click(); await sleep(250); }, set: (f, a) => p.evaluate(f, a), poke: () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' })) };
   B.go = (name, w, id, ready, after) => trial(name, w, ready || B.at(id), B.val(id), B.dom, after); return B;
 }
-/** 켠 직후 첫 글자: 조건마다 앱을 새로 켠다 */
+/** 켠 직후 첫 글자: 조건마다 입력기가 처음 보는 앱을 켠다 */
 async function first() {
-  const one = async (name, v, env, w = WORD, id = 'a', ready) => { let B; try { B = await open(v, env); await B.go('첫 글자, ' + name, w, id, ready?.(B)); } catch (e) { out.push([`멈춤 ${name}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(400); };
-  await one('그대로 ' + VER.now, VER.now); await one('크롬 160 ' + VER.new, VER.new); await one('예전 ' + VER.old, VER.old); await one('자동 수정 끔', VER.now, { BARE_MODE: 'spell' }); await one('예측까지 끔', VER.now, { BARE_MODE: 'predict' }); await one('칸 속성으로 끔', VER.now, { BARE_MODE: 'attrs' });
-  await one('표시 속성 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'none' }); await one('바꿔넣기 속성만 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'norep' }); await one('글자가 있던 칸', VER.now, {}, ['가한글', WORD[1]], 'c', B => async () => { await B.at('c')(); await B.p.keyboard.press('End'); await sleep(200); });
+  const one = async (name, v, env, w = WORD, id = 'a', ready, exe) => { let B; try { B = await open(v, env, exe); await B.go('첫 글자, ' + name, w, id, ready?.(B)); } catch (e) { out.push([`멈춤 ${name}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); return B?.exe; };
+  await one('그대로 1', VER.now); const same = await one('그대로 2', VER.now); await one('그대로 2를 다시 켬', VER.now, {}, WORD, 'a', null, same);
+  await one('자동 수정 끔', VER.now, { BARE_MODE: 'spell' }); await one('예측까지 끔', VER.now, { BARE_MODE: 'predict' }); await one('칸 속성으로 끔', VER.now, { BARE_MODE: 'attrs' }); await one('표시 속성 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'none' }); await one('바꿔넣기 속성만 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'norep' });
+  await one('크롬 160 ' + VER.new, VER.new); await one('예전 ' + VER.old, VER.old); await one('글자가 있던 칸', VER.now, {}, ['가한글', WORD[1]], 'c', B => async () => { await B.at('c')(); await B.p.keyboard.press('End'); await sleep(200); }); await one('그대로 3', VER.now);
 }
-/** 옛 커서 자리: 한 번 켠 앱에서 이어서 */
-async function stale() {
-  const B = await open(VER.now), { go, at, set, poke } = B, esc = async () => { type('53'); await sleep(200); }, right = async () => { type('124'); await sleep(200); }, way = w => set(w => { how = w; }, w);
-  await go('준비', WORD, 'a', null, esc);
-  for (const [w, n] of [['plain', '그냥 비움'], ['refocus', '비우고 초점 다시'], ['erase', '모두 고르고 지우기 명령'], ['swap', '새 칸으로 바꿈']]) await go('Enter로 보내기, ' + n, WORD, 'd', async () => { await way(w); await at('d')(); await set(() => { $('d').value = ''; }); type(WORD[1]); type('36'); await sleep(400); }, right);
-  for (const [w, n] of [['', '그대로'], ['refocus', '신호 안에서 초점 다시'], ['erase', '신호 안에서 지우기 명령']]) await go('새 칸에 나중에 초점, ' + n, WORD, 'n', async () => { await at('late')(); if (w) { await way(w); await poke(); await sleep(250); } }, right);
-  await go('새 칸에 바로 초점', WORD, 'n', at('now'), right); const named = async () => { await set(() => { document.activeElement.blur(); $('e').value = '이름 하나'; $('e').focus(); $('e').select(); }); await sleep(250); }; await go('이름 고치기, 신호 안에서 초점 다시', WORD, 'e', async () => { await named(); await way('refocus'); await poke(); await sleep(250); }, right); await B.end();
-}
-/** 갈라진 첫 글자 모으기: 글마다 앱을 새로 켠다 */
+/** 갈라진 첫 글자 모으기: 글마다 입력기가 처음 보는 앱을 켠다 */
 async function mend() {
   const src = fs.readFileSync(path.join(T, '../app/ui/hangul.js'), 'utf8') + '\ninstallHangul();';
-  for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자', '15 4 40 13 40'], ['하나', '5 40 1 40'], ['ㅋㅋ', '6 6'], ['그리고', '15 46 3 37 15 4']]) { let B; try { B = await open(VER.now); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); await B.go('모으기 ' + w[0], w, 'a'); } catch (e) { out.push([`멈춤 ${w[0]}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); }
+  for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자', '15 4 40 13 40'], ['하나', '5 40 1 40'], ['ㅋㅋ', '6 6'], ['그리고', '15 46 3 37 15 4'], ['의자', '2 46 37 13 40'], ['닭이', '14 40 3 15 2 37'], ['한 글자', '5 40 1 49 15 46 3 13 40']]) { let B; try { B = await open(VER.now); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); await B.go('모으기 ' + w[0], w, 'a'); } catch (e) { out.push([`멈춤 ${w[0]}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); }
 }
 (async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(T, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe' }); execFileSync('/usr/bin/clang', ['-fobjc-arc', '-dynamiclib', '-framework', 'AppKit', path.join(__dirname, 'spy.m'), '-o', SPY], { stdio: 'pipe' }); process.env.SPY_LOG = LOG; console.log(help('input', KOR)); await sleep(500);
-  try { await { first, stale, mend }[WHAT](); } catch (e) { out.push([`멈춤: ${e.message}`, e.stack, '']); } try { help('input', ABC); } catch { /* 없음 */ }
+  try { await { first, mend }[WHAT](); } catch (e) { out.push([`멈춤: ${e.message}`, e.stack, '']); } try { help('input', ABC); } catch { /* 없음 */ }
   const E = s => s.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A').slice(0, 3900), full = out.filter(o => o[1] || o[2]); console.log(`::error title=요약::${E(out.map(o => o[0]).join('\n'))}`); for (const [i, o] of full.entries()) { console.log(`::${i < 10 ? 'notice' : 'warning'} title=기록${i + 1}::${E(o[0] + '\n' + o[2] + '\n' + o[1])}`); } process.exit(0);
 })();

@@ -13,7 +13,7 @@ jobs:
   probe:
     strategy:
       fail-fast: false
-      matrix: { os: [xcode-27, macos-26], order: [stale, mend, first] }
+      matrix: { os: [xcode-27, macos-26], order: [mend, first] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env: { GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop, NODE_PATH: /tmp/pw/node_modules }

@@ -26,6 +26,17 @@ for (const who of ['claude', 'gpt']) test(`${who}: 고치고, 전 모습을 듣�
   await run('track.new', { kind: 'inst', patch: '오르골', name: '내 트랙' }); await run('song.tempo', { bpm: 97 }); const f = p.locator('.tf').last(); await f.locator('button', { hasText: '전 모습 듣기' }).click(); await wait(200); assert.ok(!(await js(() => (app.shown || app.P).tracks.map(t => t.name))).includes('현악')); await shot('peek-' + who); await f.locator('button', { hasText: '지금으로' }).click(); await wait(150); assert.ok((await names()).includes('현악'));
   await f.locator('button', { hasText: '되돌리기' }).click(); await wait(250); const L = await names(); assert.ok(!L.includes('현악') && L.includes('내 트랙'), L.join()); assert.equal(await js(() => app.P.tempo[0].bpm), 97); await key(`${CMD}+z`); assert.ok((await names()).includes('현악'), '되돌리기도 되돌릴 수 있다');
 });
+test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () => {
+  const p = D.page, open = { claude: () => p.locator('.aib.claude').click(), gpt: () => D.key(CMD + '+Alt+Digit2') };
+  for (const w of ['claude', 'gpt']) {
+    // 앱을 켠 뒤 처음 여는 때처럼, 연결 상태를 아직 모르는 채로 연다. 확인하는 동안에는 글 칸이 잠겨 있다
+    await js(w => { app.closeChat(); app.talks[w].link = null; }, w); await open[w](); await D.until(w => app.chatWho === w && app.talks[w].ready && !document.querySelector('.cbox textarea').disabled, w); await D.wait(150);
+    assert.equal(await js(() => document.activeElement === document.querySelector('.cbox textarea')), true, w + ': 글 칸에 커서'); await p.keyboard.type('hello'); assert.equal(await p.locator('.cbox textarea').inputValue(), 'hello'); await p.locator('.cbox textarea').fill('');
+  }
+  // 확인하는 사이 다른 칸에 쓰고 있으면 커서를 뺏지 않는다
+  await js(() => { app.closeChat(); const t = app.talks.claude, f = t.refresh.bind(t); t.link = null; t.refresh = async () => { await new Promise(ok => setTimeout(ok, 500)); delete t.refresh; return f(); }; }); await open.claude(); await D.run('track.new', { kind: 'inst', name: '하나' }).catch(() => {}); await p.locator('.th .nm').first().dblclick(); await D.until(() => app.talks.claude.ready); await D.wait(200); assert.equal(await js(() => document.activeElement.classList.contains('inl')), true, '이름을 고치던 칸에 그대로'); await D.key('Escape');
+});
+
 test('명령이 틀리면 고쳐서 다시 하게 까닭을 알려 준다', async () => {
   await open('claude'); const n = await names(), calls = [['edit', { note: '틀린 일', commands: [{ id: 'track.new', params: { kind: 'inst', patch: '스트링 앙상블', name: 'ㄱ' } }] }], ['edit', { note: '없는 명령', commands: [{ id: 'track.fly', params: {} }] }], ['edit', { note: '틀린 값', commands: [{ id: 'track.set', params: { track: '없는 트랙', vol: 'big' } }] }]]; await talk('claude', order(calls)); const e = await js(() => app.talks.claude.items.at(-1).parts.filter(p => p.kind === 'act').map(p => [p.state, String(p.err || p.lines.find(l => l.err)?.err || '')])); assert.ok(e.every(x => x[0] === 'fail' && x[1].length > 5), JSON.stringify(e)); assert.match(e[0][1], /비슷한 것: .*현악/, '비슷한 소리를 권한다'); assert.deepEqual(await names(), n, '하나도 남지 않는다'); await shot('fail');
 });

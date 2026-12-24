@@ -104,7 +104,7 @@ ipcMain.handle('recent-add', async (_, r) => { await loadRecent(); const p = nor
 ipcMain.handle('recent-drop', async (_, p) => { await loadRecent(); recents = recents.filter(r => r.path !== p); await saveRecent(); return recents; });
 
 /* ---------- 마이크, 창, 모양 ---------- */
-ipcMain.handle('mic', async () => { if (!MAC) return 'granted'; const s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'; return s; });
+ipcMain.handle('mic', async () => { if (!MAC || TEST) return 'granted'; const s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'; return s; });
 let awake = null; ipcMain.on('busy', (_, on) => { if (on && awake == null) awake = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && awake != null) { powerSaveBlocker.stop(awake); awake = null; } });
 ipcMain.on('edit-role', (_, r) => { const w = win?.webContents, f = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo' }[r]; if (w && f) w[f](); });
 // 화면이 부탁하면 아무 일도 하지 않는 글쇠를 하나 보낸다. 까닭은 app/ui/hangul.js에 있다
@@ -115,7 +115,13 @@ ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : w
 ipcMain.on('external', (_, u) => external(u));
 /** 화면이 저장 여부를 다 물어본 뒤의 답. 닫지 않기로 했으면 끝내기도 없던 일로 한다 */
 ipcMain.on('close-now', (_, yes) => { if (yes === false) { quitting = false; return; } closing = true; win?.destroy(); if (quitting || !MAC) app.quit(); closing = false; });
-ipcMain.handle('logos', async () => { const out = {}; for (const [k, f] of [['claude', 'claude.png'], ['gpt', 'gpt.png']]) { try { out[k] = 'data:image/png;base64,' + (await fsp.readFile(path.join(ROOT, 'assets', 'logos', f))).toString('base64'); } catch { /* 로고 파일이 없으면 글자로 보인다 */ } } return out; });
+// 단추 로고: 설정에서 고른 그림이 먼저고, 없으면 설치할 때 넣은 것을 쓴다. 고른 파일은 고치지 않고 그대로 복사해 둔다
+const LOGO = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' }, KEEP = path.join(DATA, 'logos'), WHO = { claude: 1, gpt: 1 };
+const logos = async () => { const out = {}; for (const w in WHO) for (const [d, e] of [KEEP, path.join(ROOT, 'assets', 'logos')].flatMap(d => Object.keys(LOGO).map(e => [d, e]))) { if (out[w]) break; try { out[w] = `data:${LOGO[e]};base64,` + (await fsp.readFile(path.join(d, `${w}.${e}`))).toString('base64'); } catch { /* 없으면 글자로 보인다 */ } } return out; };
+const unlogo = async w => { for (const e in LOGO) await fsp.rm(path.join(KEEP, `${w}.${e}`), { force: true }); };
+ipcMain.handle('logos', logos);
+ipcMain.handle('logo-pick', async (_, w) => { if (!WHO[w]) return null; const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: '그림', extensions: Object.keys(LOGO) }] }); if (r.canceled) return null; const f = r.filePaths[0], e = path.extname(f).slice(1).toLowerCase(); if (!LOGO[e]) throw new Error('PNG, JPG, WEBP, SVG 그림만 쓸 수 있습니다.'); if ((await fsp.stat(f)).size > 3e6) throw new Error('3MB보다 작은 그림을 골라 주세요.'); const b = await fsp.readFile(f); await fsp.mkdir(KEEP, { recursive: true }); await unlogo(w); await put(path.join(KEEP, `${w}.${e}`), b); return logos(); });
+ipcMain.handle('logo-clear', async (_, w) => { if (WHO[w]) await unlogo(w); return logos(); });
 ipcMain.on('ready', () => { ready = true; if (waiting.length) { win.webContents.send('open', waiting); waiting = []; } if (later) { win.webContents.send('menu', later); later = null; } });
 
 /* ---------- 메뉴 막대 ---------- */

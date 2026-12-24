@@ -82,8 +82,11 @@ export function aiSettings(app, o = {}) {
       h('div.stackv.both', h('h3', '두 AI에 함께 적용'),
         field('편집', seg({ v: p.ask ? 'ask' : 'run', label: '편집 방식', options: [['run', '바로 실행'], ['ask', '물어보고 실행']], on: v => put({ ask: v === 'ask' }) })),
         check({ label: '화면 그림 보내기', v: p.see !== false, on: v => put({ see: v }) }),
-        h('p.faint', p.see !== false ? `AI가 화면을 보거나 소리를 잴 때 창 그림과 분석 그림이 ${TO[who]} 갑니다. 소리 파일은 보내지 않습니다.` : `그림은 나가지 않습니다. 곡의 빠르기, 트랙 이름, 음, 효과 값은 대화를 위해 글로 ${TO[who]} 갑니다.`))];
+        h('p.faint', p.see !== false ? `AI가 화면을 보거나 소리를 잴 때 창 그림과 분석 그림이 ${TO[who]} 갑니다. 소리 파일은 보내지 않습니다.` : `그림은 나가지 않습니다. 곡의 빠르기, 트랙 이름, 음, 효과 값은 대화를 위해 글로 ${TO[who]} 갑니다.`)),
+      h('div.stackv.both', h('h3', '단추 그림'), h('div.row', AI.map(([id, n]) => h('button.btn', { key: id, onclick: () => face('logoPick', id) }, h('i.botlogo', logo(app, id, 18)), `${n} 그림 고르기`)), AI.some(([id]) => app.logos?.[id]) ? h('button.btn.sm', { onclick: async () => { for (const [id] of AI) await face('logoClear', id); } }, '글자로 되돌리기') : null),
+        h('p.faint', '두 회사의 로고는 상표라서 앱에 넣어 두지 않았습니다. 갖고 있는 그림 파일을 고르면 모양과 색을 그대로 둔 채 단추에 보입니다.'))];
   };
+  const face = async (what, id) => { try { const L = await app.bridge[what](id); if (L) { app.logos = L; app.emit('shell'); app.emit('chat'); d.update(); } } catch (e) { app.fail(e); } };
   const d = dialog({ title: 'AI 연결 설정', width: 540, cls: 'private aiset', okText: '닫기', cancelText: null, body }), off = app.on('chat', () => d.update());
   d.closed.then(() => { off(); typed.claude = typed.gpt = ''; }); load(); return d;
 }

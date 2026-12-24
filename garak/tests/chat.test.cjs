@@ -1,7 +1,7 @@
 // 앱 안에서 Claude, GPT와 이야기하며 곡을 고치는 시험. 두 AI는 이 컴퓨터 안의 가짜 서버가 대신하므로 요금이 나가지 않는다.
 // 띄우는 법은 app.test.cjs 맨 위에 있다. 진짜 AI가 얼마나 잘하는지는 여기서 알 수 없다.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { driver, order, CMD } = require('./drive.cjs'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'garak-test-'));
+const { driver, order, ROOT, CMD } = require('./drive.cjs'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'garak-test-'));
 let D; const via = k => (...a) => D[k](...a), [js, run, key, shot, wait, talk] = ['js', 'run', 'key', 'shot', 'wait', 'talk'].map(via);
 const names = () => js(() => app.P.tracks.filter(t => !['bus', 'master'].includes(t.kind)).map(t => t.name)), said = who => js(w => { const x = app.talks[w].items.at(-1); return x.parts ? x.parts.filter(p => p.text).map(p => p.text).join('\n') : x.text; }, who);
 const open = async who => { if (await js(w => app.chatOpen && app.chatWho === w, who)) return; await key(`${CMD}+Alt+Digit${who === 'claude' ? 1 : 2}`); await D.until(w => app.chatWho === w && app.talks[w].ready, who); await wait(150); };
@@ -42,6 +42,10 @@ test('일하는 도중에 멈춘다', async () => {
 });
 test('연결 설정과 화면 전체를 맡기는 안내', async () => {
   const p = D.page; for (const who of ['claude', 'gpt']) { await js(w => app.dlg('aiSettings', { who: w }), who); await wait(500); await shot('settings-' + who); await key('Escape'); await wait(150); await js(w => app.dlg('handover', { who: w }), who); await wait(300); await shot('handoff-' + who); assert.ok((await p.locator('.dlg').textContent()).length > 200); await key('Escape'); await wait(150); }
+});
+test('단추 그림을 고르면 그 파일 그대로 보이고 보관된다', async () => {
+  const f = path.join(ROOT, 'assets', 'icon.png'), want = 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'), src = () => js(() => [...document.querySelectorAll('#top img.logo')].map(i => i.src)); await D.answer('open', [f]); await js(() => app.dlg('aiSettings', { who: 'gpt' })); await wait(400);
+  await D.page.locator('.dlg button', { hasText: 'GPT 그림 고르기' }).click(); await wait(400); assert.deepEqual(await src(), [want]); await shot('logo'); assert.deepEqual(await js(() => garak.logos()), { gpt: want }); assert.ok(fs.readFileSync(path.join(TMP, 'data', 'logos', 'gpt.png')).equals(fs.readFileSync(f)), '고른 파일 그대로 보관한다'); await D.page.locator('.dlg button', { hasText: '글자로 되돌리기' }).click(); await wait(300); assert.deepEqual(await src(), []); await key('Escape');
 });
 test('모든 단추에 이름이 있다', async () => {
   for (const f of [() => { }, () => app.setPref('bottom', 'mixer'), () => app.setPref('bottom', 'smart'), () => { app.closeChat(); app.setPref('sideR', 'loops'); app.setPref('library', true); }, () => app.setPref('view', 'live'), () => app.dlg('settings')]) { await js(f); await wait(350); const bad = await js(() => [...document.querySelectorAll('button,input,select,textarea,[role=button],[role=slider],[role=tab]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && !(e.getAttribute('aria-label') || e.closest('label')?.textContent || (e.tagName === 'BUTTON' ? e.textContent : e.placeholder) || e.title || '').trim(); }).map(e => e.outerHTML.slice(0, 140))); assert.deepEqual([...new Set(bad)].slice(0, 12), []); }

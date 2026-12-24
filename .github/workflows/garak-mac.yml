@@ -1,0 +1,104 @@
+# 가락을 실제 macOS에 설치해 보고 시험한다. 공개 저장소라 요금이 없다.
+# 기본 브랜치에 합친 뒤에는 Actions 화면에서 손으로 실행한다. 그 전에는 작업 브랜치에서 이 파일을 고쳐 올릴 때만 돈다
+name: 가락 맥 시험
+on:
+  push:
+    branches: [claude/trusting-archimedes-ly61yn]
+    paths: ['.github/workflows/garak-mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: garak-mac
+  cancel-in-progress: true
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 모두 애플 칩이다. 인텔용 앱은 애플 칩에서 로제타로 돌린다
+        include:
+          - { os: macos-15 }
+          - { os: macos-26 }
+          - { os: macos-15, chip: x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      GARAK_APP: /Applications/Garak.app/Contents/MacOS/Garak
+      GARAK_SHOTS: /tmp/shots
+      NODE_PATH: /tmp/pw/node_modules
+      GARAK_ARCH: ${{ matrix.chip || 'arm64' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 설치
+        run: |
+          set -o pipefail; mkdir -p /tmp/pw /tmp/shots
+          # 두 번째는 새로 산 맥처럼 설치한다. 개발자 도구와 따로 깐 명령을 못 쓰게 막고,
+          # 브라우저로 받은 압축 파일을 푼 것처럼 모든 파일에 "인터넷에서 받음" 표시를 붙인다. 앱에는 남지 않아야 한다
+          mark() { xattr -r -w com.apple.quarantine '0083;6769a000;Safari;' garak; echo "표시한 파일 $(xattr -r -p com.apple.quarantine garak 2>/dev/null | wc -l)"; }
+          bare() { env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=ko_KR.UTF-8 DEVELOPER_DIR=/nonexistent GARAK_NO_OPEN=1 GARAK_ARCH="$GARAK_ARCH" "$@"; }
+          # 로고가 있는 폴더로 설치한 뒤에는, 로고가 없는 새 판을 설치해도 남아야 한다. 진짜 로고 대신 앱 아이콘 그림을 쓴다
+          L=garak/assets/logos; mkdir -p $L; for n in claude gpt; do sips -s format png -Z 256 garak/assets/icon.icns --out $L/$n.png >/dev/null; done; cp $L/gpt.png /tmp/gpt.png
+          clean() { local n; n=$(xattr -r /Applications/Garak.app | grep -c com.apple.quarantine || true); echo "앱에 남은 표시 $n"; [ "$n" = 0 ]; }
+          if [ "$GARAK_ARCH" = x86_64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
+          KEEP="$HOME/Library/Application Support/Garak/logos"; OLD="$HOME/Library/Application Support/Gyeop/logos"; IN=/Applications/Garak.app/Contents/Resources/app/assets/logos
+          { sw_vers; uname -m; GARAK_NO_OPEN=1 /bin/bash garak/install.sh; file -b "$GARAK_APP"; echo 다시 설치; rm $L/*.png; rmdir $L; mark; if bare git --version; then echo '개발자 도구가 막히지 않았습니다'; exit 1; fi
+            # 사진 앱 겹에 넣어 둔 로고가 있으면 가져와야 한다
+            mkdir -p "$OLD"; mv "$KEEP/claude.png" "$OLD/claude.png"; cp "$OLD/claude.png" /tmp/claude.png
+            bare /bin/bash garak/install.sh; clean; cmp /tmp/gpt.png $IN/gpt.png; echo "간직한 로고를 다시 씀"; cmp /tmp/claude.png $IN/claude.png; echo "겹의 로고를 가져옴"; codesign --verify --deep --strict /Applications/Garak.app; plutil -extract NSMicrophoneUsageDescription raw /Applications/Garak.app/Contents/Info.plist; } 2>&1 | tee /tmp/install.log
+          cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
+      - name: 앱 시험
+        timeout-minutes: 12
+        run: |
+          cd garak && set -o pipefail
+          # 로제타로 돌리는 인텔용 앱은 훨씬 느리다. 핵심 시험만 기다림을 늘려 돌린다
+          if [ "$GARAK_ARCH" = x86_64 ]; then export GARAK_SLOW=4; only=(--test-name-pattern='연습용 곡|연필로|피아노 롤|라이브러리에서|저장하고, 닫고|저장하지 않고'); fi
+          node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
+      - name: 소리 파일 시험
+        if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
+        timeout-minutes: 8
+        run: |
+          cd garak && set -o pipefail
+          node --test --test-reporter=spec tests/audio.test.cjs 2>&1 | tee /tmp/audio.log
+      - name: 맥에서만 하는 시험
+        if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
+        timeout-minutes: 12
+        run: |
+          cd garak && set -o pipefail
+          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+      - name: AI 연결과 엔진 시험
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          cd garak && set -o pipefail
+          if [ "$GARAK_ARCH" != x86_64 ]; then chat=tests/chat.test.cjs; fi
+          node --test --test-concurrency=1 --test-reporter=spec tests/ai.test.cjs tests/engine.test.mjs $chat 2>&1 | tee /tmp/ai.log
+      - name: 결과 남기기
+        if: always()
+        run: |
+          touch /tmp/{install,test,audio,mac,ai}.log /tmp/shots/facts.txt
+          note() { [ -n "$2" ] || return 0; printf '::%s title=%s::%s\n' "${3:-notice}" "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          pass() { grep -E '(✔|✖|﹣|ℹ (pass|fail|skipped)) ' "$1" | sed '/failing tests:/,$d' | cut -c1-140 | head -40; }
+          lost() { sed -n '/failing tests:/,$p' "$1" | grep -vE '^ +at (Test|async Test|process|node:)|^$' | cut -c1-240 | sed -n "$2"; }
+          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 20 | cut -c1-160)"
+          note 시험 "$(pass /tmp/test.log)"
+          note 실패 "$(lost /tmp/test.log 1,30p)"
+          note 소리시험 "$(pass /tmp/audio.log)"
+          note 소리실패 "$(lost /tmp/audio.log 1,30p)"
+          note 맥시험 "$(pass /tmp/mac.log)"
+          note 맥실패1 "$(lost /tmp/mac.log 1,28p)"
+          note 맥실패2 "$(lost /tmp/mac.log 29,56p)"
+          note 맥실패3 "$(lost /tmp/mac.log 57,90p)"
+          note 연결 "$(grep -E '(✖|ℹ (pass|fail|skipped)) ' /tmp/ai.log | cut -c1-200 | head -20)"
+          note 연결실패 "$(lost /tmp/ai.log 1,30p)"
+          note 사실1 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 1,20p)" warning
+          note 사실2 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 21,60p)" warning
+      - name: 창 그림 남기기
+        if: always()
+        run: |
+          [ -f /tmp/shots/window.png ] || exit 0
+          sips -s format jpeg -s formatOptions 45 -Z 1100 /tmp/shots/window.png --out /tmp/w.jpg >/dev/null; ls -l /tmp/w.jpg
+          base64 -i /tmp/w.jpg | tr -d '\n' | fold -w 3800 | awk '{ k = NR <= 10 ? "notice" : NR <= 20 ? "warning" : "error"; if (NR <= 30) printf "::%s title=창%03d::%s\n", k, NR, $0 }'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.os }}-${{ matrix.chip || 'arm64' }}", path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }

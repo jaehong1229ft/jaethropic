@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('garak', {
   pathOf: f => { const p = webUtils.getPathForFile(f); if (p) ipc.send('grant-drop', p); return p || null; },
   recent: { list: ask('recent-list'), add: ask('recent-add'), drop: ask('recent-drop') },
   work: { audio: ask('work-audio'), json: ask('work-json'), list: ask('work-list'), read: ask('work-read'), drop: ask('work-drop') }, pack: { open: ask('pack-open'), save: ask('pack-save'), audio: ask('audio-read') },
-  mic: ask('mic'), busy: tell('busy'), editRole: tell('edit-role'), nudge: tell('nudge'), theme: tell('theme'), title: tell('title'), zoomWindow: tell('zoom-window'), openExternal: tell('external'), closeNow: tell('close-now'), logos: ask('logos'), ready: tell('ready'),
+  mic: ask('mic'), busy: tell('busy'), editRole: tell('edit-role'), nudge: tell('nudge'), theme: tell('theme'), title: tell('title'), zoomWindow: tell('zoom-window'), openExternal: tell('external'), closeNow: tell('close-now'), logos: ask('logos'), logoPick: ask('logo-pick'), logoClear: ask('logo-clear'), ready: tell('ready'),
   menu: tell('menu'), onMenu: hear('menu'), onOpen: hear('open'), onClose: hear('close'), onError: hear('error-text'),
   ai: { ask: ask('ai'), tell: tell('ai-tell'), on: hear('ai-event') },
 });

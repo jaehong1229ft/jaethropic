@@ -53,7 +53,7 @@ app.work = async (title, fn) => { const el = document.createElement('div'); el.c
 /* ───────── 화면 ───────── */
 mountTyping(app); mountTop(app, $('top'), $('tools')); new Arrange(app, $('arrange')); mountLive(app, $('arrange')); mountBottom(app, $('bottom')); mountLibrary(app, $('library')); mountInspector(app, $('inspector')); mountLoops(app, $('side')); mountHome(app, $('home'));
 installTalks(app); app.hand = new Hand(app); mountChat(app, $('chat')); bindKeys(app); startAutosave(app);
-app.on('doc', () => closeWins()); let n = 0; app.on('working', d => { n = Math.max(0, n + d); document.body.classList.toggle('busy', n > 0); });
+app.on('doc', () => closeWins()); app.on('shell', () => { if (app.atHome) closeWins(); }); let n = 0; app.on('working', d => { n = Math.max(0, n + d); document.body.classList.toggle('busy', n > 0); });
 const tick = () => { app.frame++; app.emit('frame'); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 
 /* ───────── 메뉴 막대 ───────── */

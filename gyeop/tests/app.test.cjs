@@ -9,7 +9,7 @@ const { driver, order, ROOT, MAC, CMD } = require('./drive.cjs'), TMP = fs.mkdte
 let D; const via = k => (...a) => D[k](...a), [js, run, key, shot, click, drag, wait, layers, pixel, answer, openFiles, talk] = ['js', 'run', 'key', 'shot', 'click', 'drag', 'wait', 'layers', 'pixel', 'answer', 'openFiles', 'talk'].map(via);
 
 test.before(async () => { D = await driver(); await D.launch(DATA); });
-test.after(async () => { await D.end(); fs.rmSync(TMP, { recursive: true, force: true }); });
+test.after(async () => { await D.end(); fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 }); });
 
 test('처음 화면에서 연습용 그림을 연다', async () => {
   await shot('home'); assert.equal(await js(() => gyeop.atHome), true); await run('app.sample'); await wait(500); const L = await layers(); assert.ok(L.length >= 8); assert.ok(L.some(l => l.type === 'text')); await shot('sample');

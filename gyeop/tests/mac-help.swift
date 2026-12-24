@@ -2,7 +2,7 @@
 //   keys  "49+ 55+ 49- 55-"          진짜 키보드처럼 키 번호를 누르고(+) 뗀다(-)
 //   input com.apple.keylayout.ABC    입력기를 바꾸고 지금 입력기를 알려 준다
 //   photo 경로 형식 방향 [p3]         네 귀퉁이 색이 다른 400x300 사진을 방향 표시와 함께 만든다
-//   names 프로세스번호                화면 읽기 기능으로 단추를 세고 이름이 있는지 본다
+//   names 프로세스번호                화면 읽기 기능으로 단추를 세고 이름이 있는지 본다(눌린 상태가 있는 단추는 체크 상자로 보인다)
 import AppKit
 import Carbon
 import ImageIO
@@ -47,7 +47,7 @@ case "names":
   func get(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil }
   func walk(_ e: AXUIElement, _ deep: Int) {
     all += 1; if deep > 60 || all > 20000 { return }
-    if let r = get(e, kAXRoleAttribute) as? String, r == "AXButton" {
+    if let r = get(e, kAXRoleAttribute) as? String, ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"].contains(r) {
       let n = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].compactMap { get(e, $0) as? String }.first { !$0.isEmpty }
       buttons += 1; if let n { if seen.count < 400 { seen.append(n) } } else if (get(e, kAXSubroleAttribute) as? String)?.hasSuffix("Button") != true { blank += 1 }
     }

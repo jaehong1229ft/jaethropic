@@ -15,13 +15,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-26-intel, macos-15, macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다. intel이 없는 것은 애플 칩이다
+        # xcode-27 실행기는 macOS 27이다. intel이 없는 것은 애플 칩이다.
+        # 인텔 실행기에는 그래픽 장치가 없어서 그림 그리는 방식을 바꿔 준다(angle). 실제 인텔 맥에서는 필요 없다
+        include:
+          - { os: macos-15-intel, angle: gl }
+          - { os: macos-26-intel, angle: swiftshader }
+          - { os: xcode-27 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
       GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop
       GYEOP_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
+      GYEOP_ANGLE: ${{ matrix.angle }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -59,7 +65,8 @@ jobs:
           note 맥실패2 "$(lost /tmp/mac.log 29,56p)"
           note 맥실패3 "$(lost /tmp/mac.log 57,90p)"
           note 사실 "$(cut -c1-420 /tmp/shots/facts.txt | head -40)"
-          note 엔진 "$(grep -vE 'DevTools|WebGL' /tmp/engine.log | tail -n 12 | cut -c1-240)"
+          note 엔진 "$(grep -E '통과,|✗|기대' /tmp/engine.log | tail -n 12 | cut -c1-240)"
+          note 그래픽 "$(grep -iE 'angle|metal|opengl|egl|gpu|webgl' /tmp/engine.log | head -n 14 | cut -c1-260)"
       - name: 창 그림 남기기
         if: always()
         run: |

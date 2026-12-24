@@ -11,7 +11,9 @@ import { ask, dialog, toast } from './ui/pop.js';
 import { h } from './ui/dom.js';
 
 const err = (m, fix) => Object.assign(new Error(m), { soft: true, fix });
-const base = p => String(p).split(/[\\/]/).pop();
+/** 맥은 한글 파일 이름을 자모로 풀어서 건네기도 한다(ㅎㅏㄴ). 이름은 합친 글자로 바꿔 쓰고, 경로는 받은 그대로 둔다 */
+const nfc = t => String(t ?? '').normalize('NFC');
+const base = p => nfc(String(p).split(/[\\/]/).pop());
 const stem = p => base(p).replace(/\.[^.]+$/, '');
 export const OPEN_EXT = ['gyeop', 'psd', 'psb', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg', 'heic', 'heif', 'tif', 'tiff', 'dng', 'cr2', 'cr3', 'nef', 'arw', 'raf', 'orf', 'rw2'];
 let psdReady = null;
@@ -32,7 +34,7 @@ export async function picture(app, bytes, name) {
   }
 }
 export async function openPath(app, path) {
-  const had = app.docs.find(d => d.file === path); if (had) { app.show(had); return had; }
+  const had = app.docs.find(d => d.file && nfc(d.file) === nfc(path)); if (had) { app.show(had); return had; }
   app.busy('여는 중'); try { const b = new Uint8Array(await app.bridge.read(path)); return await openBytes(app, b, base(path), path); } finally { app.busy(null); }
 }
 export async function openBytes(app, bytes, name, path) {

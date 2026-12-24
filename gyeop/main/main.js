@@ -8,7 +8,7 @@ const { execFile } = require('node:child_process'), { randomUUID } = require('no
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', TEST = process.env.GYEOP_TEST === '1';
 app.setName('겹');
 if (process.env.GYEOP_DATA) app.setPath('userData', process.env.GYEOP_DATA); else app.setPath('userData', path.join(app.getPath('appData'), 'Gyeop'));
-if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
+if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); if (process.env.GYEOP_ANGLE) app.commandLine.appendSwitch('use-angle', process.env.GYEOP_ANGLE); }
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -70,7 +70,7 @@ ipcMain.handle('convert', async (_, name, bytes) => {
 let recents = null, reading = null; const loadRecent = async () => { reading ||= readJson(RECENT, []).then(L => { recents = (Array.isArray(L) ? L : []).filter(r => r && typeof r.path === 'string'); }); await reading; return recents; };
 const saveRecent = () => saveJson(RECENT, recents);
 ipcMain.handle('recent-list', async () => { const L = await loadRecent(), ok = L.filter(r => fs.existsSync(r.path)); ok.forEach(r => grant(r.path, /\.gyeop$/i.test(r.path))); return ok; });
-ipcMain.handle('recent-add', async (_, r) => { await loadRecent(); const p = norm(r.path); if (!canRead.has(p)) return; recents = [{ path: p, name: String(r.name), w: +r.w, h: +r.h, thumb: String(r.thumb || '').startsWith('data:image/') ? r.thumb : null, t: Date.now() }, ...recents.filter(x => x.path !== p)].slice(0, 40); await saveRecent(); app.addRecentDocument(p); });
+ipcMain.handle('recent-add', async (_, r) => { await loadRecent(); const p = norm(r.path); if (!canRead.has(p)) return; recents = [{ path: p, name: String(r.name), w: +r.w, h: +r.h, thumb: String(r.thumb || '').startsWith('data:image/') ? r.thumb : null, t: Date.now() }, ...recents.filter(x => x.path.normalize('NFC') !== p.normalize('NFC'))].slice(0, 40); await saveRecent(); app.addRecentDocument(p); });
 ipcMain.handle('recent-drop', async (_, p) => { await loadRecent(); recents = recents.filter(r => r.path !== p); await saveRecent(); return recents; });
 const autoId = id => { if (!/^[\w-]{1,64}$/.test(id)) throw new Error('잘못된 자동 저장 번호'); return path.join(AUTO, id); };
 ipcMain.handle('auto-write', async (_, id, bytes, meta) => { const p = autoId(id); await fsp.mkdir(AUTO, { recursive: true }); await fsp.writeFile(p + '.tmp', bytes); await fsp.rename(p + '.tmp', p + '.gyeop'); await saveJson(p + '.json', { name: String(meta.name), file: meta.file ? String(meta.file) : null, t: +meta.t, thumb: String(meta.thumb || '').startsWith('data:image/') ? meta.thumb : null }); });

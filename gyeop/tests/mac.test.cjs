@@ -26,7 +26,7 @@ const near = (a, b, d = 12) => a.length >= 3 && [0, 1, 2].every(i => Math.abs(a[
 const photo = (name, type, turn, p3) => { const f = path.join(TMP, name), c = help('photo', f, type, turn, ...(p3 ? ['p3'] : [])).split('\n').map(l => l.split(',').map(Number)); return { f, red: c[0], green: c[1], blue: c[2], gray: c[3] }; };
 
 test.before(async () => { execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); await front(); }, { timeout: 300000 });
-test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); fs.rmSync(TMP, { recursive: true, force: true }); });
+test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 }); });
 
 test('파인더에서 켜도 Claude Code와 Codex를 찾는다', () => {
   // 파인더에서 켠 앱은 터미널의 PATH를 모른다. 하나는 공식 설치 자리에, 하나는 .zshrc만 아는 자리에 두고 찾게 한다(빈 홈 폴더를 쓴다)
@@ -83,12 +83,13 @@ test('돌려 찍은 사진이 바로 선다', async () => {
 
 test('한글 입력기: 글자 도구, 단축키, 채팅', async t => {
   let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); return t.skip('한글 입력기를 켜지 못함'); } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) return t.skip('한글 입력기를 고르지 못함');
+  t.after(() => help('input', 'com.apple.keylayout.ABC')); // 한글로 남겨 두면 다음 시험의 ⌘C가 ⌥⌘C가 된다
   const type = async s => { help('keys', s.split(' ').flatMap(k => [k + '+', k + '-']).join(' ')); await sleep(350); };
   await home(); await blank(); osa('tell application "Finder" to activate'); await sleep(500); await front();
   // 한글 상태에서도 자판 자리로 도구를 고른다: B(11), T(17)
   await type('11'); assert.equal(await js(() => gyeop.tool), 'brush', '한글 상태의 B'); await type('17'); assert.equal(await js(() => gyeop.tool), 'text', '한글 상태의 T');
-  await D.click(200, 200); await type('5 4 32 15 32 3'); fact('조합 중', await js(() => document.querySelector('.textkey')?.value)); await type('53'); await sleep(200); if (await js(() => !!gyeop.modal)) await type('53'); const L = await D.layers(); fact('글자 레이어', L.at(-1)); assert.ok(L.some(l => l.type === 'text' && l.text === '한글'), JSON.stringify(L.at(-1)));
-  await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); await D.page.locator('.cbox textarea').click(); const n = await js(() => gyeop.talks.claude.items.length); await type('2 40 1 45 32 2'); fact('채팅 칸', await D.page.locator('.cbox textarea').inputValue()); await type('36'); await D.answered('claude', n); const I = await js(n => gyeop.talks.claude.items.slice(n).filter(i => i.kind === 'me' || i.kind === 'user').map(i => i.text), n); fact('보낸 말', I); assert.equal(await D.page.locator('.cbox textarea').inputValue(), '', '채팅 칸에 남은 글자'); assert.equal(I.length, 1); help('input', 'com.apple.keylayout.ABC');
+  await D.click(200, 200); await type('5 40 1 15 46 3'); fact('조합 중', await js(() => document.querySelector('.textkey')?.value)); await type('53'); await sleep(200); if (await js(() => !!gyeop.modal)) await type('53'); const L = await D.layers(); fact('글자 레이어', L.at(-1)); assert.ok(L.some(l => l.type === 'text' && l.text === '한글'), JSON.stringify(L.at(-1)));
+  await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); await D.page.locator('.cbox textarea').click(); const n = await js(() => gyeop.talks.claude.items.length); await type('2 40 1 1 32 2'); fact('채팅 칸', await D.page.locator('.cbox textarea').inputValue()); await type('36'); await D.answered('claude', n); const I = await js(n => gyeop.talks.claude.items.slice(n).filter(i => i.kind === 'me' || i.kind === 'user').map(i => i.text), n); fact('보낸 말', I); assert.equal(await D.page.locator('.cbox textarea').inputValue(), '', '채팅 칸에 남은 글자'); assert.deepEqual(I, ['안녕']);
 });
 
 test('켜 둔 앱으로 파일을 연다', async () => {

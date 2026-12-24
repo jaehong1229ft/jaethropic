@@ -40,11 +40,11 @@ mkdir -p "${CACHE}"
 ZIP="${CACHE}/electron-v${VER}-darwin-${ARCH}.zip"
 good() { [ -f "${ZIP}" ] && [ "$(shasum -a 256 "${ZIP}" | cut -d' ' -f1)" = "${SUM}" ]; }
 if ! good; then
-  say "1/3  Electron ${VER}을 받습니다. 약 120MB이고 처음 한 번만 받습니다."
+  say "1/3  Electron ${VER} 파일을 받습니다. 약 120MB이고 처음 한 번만 받습니다."
   curl -fL --retry 3 --progress-bar -o "${ZIP}.part" "https://github.com/electron/electron/releases/download/v${VER}/electron-v${VER}-darwin-${ARCH}.zip" || die "내려받지 못했습니다. 인터넷 연결을 확인하고 다시 실행하세요."
   mv "${ZIP}.part" "${ZIP}"
   good || { rm -f "${ZIP}"; die "받은 파일의 지문이 공식 값과 다릅니다. 안전을 위해 지웠습니다. 다시 실행하세요."; }
-else say "1/3  받아 둔 Electron ${VER}을 씁니다."; fi
+else say "1/3  받아 둔 Electron ${VER} 파일을 씁니다."; fi
 
 # ---------- 조립 ----------
 say "2/3  앱을 조립합니다."
@@ -82,5 +82,5 @@ codesign --verify --deep --strict "${NEW}" || die "서명 확인에 실패했습
 say "3/3  ${DEST} 폴더에 넣습니다."
 if [ -e "${APP}" ]; then mv "${APP}" "${WORK}/old.app" 2>/dev/null || die "macOS가 예전 겹을 바꾸지 못하게 막았습니다. 응용 프로그램 폴더의 겹을 휴지통에 넣고 다시 실행하세요. 작업 파일은 다른 곳에 있어 지워지지 않습니다."; fi
 mv "${NEW}" "${APP}" || { if [ -e "${WORK}/old.app" ]; then mv "${WORK}/old.app" "${APP}"; fi; die "${DEST} 폴더에 넣지 못했습니다."; }
-say ""; say "겹 ${NUM}을 설치했습니다. 위치: ${APP}"
+say ""; say "겹 ${NUM} 설치를 마쳤습니다. 위치: ${APP}"
 [ "${GYEOP_NO_OPEN:-}" = 1 ] || open "${APP}"

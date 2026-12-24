@@ -12,7 +12,8 @@ import { AI_DIALOGS } from './ui/ai-dialogs.js';
 import { mountChat } from './ui/chat.js';
 import { installTalks } from './ai/chat.js';
 import { Hand } from './ai/hand.js';
-import { bindKeys, onNativeMenu, nativeTemplate } from './ui/menus.js';
+import { bindKeys, canvasMenu, onNativeMenu, nativeTemplate } from './ui/menus.js';
+import { installHangul } from './ui/hangul.js';
 import { setDropper } from './ui/controls.js';
 import { dialog, toast } from './ui/pop.js';
 import { h, later, render } from './ui/dom.js';
@@ -28,6 +29,7 @@ await Promise.race([document.fonts.load('600 20px "Pretendard Variable"', '가A1
 const $ = id => document.getElementById(id), bridge = window.gy || { mac: false };
 /** 그래픽 장치를 쓸 수 없으면 빈 창 대신 까닭과 할 일을 보여 준다 */
 const start = () => { try { return new App($('gl'), bridge); } catch (e) { document.body.className = 'stuck'; document.body.replaceChildren(); render(document.body, h('h1', '그래픽 장치를 쓸 수 없어 시작하지 못했습니다'), h('p', '겹을 끝내고(⌘Q) 맥을 다시 시작한 뒤 켜 보세요. 저장해 둔 파일은 그대로 있습니다.'), h('p.faint', '원격 접속이나 가상 컴퓨터에는 그래픽 장치가 없어 켜지지 않을 수 있습니다.')); throw e; } };
+installHangul(bridge);
 const app = window.gyeop = start(); app.atHome = true; app.recents = [];
 if (bridge.mac) document.documentElement.dataset.mac = '';
 const view = new View(app, $('canvas'), $('gl'));
@@ -55,7 +57,7 @@ mountPanels(app, $('panels'));
 mountShell(app, { title: $('title'), stage: $('stage'), rail: $('rail'), opts: $('opts'), stat: $('stat') });
 mountHome(app, $('home'));
 installTalks(app); app.hand = new Hand(app); mountChat(app, $('chat'));
-bindKeys(app); startAutosave(app);
+bindKeys(app); app.context = e => canvasMenu(app, e); startAutosave(app);
 app.on('doc', d => { if (d) { app.atHome = false; app.emit('shell'); } });
 
 /* ---------- 메뉴 막대 ---------- */

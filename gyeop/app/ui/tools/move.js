@@ -9,17 +9,16 @@ import * as LY from '../../layers.js';
 import { h, icon, clamp } from '../dom.js';
 import { check, ib, numBox, pick, seg, field, slider } from '../controls.js';
 
-/** 문서의 한 점에 보이는 가장 위 레이어 */
-export function hitLayer(app, x, y, whole = false) {
-  const go = list => {
-    for (let i = list.length - 1; i >= 0; i--) {
-      const L = list[i]; if (!L.vis || !L.op) continue; if (L.mask?.on && L.mask.r.pixel(Math.floor(x - L.mask.x), Math.floor(y - L.mask.y)) < 12) continue;
-      if (L.kids) { const k = go(L.kids); if (k) return whole ? L : k; continue; } if (!L.r || !LY.hasPixels(L)) continue;
-      const [u, v] = L.smart ? M3.at(M3.inv(L.smart.H), x, y) : [x - L.x, y - L.y]; if (L.r.pixel(Math.floor(u), Math.floor(v))[3] > 10) return L;
-    } return null;
-  };
-  return go(app.doc.state.layers);
+/** 문서의 한 점에 그림이 있는 레이어를 위에서부터 하나씩 */
+export function* layersAt(app, x, y, list = app.doc.state.layers) {
+  for (const L of list.toReversed()) {
+    if (!L.vis || !L.op) continue; if (L.mask?.on && L.mask.r.pixel(Math.floor(x - L.mask.x), Math.floor(y - L.mask.y)) < 12) continue;
+    if (L.kids) { yield* layersAt(app, x, y, L.kids); continue; } if (!L.r || !LY.hasPixels(L)) continue;
+    const [u, v] = L.smart ? M3.at(M3.inv(L.smart.H), x, y) : [x - L.x, y - L.y]; if (L.r.pixel(Math.floor(u), Math.floor(v))[3] > 10) yield L;
+  }
 }
+/** 문서의 한 점에 보이는 가장 위 레이어. whole이면 그 레이어를 담은 가장 바깥 그룹 */
+export function hitLayer(app, x, y, whole = false) { const L = layersAt(app, x, y).next().value || null; return L && whole ? app.doc.state.layers.find(t => t.id === L.id || (t.kids && findLayer(t.kids, L.id))) : L; }
 export const boundsOf = (app, list) => list.reduce((a, l) => unionRect(a, app.comp.bounds(l)), null);
 const corners = b => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
 
@@ -109,6 +108,11 @@ export class Transform {
       field('너비', numBox({ v: pc(p.sx), step: .1, unit: '%', w: 62, label: '너비 비율', on: v => set({ sx: v / 100 || .001, ...(this.linked ? { sy: v / 100 * (p.sy / p.sx || 1) || .001 } : {}) }) })), ib(this.linked ? 'link' : 'unlink', '가로세로 비율 유지', () => { this.linked = !this.linked; this.app.emit('opts'); }, { on: this.linked, size: 15 }), field('높이', numBox({ v: pc(p.sy), step: .1, unit: '%', w: 62, label: '높이 비율', on: v => set({ sy: v / 100 || .001, ...(this.linked ? { sx: v / 100 * (p.sx / p.sy || 1) || .001 } : {}) }) })),
       field('각도', numBox({ v: +p.a.toFixed(1), step: .1, unit: '°', w: 56, label: '각도', on: v => set({ a: v }) })), h('span', ib('fliph', '좌우 뒤집기', () => { this.T = M3.mul(this.T, M3.about(M3.scale(-1, 1), b.x + b.w / 2, b.y + b.h / 2)); this.show(); }, { size: 17 }), ib('flipv', '위아래 뒤집기', () => { this.T = M3.mul(this.T, M3.about(M3.scale(1, -1), b.x + b.w / 2, b.y + b.h / 2)); this.show(); }, { size: 17 })),
       pick({ v: this.resample, options: RESAMPLES, label: '보간 방식', on: v => { this.resample = v; this.app.emit('opts'); } }), h('span.grow'), this.buttons()];
+  }
+  /** 오른쪽을 누르면 나오는 메뉴 */
+  menu() {
+    const b = this.box, put = T => { this.T = T; this.show(); }, turn = a => () => put(M3.mul(M3.about(M3.rot(a * Math.PI / 180), ...this.pivot), this.T)), flip = (x, y) => () => put(M3.mul(this.T, M3.about(M3.scale(x, y), b.x + b.w / 2, b.y + b.h / 2))), free = this.mode === 'free';
+    return [{ label: '자유 변형', check: free, on: () => this.setMode('free') }, { label: '휘기', check: !free, on: () => this.setMode('warp') }, '-', ...(free ? [{ label: '시계 방향 90°', on: turn(90) }, { label: '반시계 방향 90°', on: turn(-90) }, { label: '180°', on: turn(180) }, { label: '좌우 뒤집기', on: flip(-1, 1) }, { label: '위아래 뒤집기', on: flip(1, -1) }, '-'] : [])];
   }
   modeSeg() { return seg({ v: this.mode, label: '변형 방식', options: [['free', '자유'], ['warp', '휘기']], on: v => this.setMode(v) }); }
   buttons() { return h('div.row.done', h('button.btn', { onclick: () => this.app.finish(false) }, '취소'), h('button.btn.pri', { onclick: () => this.app.finish(true) }, '적용')); }

@@ -1,9 +1,15 @@
-// 맥의 한글 입력기(두벌식)와 크로미움이 어긋나는 곳을 메운다. 맥에서만 켠다.
+// 맥의 한글 입력기(두벌식)와 크로미움이 어긋나는 두 곳을 메운다. 둘 다 입력기가 화면과 주고받는 말을 받아 적어 찾았다.
 //
-// 앱을 켠 뒤 처음 쓰는 글자가 갈라진다: "한글"을 치면 "하ㄴ글".
-// 입력기가 첫 두 글쇠(ㅎ, ㅏ)를 조합하지 않고 그냥 넣어 보다가, 크로미움이 맞는 답을 주지 않으면
-// 조합 방식으로 갈아탄다. 이때 ㄴ을 앞 글자에 붙이지 못하고 새 글자로 시작한다.
-// 그래서 그냥 들어온 첫소리부터 자리를 기억해 두었다가, 갈라진 글자를 두벌식 차례로 다시 모은다.
+// 1. 받침 다음 첫소리가 사라진다: "한글"이 "한ㅡㄹ"
+//    크로미움은 스크립트가 옮긴 초점과 스크립트가 바꾼 글을 입력기에 알리지 않는다. 입력기는 옛 커서 자리의 글을
+//    읽고, 제가 쓴 글과 다르다며 글쇠 하나를 버린다. 글쇠 신호를 처리하는 동안 옮긴 커서는 알려 주므로, 본체에
+//    부탁해 아무 일도 하지 않는 글쇠(F24)를 받고 그 안에서 커서를 다시 놓는다.
+//
+// 2. 맥을 켠 뒤 이 앱에서 처음 쓰는 글자가 갈라진다: "한글"이 "하ㄴ글"
+//    입력기가 처음 보는 앱에는 글자를 조합하지 않고 그냥 넣어 본다. 크로미움의 답이 한 박자 늦으면 조합 방식으로
+//    갈아타는데, 이때 받침을 앞 글자에 붙이지 못한다. 그냥 들어온 첫소리의 자리를 기억해 두었다가 다시 모은다.
+//    입력기는 제가 쓴 글자 수를 세므로, 하ㄴ(두 글자)을 한(한 글자)으로 줄이면 1번처럼 글쇠를 버린다. 그래서 하 뒤에
+//    받침 자모를 붙여 두 글자로 둔다. 화면에는 한으로 보인다. 칸을 떠나거나 글쇠로 커서를 옮길 때 완성형으로 바꾼다.
 
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
 /** 두 번에 나눠 치는 글자: ㅗ 다음 ㅏ는 ㅘ */
@@ -29,23 +35,47 @@ function compose(keys) {
   flush(); return out;
 }
 /** 갈라진 글자를 다시 모은다: 하ㄴ글 → 한글. 제대로 모인 글은 그대로 둔다 */
-export const mend = s => compose(keysOf(s));
+export const mend = s => compose(keysOf(s.normalize('NFC')));
+/** 글자 수를 그대로 두고 모은다: 하ㄴ → 하+받침 자모, ㅎㅏㄴ → 첫소리+가운뎃소리+받침 자모. 그렇게 적을 수 없으면 받은 대로 돌려준다 */
+export function join(raw) {
+  const s = mend(raw), more = raw.length - s.length, j = s ? s[0].normalize('NFD') : ''; if (!more) return s; if (more >= j.length) return raw;
+  return (more === 1 && j.length === 3 ? j.slice(0, 2).normalize('NFC') + j[2] : j) + s.slice(1);
+}
 
-/** 글자 칸을 지켜보다가 갈라진 첫 글자를 고친다 */
-export function installHangul(doc = document) {
-  let b = null; // 지켜보는 자리 { el, from, to }
-  const jamo = s => /^[ㄱ-ㅎㅏ-ㅣ]$/.test(s || '');
-  doc.addEventListener('input', e => {
-    const el = e.target; if (e.mended || typeof el.setRangeText !== 'function') return; const at = el.selectionStart;
-    if (e.inputType === 'insertCompositionText') { if (b?.el === el) b.to = at; return; }
-    if (e.inputType === 'insertText' && !e.isComposing && jamo(e.data)) { b = { el, from: at - 1, to: at }; return; } // 조합하지 않고 그냥 들어온 낱자
-    if (!(b?.el === el && e.inputType === 'insertText' && at === b.to)) b = null; // 그 자리를 바꿔 넣은 것(ㅎ을 하로)만 이어서 본다
-  }, true);
-  doc.addEventListener('compositionstart', e => { if (b && (b.el !== e.target || e.target.selectionStart !== b.to)) b = null; }, true);
-  doc.addEventListener('compositionend', e => {
-    if (b?.el !== e.target) return; const { el, from, to } = b, was = el.value.slice(from, to), now = mend(was); if (jamo(e.data)) b.to = from + now.length; else b = null;
-    if (now === was) return; el.setRangeText(now, from, to, 'end'); el.dispatchEvent(Object.assign(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }), { mended: true }));
-  }, true);
-  doc.addEventListener('keydown', e => { if (b && !jamo(e.key) && e.key !== 'Process' && !e.isComposing && !['Shift', 'CapsLock'].includes(e.key)) b = null; }, true);
-  for (const k of ['focusout', 'pointerdown']) doc.addEventListener(k, () => { b = null; }, true);
+let ask = null;
+/** 초점이 있는 글자 칸의 글을 스크립트로 바꾼 뒤 부른다. 초점을 옮긴 때에는 저절로 불린다 */
+export const moved = () => ask?.();
+
+/** 다른 부품이 글쇠를 듣기 전에 한 번 부른다 */
+export function installHangul(bridge) {
+  ask = () => bridge.nudge?.(); const on = (k, f) => addEventListener(k, f, true), jamo = s => /^[ㄱ-ㅎㅏ-ㅣ]$/.test(s || ''), field = el => !!el?.matches?.('input, textarea') && el.selectionStart != null && !el.readOnly;
+  const tell = el => el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
+  let composing = false, quiet = false, wiped = null, b = null, loose = null; // b는 조합하지 않고 그냥 들어온 첫 글자의 자리 { el, from, to }, loose는 받침 자모로 붙여 둔 글자가 있는 칸
+
+  /* 1. 커서 자리 다시 알리기 */
+  on('keyup', e => {
+    if (e.key !== 'F24') return; e.stopImmediatePropagation(); const el = document.activeElement; if (composing || !field(el)) return;
+    const { value: v, selectionStart: s, selectionEnd: t, selectionDirection: dir } = el, far = s ? 0 : v.length; quiet = true;
+    try { if (v) { el.setSelectionRange(far, far); el.setSelectionRange(s, t, dir); } else { wiped = el; el.value = ' '; el.select(); document.execCommand('delete'); } } finally { quiet = false; } // 빈 칸은 커서를 옮길 데가 없어 한 글자를 넣었다가 지운다
+  });
+  on('focusin', e => { composing = false; b = null; if (field(e.target)) moved(); });
+
+  /* 2. 갈라진 첫 글자 모으기 */
+  on('input', e => {
+    if (quiet) return e.stopImmediatePropagation(); const el = e.target; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
+    if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return; const at = el.selectionStart;
+    if (e.inputType === 'insertText' && jamo(e.data)) b = { el, from: at - 1, to: at }; else if (b?.el !== el || e.inputType !== 'insertText' || at !== b.to) b = null; // 그 자리를 바꿔 넣은 것(ㅎ을 하로)만 이어서 본다
+  });
+  on('compositionstart', e => { composing = true; if (b && (b.el !== e.target || b.el.selectionStart !== b.to)) b = null; });
+  on('compositionend', e => {
+    composing = false; if (!b || b.el !== e.target) return; const { el, from } = b, to = el.selectionStart, raw = el.value.slice(from, to), now = join(raw);
+    b = !e.data || jamo(e.data) ? { el, from, to } : null; if (now !== raw) { el.setRangeText(now, from, to, 'end'); loose = el; tell(el); }
+  });
+  /** 받침 자모로 붙여 둔 글자를 완성형으로 바꾼다. 글자 수가 줄어드므로 입력기가 자리를 새로 세는 때에만 한다 */
+  const tidy = () => {
+    const el = loose, v = el?.value, w = v?.normalize('NFC'); b = loose = null; if (v === w) return;
+    const at = i => v.slice(0, i).normalize('NFC').length, s = at(el.selectionStart), t = at(el.selectionEnd); el.value = w; el.setSelectionRange(s, t); tell(el); moved();
+  };
+  on('keydown', e => { if (e.isComposing || jamo(e.key)) return; if (/^(Enter|Escape|Tab|Arrow|Home|End|Page)/.test(e.key) || (e.key.length === 1 && (e.metaKey || e.ctrlKey))) tidy(); else if (!['Process', 'Shift', 'CapsLock'].includes(e.key)) b = null; });
+  on('pointerdown', tidy); on('blur', tidy);
 }

@@ -116,7 +116,7 @@ export class View {
     const o = this.ov, { app } = this;
     o.addEventListener('pointerdown', e => {
       o.focus({ preventScroll: true }); if (popsOpen()) closePops(); if (!app.doc || this.act) return; const ev = this.event(e), i = this.insets; e.preventDefault();
-      if (e.button === 2 || (e.button === 0 && e.ctrlKey && app.bridge.mac)) { app.toolDef?.context?.(ev); return; }
+      if (e.button === 2 || (e.button === 0 && e.ctrlKey && app.bridge.mac)) { app.context?.(ev); return; }
       try { o.setPointerCapture(e.pointerId); } catch { /* 만들어 낸 이벤트 */ }
       const S = 18, onR = app.prefs.rulers && !this.v.rot && ev.sx > i.l && ev.sy > i.t && ev.sx < this.w - i.r && ev.sy < this.h - i.b && (ev.sy < i.t + S || ev.sx < i.l + S);
       if (onR) { this.act = this.dragGuide(ev.sy < i.t + S ? 'h' : 'v', -1); return; }

@@ -41,6 +41,11 @@ function createWindow() {
   win.on('closed', () => { win = null; ready = false; });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://gyeop/')) { e.preventDefault(); external(url); } });
+  // 글 칸이나 끌어서 고른 글에서 오른쪽을 누르면 여는 메뉴. 캔버스와 레이어의 메뉴는 화면이 그린다
+  win.webContents.on('context-menu', (_, p) => {
+    const f = p.editFlags, E = p.isEditable; if (!E && !p.selectionText.trim()) return;
+    Menu.buildFromTemplate([...(E ? [{ role: 'cut', label: '잘라내기', enabled: f.canCut }] : []), { role: 'copy', label: '복사', enabled: f.canCopy }, ...(E ? [{ role: 'paste', label: '붙여넣기', enabled: f.canPaste }, { type: 'separator' }, { role: 'selectAll', label: '모두 선택' }] : [])]).popup({ window: win });
+  });
   win.webContents.on('render-process-gone', (_, d) => { if (closing || d.reason === 'clean-exit') return; const a = dialog.showMessageBoxSync({ type: 'error', message: '화면이 멈췄습니다', detail: '마지막 자동 저장까지는 처음 화면에서 되살릴 수 있습니다.', buttons: ['다시 열기', '끝내기'] }); ready = false; if (a === 0) win?.reload(); else { closing = true; app.quit(); } });
   win.loadURL('app://gyeop/app/index.html');
 }
@@ -84,6 +89,8 @@ ipcMain.handle('clip-write', async (_, png) => { png = Buffer.from(png); await c
 /** 클립보드의 그림. 이 앱에서 복사한 것이면 own만 알린다(레이어째 다시 붙일 수 있게). 화면이 다시 열려 레이어를 잃었으면 raw로 부탁한다 */
 ipcMain.handle('clip-read', async (_, raw) => { for (const it of await clipboard.read()) { const t = it.types.find(t => /^image\/(png|jpeg|webp|tiff)$/.test(t)); if (!t) continue; const im = nativeImage.createFromBuffer(Buffer.from(await (await it.getType(t)).arrayBuffer())), k = imgKey(im); if (!k) continue; const own = k === clipOwn && !raw; return { own, png: own ? null : im.toPNG() }; } return null; });
 ipcMain.on('edit-role', (_, r) => { const w = win?.webContents, f = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo' }[r]; if (w && f) w[f](); });
+// 화면이 부탁하면 아무 일도 하지 않는 글쇠를 하나 보낸다. 까닭은 app/ui/hangul.js에 있다
+ipcMain.on('nudge', () => win?.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' }));
 ipcMain.on('theme', (_, t) => { nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system'; });
 ipcMain.on('title', (_, o) => { if (!win) return; win.setTitle(String(o.name)); if (MAC) { win.setRepresentedFilename(o.file && canRead.has(norm(o.file)) ? o.file : ''); win.setDocumentEdited(!!o.dirty); } });
 ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));

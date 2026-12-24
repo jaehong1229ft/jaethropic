@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('gy', {
   pathOf: f => { const p = webUtils.getPathForFile(f); if (p) ipc.send('grant-drop', p); return p || null; },
   recent: { list: ask('recent-list'), add: ask('recent-add'), drop: ask('recent-drop') },
   autosave: { write: ask('auto-write'), list: ask('auto-list'), read: ask('auto-read'), drop: ask('auto-drop') },
-  clipWrite: ask('clip-write'), clipRead: ask('clip-read'), editRole: tell('edit-role'), theme: tell('theme'), title: tell('title'), zoomWindow: tell('zoom-window'), openExternal: tell('external'), closeNow: tell('close-now'), logos: ask('logos'), ready: tell('ready'),
+  clipWrite: ask('clip-write'), clipRead: ask('clip-read'), editRole: tell('edit-role'), nudge: tell('nudge'), theme: tell('theme'), title: tell('title'), zoomWindow: tell('zoom-window'), openExternal: tell('external'), closeNow: tell('close-now'), logos: ask('logos'), ready: tell('ready'),
   menu: tell('menu'), onMenu: hear('menu'), onOpen: hear('open'), onClose: hear('close'), onError: hear('error-text'),
   ai: { ask: ask('ai'), tell: tell('ai-tell'), on: hear('ai-event') },
 });

@@ -26,7 +26,7 @@ const near = (a, b, d = 12) => a.length >= 3 && [0, 1, 2].every(i => Math.abs(a[
 const photo = (name, type, turn, p3) => { const f = path.join(TMP, name), c = help('photo', f, type, turn, ...(p3 ? ['p3'] : [])).split('\n').map(l => l.split(',').map(Number)); return { f, red: c[0], green: c[1], blue: c[2], gray: c[3] }; };
 
 test.before(async () => { execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); await front(); }, { timeout: 300000 });
-test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 }); });
+test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); await D?.sweep(TMP); });
 
 test('파인더에서 켜도 Claude Code와 Codex를 찾는다', () => {
   // 파인더에서 켠 앱은 터미널의 PATH를 모른다. 하나는 공식 설치 자리에, 하나는 .zshrc만 아는 자리에 두고 찾게 한다(빈 홈 폴더를 쓴다)
@@ -81,15 +81,30 @@ test('돌려 찍은 사진이 바로 선다', async () => {
   }
 });
 
-test('한글 입력기: 글자 도구, 단축키, 채팅', async t => {
-  let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); return t.skip('한글 입력기를 켜지 못함'); } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) return t.skip('한글 입력기를 고르지 못함');
-  t.after(() => help('input', 'com.apple.keylayout.ABC')); // 한글로 남겨 두면 다음 시험의 ⌘C가 ⌥⌘C가 된다
-  const type = async s => { help('keys', s.split(' ').flatMap(k => [k + '+', k + '-']).join(' ')); await sleep(350); };
-  await home(); await blank(); osa('tell application "Finder" to activate'); await sleep(500); await front();
+/** 두벌식으로 친 글쇠 번호 */
+const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 밝기: '12 40 3 15 15 37' };
+const type = async s => { help('keys', (HAN[s] || s).split(' ').flatMap(k => [k + '+', k + '-']).join(' ')); await sleep(350); }, ENTER = '36', ESC = '53';
+const korean = async t => { let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); t.skip('한글 입력기를 켜지 못함'); return false; } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) { t.skip('한글 입력기를 고르지 못함'); return false; } t.after(() => help('input', 'com.apple.keylayout.ABC')); return true; }; // 한글로 남겨 두면 다음 시험의 ⌘C가 ⌥⌘C가 된다
+
+test('한글 입력기: 단축키와 글자 도구', async t => {
+  if (!await korean(t)) return; await home(); await blank(); osa('tell application "Finder" to activate'); await sleep(500); await front();
   // 한글 상태에서도 자판 자리로 도구를 고른다: B(11), T(17)
   await type('11'); assert.equal(await js(() => gyeop.tool), 'brush', '한글 상태의 B'); await type('17'); assert.equal(await js(() => gyeop.tool), 'text', '한글 상태의 T');
-  await D.click(200, 200); await type('5 40 1 15 46 3'); fact('조합 중', await js(() => document.querySelector('.textkey')?.value)); await type('53'); await sleep(200); if (await js(() => !!gyeop.modal)) await type('53'); const L = await D.layers(); fact('글자 레이어', L.at(-1)); assert.ok(L.some(l => l.type === 'text' && l.text === '한글'), JSON.stringify(L.at(-1)));
-  await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); await D.page.locator('.cbox textarea').click(); const n = await js(() => gyeop.talks.claude.items.length); await type('2 40 1 1 32 2'); fact('채팅 칸', await D.page.locator('.cbox textarea').inputValue()); await type('36'); await D.answered('claude', n); const I = await js(n => gyeop.talks.claude.items.slice(n).filter(i => i.kind === 'me' || i.kind === 'user').map(i => i.text), n); fact('보낸 말', I); assert.equal(await D.page.locator('.cbox textarea').inputValue(), '', '채팅 칸에 남은 글자'); assert.deepEqual(I, ['안녕']);
+  const done = async () => { await type(ESC); if (await js(() => !!gyeop.modal)) await type(ESC); }, texts = async () => (await D.layers()).filter(l => l.type === 'text').map(l => l.text), want = [];
+  // 첫 글은 입력기가 이 앱을 처음 보는 때이고, 다음 글은 스크립트가 초점을 옮긴 새 칸이다
+  for (const [i, w] of ['한글', '한글', '안녕하세요 한글을 적습니다', '닭과 값'].entries()) { await D.click(60, 90 + i * 130); await type(w); fact(`글 ${i + 1} 치는 중`, await js(() => document.querySelector('.textkey')?.value)); await done(); want.push(w); fact(`글 ${i + 1}`, (await texts()).at(-1)); }
+  assert.deepEqual(await texts(), want);
+  // 있던 글을 눌러 끝에 이어 쓴다
+  await D.click(75, 85); await code(124, CMD); await type('한글'); await done(); fact('이어 쓴 글', await texts()); assert.ok((await texts()).includes('한글한글'), JSON.stringify(await texts()));
+});
+
+test('한글 입력기: 채팅, 레이어 이름, 창, 명령 찾기', async t => {
+  if (!await korean(t)) return; await home(); await blank(); await D.keys(); await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); const box = D.page.locator('.cbox textarea'), sent = [], want = ['안녕', '한글', '안녕하세요 한글을 적습니다']; await box.click();
+  for (const w of want) { const n = await js(() => gyeop.talks.claude.items.length); await type(w); fact('채팅 칸', await box.inputValue()); await type(ENTER); await D.answered('claude', n); sent.push(await js(n => gyeop.talks.claude.items[n].text, n)); assert.equal(await box.inputValue(), '', '채팅 칸에 남은 글자'); }
+  fact('보낸 말', sent); assert.deepEqual(sent, want);
+  await D.page.locator('.lr .nm').first().dblclick(); await sleep(300); await type('한글'); await type(ENTER); const names = (await D.layers()).map(l => l.name); fact('레이어 이름', names); assert.ok(names.includes('한글'), JSON.stringify(names));
+  await code(40, CMD); await type('밝기'); const pal = await js(() => [document.querySelector('.palq input')?.value, document.querySelector('.pal [role=option]')?.textContent]); fact('명령 찾기', pal); await type(ESC); if (await js(() => !!document.querySelector('.pal'))) await type(ESC); assert.equal(pal[0], '밝기'); assert.match(pal[1] || '', /밝기/);
+  await code(45, CMD); await sleep(300); await type('한글'); await type(ENTER); await sleep(400); if ((await dialogs()).length) await type(ENTER); fact('새 문서', await docs()); assert.equal((await docs()).at(-1)[0], '한글');
 });
 
 test('켜 둔 앱으로 파일을 연다', async () => {

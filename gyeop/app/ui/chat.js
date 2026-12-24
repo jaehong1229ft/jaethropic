@@ -4,6 +4,7 @@ import { h, icon, later, render, clamp } from './dom.js';
 import { drag, ib } from './controls.js';
 import { menu, toast, toastClear } from './pop.js';
 import { logo } from './shell.js';
+import { moved } from './hangul.js';
 import { guide, TOOL } from './ai-dialogs.js';
 import { picture } from '../files.js';
 import { b64 } from '../ai/look.js';
@@ -102,7 +103,7 @@ export function mountChat(app, host) {
     if (stick && log) log.scrollTop = log.scrollHeight;
   };
   const draw = later(paint);
-  const send = () => { const t = talk(), text = box.value.trim(); if ((!text && !t.pics.length) || !t.ready) return; const pics = t.pics; t.draft = ''; t.pics = []; box.value = ''; stick = true; t.send(text, pics); draw(); };
+  const send = () => { const t = talk(), text = box.value.trim(); if ((!text && !t.pics.length) || !t.ready) return; const pics = t.pics; t.draft = ''; t.pics = []; box.value = ''; moved(); stick = true; t.send(text, pics); draw(); };
   const attach = async files => { const t = talk(); for (const f of [...files].slice(0, 4)) try { t.pics.push(await shrink(app, f)); } catch (e) { toast(`${f.name}: ${e.message}`, { kind: 'warn' }); } t.pics.splice(6); draw(); box?.focus(); };
   function composer(t) {
     const p = app.prefs.ai, see = p.see !== false, off = !t.ready, has = !!(t.draft.trim() || t.pics.length);

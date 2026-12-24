@@ -9,7 +9,7 @@ const { driver, order, ROOT, MAC, CMD } = require('./drive.cjs'), TMP = fs.mkdte
 let D; const via = k => (...a) => D[k](...a), [js, run, key, shot, click, drag, wait, layers, pixel, answer, openFiles, talk] = ['js', 'run', 'key', 'shot', 'click', 'drag', 'wait', 'layers', 'pixel', 'answer', 'openFiles', 'talk'].map(via);
 
 test.before(async () => { D = await driver(); await D.launch(DATA); });
-test.after(async () => { await D.end(); fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 8, retryDelay: 400 }); });
+test.after(async () => { await D.end(); await D.sweep(TMP); });
 
 test('처음 화면에서 연습용 그림을 연다', async () => {
   await shot('home'); assert.equal(await js(() => gyeop.atHome), true); await run('app.sample'); await wait(500); const L = await layers(); assert.ok(L.length >= 8); assert.ok(L.some(l => l.type === 'text')); await shot('sample');
@@ -19,6 +19,36 @@ test('붓으로 그리고 되돌린다', async () => {
 });
 test('한글을 조합하며 쓴다', async () => {
   const cdp = await D.page.context().newCDPSession(D.page); await key('t'); await click(700, 240); for (const t of ['ㄱ', '겨', '겹']) { await cdp.send('Input.imeSetComposition', { text: t, selectionStart: 1, selectionEnd: 1 }); await wait(80); } await cdp.send('Input.insertText', { text: '겹' }); await D.page.keyboard.type(' 사진'); await key('Escape'); assert.ok((await layers()).some(l => l.type === 'text' && l.text === '겹 사진'));
+});
+test('맥 입력기가 갈라 놓은 첫 글자를 다시 모은다', async () => {
+  // 까닭은 app/ui/hangul.js에 있다. 조합하지 않고 그냥 들어온 글자 뒤에 조합한 글자가 이어지는 것을 흉내 낸다
+  const cdp = await D.page.context().newCDPSession(D.page), plain = (t, n) => js(([t, n]) => { const a = document.activeElement; a.setSelectionRange(a.selectionStart - n, a.selectionStart); document.execCommand('insertText', false, t); }, [t, n]), out = [];
+  await run('file.new', { w: 900, h: 600 }); await key('t');
+  for (const [i, [first, ...words]] of [['ㅎ하', 'ㄴ', 'ㄱ그글'], ['ㅎ', 'ㅏ', 'ㄴ', 'ㄱ그글'], ['ㄱ가', 'ㅂ', 'ㅅ', 'ㄷ도'], ['ㅎ하', 'ㄴ나', 'ㄷ도'], ['ㅋ', 'ㅋ']].entries()) {
+    await click(80, 90 + i * 100); for (const [k, t] of [...first].entries()) await plain(t, k); for (const w of words) { for (const t of w) await cdp.send('Input.imeSetComposition', { text: t, selectionStart: 1, selectionEnd: 1 }); await cdp.send('Input.insertText', { text: w.at(-1) }); }
+    const n = await js(() => document.activeElement.value.length); await key('Escape'); out.push([(await layers()).at(-1).text, n]);
+  }
+  assert.deepEqual(out, [['한글', 3], ['한글', 4], ['값도', 4], ['하나도', 3], ['ㅋㅋ', 2]], '치는 동안에는 글자 수가 그대로이고, 끝내면 완성형이 된다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('레이어 이름을 고치고, 있던 글을 눌러 이어 쓴다', async () => {
+  await run('file.new', { w: 900, h: 600 }); await key('t'); await click(80, 90); await D.page.keyboard.insertText('한글'); await key('Escape'); await click(80, 300); await D.page.keyboard.insertText('둘째'); await key('Escape');
+  const nm = D.page.locator('.lr .nm').first(), ren = D.page.locator('input.rename'); await nm.dblclick(); await ren.waitFor(); await wait(60); assert.deepEqual(await js(() => { const a = document.activeElement; return [a.className, a.value, a.selectionStart, a.selectionEnd]; }), ['num rename', '둘째', 0, 2], '두 번 누르면 이름 칸이 열리고 모두 골라진다');
+  await D.page.keyboard.insertText('제목'); await key('Enter'); assert.equal((await layers()).at(-1).name, '제목'); await nm.click(); await key('F2'); await wait(60); await D.page.keyboard.insertText('버릴 이름'); await key('Escape'); assert.equal((await layers()).at(-1).name, '제목');
+  // 고르지 않은 글의 획 사이를 눌러도 그 글이 열리고, End는 줄 끝으로 간다
+  await click(92, 82); await key('End'); await D.page.keyboard.insertText(' 뒤'); await key('Escape'); assert.deepEqual((await layers()).filter(l => l.type === 'text').map(l => l.text), ['한글 뒤', '둘째']);
+  await D.page.locator('.lr .tw').first().click({ modifiers: [CMD] }); assert.ok(await js(() => !!gyeop.doc.state.sel), '⌘를 누르고 작은 그림을 누르면 모양대로 선택한다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('레이어를 끌어 옮기고, 캔버스에서 오른쪽을 눌러 쓴다', async () => {
+  const p = D.page, m = p.mouse, names = async () => (await layers()).map(l => l.name), act = () => js(() => gyeop.doc.state.active.map(i => gyeop.doc.layer(i).name)), row = async n => p.locator(`.lr[data-id="${(await layers()).find(l => l.name === n).id}"] .nm`), menu = async (x, y) => { await m.click(...await D.at(x, y), { button: 'right' }); await wait(200); return p.locator('.menupop .ml').allTextContents(); }, choose = async t => { await p.locator('.menupop .mi').filter({ hasText: t }).first().click(); await wait(200); };
+  await run('file.new', { w: 300, h: 200 }); await run('file.new', { w: 600, h: 400 }); for (const [n, x] of [['가', 40], ['나', 100], ['다', 160]]) await run('layer.shape', { kind: 'rect', x, y: 40, w: 100, h: 100, fill: '#88aacc', name: n });
+  await (await row('다')).click(); await (await row('가')).click({ modifiers: ['Shift'] }); assert.deepEqual((await act()).sort(), ['가', '나', '다'], '이미 고른 레이어에서 ⇧로 이어 고른다');
+  const box = async n => (await row(n)).boundingBox(); await (await row('나')).click(); const a = await box('나'), b = await box('다'); await m.move(a.x + 6, a.y + 6); await p.keyboard.down('Alt'); await m.down(); await m.move(a.x + 6, (a.y + b.y) / 2, { steps: 4 }); await m.move(a.x + 6, b.y - 8, { steps: 6 }); await m.up(); await p.keyboard.up('Alt'); await wait(200);
+  assert.deepEqual(await names(), ['배경', '가', '나', '다', '나 복사본'], '⌥를 누르고 끌면 복제된다'); await key(`${CMD}+z`); assert.deepEqual(await names(), ['배경', '가', '나', '다'], '한 번에 되돌아간다');
+  await js(() => gyeop.setTool('move')); assert.deepEqual((await menu(170, 90)).slice(0, 3), ['다', '나', '배경'], '누른 자리에 겹쳐 있는 레이어가 위에서부터 나온다'); await choose('나'); assert.deepEqual(await act(), ['나']);
+  await js(() => gyeop.setTool('select')); assert.equal((await menu(500, 300))[0], '모두 선택'); await choose('모두 선택'); assert.equal((await menu(500, 300))[0], '선택 해제'); await choose('선택 해제'); assert.equal(await js(() => gyeop.doc.state.sel), null);
+  await js(() => gyeop.setTool('crop')); await menu(300, 200); await choose('1:1'); assert.ok((await menu(300, 200)).includes('자르기')); await choose('자르기'); assert.deepEqual(await js(() => [gyeop.doc.state.w, gyeop.doc.state.h]), [400, 400]); await js(() => gyeop.setOpt({ ratio: 'free' }, 'crop'));
+  await js(() => gyeop.setTool('brush')); await menu(200, 200); assert.equal(await p.locator('.brushpop').count(), 1, '붓은 붓 설정이 열린다'); await key('Escape');
+  const n = await js(() => gyeop.docs.length); await p.locator('.dt').nth(n - 2).locator('.dx').click(); await wait(200); assert.equal(await p.locator('.dt').count(), n - 1, '보고 있지 않은 탭도 닫으면 사라진다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
 test('선택하고 자유 변형으로 옮긴다', async () => {
   await key('v'); const id = (await layers()).find(l => l.name === '열기구').id; await run('layer.select', { layers: [id] }); const box = () => js(id => { const b = gyeop.comp.bounds(gyeop.doc.layer(id)); return [b.x, b.y].map(Math.round); }, id), a = await box(); await key(`${CMD}+t`); const m = await js(() => ({ ...gyeop.modal.box })); await drag([m.x + m.w / 2 + 20, m.y + m.h / 2 + 20], [m.x + m.w / 2 + 120, m.y + m.h / 2 + 60]); await key('Enter'); const b = await box(); assert.ok(Math.abs(b[0] - a[0] - 100) <= 12 && Math.abs(b[1] - a[1] - 40) <= 12, JSON.stringify([a, b]));

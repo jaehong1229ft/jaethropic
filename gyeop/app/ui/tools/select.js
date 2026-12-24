@@ -43,6 +43,7 @@ const marquee = (app, id, name, icon) => ({
 const lasso = (app, id) => ({
   id, group: 'lasso', icon: id, name: id === 'lasso' ? '올가미' : '다각형 올가미', key: 'L', hint: id === 'lasso' ? '손으로 그려서 선택합니다.' : '모서리를 차례로 누르고, 처음 점을 누르거나 Enter로 닫습니다.', opts: { op: 'new', feather: 0 },
   options() { const o = app.opt(id); return [opSeg(app, o), field('흐리기', numBox({ v: o.feather, min: 0, max: 250, unit: 'px', w: 52, label: '가장자리 흐리기', on: v => app.setOpt({ feather: v }) })), h('i.vr'), refineBtn(app)]; },
+  menu() { return id === 'polylasso' && this.pts ? [{ label: '여기까지로 닫기', key: '↩', off: this.pts.length < 3, on: () => this.close() }, { label: '마지막 점 지우기', key: '⌫', on: () => this.press({ key: 'Backspace' }) }, { label: '취소', key: 'esc', on: () => this.abort() }] : null; },
   cursor: e => selCursor(app, e, app.opt(id)), follow: id !== 'lasso',
   down(e) {
     if (id === 'polylasso') { if (!this.pts) { this.op = opOf(app, e, app.opt(id)); this.pts = [[e.x, e.y]]; app.hold('poly', '선택'); } else { const a = app.view.scr(...this.pts[0]); if (this.pts.length > 2 && Math.hypot(a[0] - e.sx, a[1] - e.sy) < 9) return this.close(); this.pts.push(this.snap(e)); } return app.view.draw(); }
@@ -93,6 +94,7 @@ const cropTool = app => ({
       field('너비', numBox({ v: Math.round(r.w), min: 1, max: 16000, w: 54, label: '자를 너비', on: v => { this.r = { ...r, w: v }; app.emit('opts'); } })), field('높이', numBox({ v: Math.round(r.h), min: 1, max: 16000, w: 54, label: '자를 높이', on: v => { this.r = { ...r, h: v }; app.emit('opts'); } })), h('div.w170', slider({ label: '기울기', v: +(this.a || 0).toFixed(1), min: -45, max: 45, step: .1, def: 0, unit: '°', on: v => { this.a = v; app.emit('opts'); } })),
       check({ label: '잘린 부분 버리기', v: o.trim, on: v => app.setOpt({ trim: v }), hint: '끄면 잘린 부분을 숨겨만 둡니다. 나중에 캔버스를 늘리면 다시 나옵니다.' }), h('span.grow'), this.changed() ? h('div.row.done', h('button.btn', { onclick: () => this.reset() }, '취소'), h('button.btn.pri', { onclick: () => this.go() }, '자르기')) : null];
   },
+  menu() { const o = app.opt('crop'); return [...(this.changed() ? [{ label: '자르기', key: '↩', on: () => this.go() }, { label: '취소', key: 'esc', on: () => this.reset() }, '-'] : []), ...RATIOS.map(([k, n]) => ({ label: n, check: o.ratio === k, on: () => { app.setOpt({ ratio: k }, 'crop'); this.fitRatio(); } }))]; },
   rect() { const d = app.doc; if (!d) return null; if (this.of !== d.state.layers || this.dk !== d) { this.of = d.state.layers; this.dk = d; this.r = null; this.a = 0; } return this.r || { x: 0, y: 0, w: d.state.w, h: d.state.h }; },
   changed() { const s = app.doc.state, r = this.rect(); return !!this.a || r.x !== 0 || r.y !== 0 || r.w !== s.w || r.h !== s.h; },
   inside(r) { const s = app.doc.state, k = Math.min(1, s.w / r.w, s.h / r.h), w = r.w * k, H = r.h * k, cx = r.x + r.w / 2, cy = r.y + r.h / 2; return { x: clamp(cx - w / 2, 0, s.w - w), y: clamp(cy - H / 2, 0, s.h - H), w, h: H }; },

@@ -49,7 +49,7 @@ export class App {
   leave() { this.finish(true); this.toolDef?.leave?.(); if (this.doc?.live) this.doc.setLive(null); }
   remove(doc) {
     const i = this.docs.indexOf(doc); if (i < 0) return; if (this.doc === doc) this.leave();
-    this.docs.splice(i, 1); this.emit('closed', doc); if (this.doc === doc) { this.doc = null; const n = this.docs[Math.min(i, this.docs.length - 1)] || null; if (n) this.show(n); else this.emit('doc', null); }
+    this.docs.splice(i, 1); this.emit('closed', doc); if (this.doc !== doc) this.emit('shell'); else { this.doc = null; const n = this.docs[Math.min(i, this.docs.length - 1)] || null; if (n) this.show(n); else this.emit('doc', null); }
   }
   /** 잠시 쉬면 계산용 임시 화면을 비운다 */
   drop() { clearTimeout(this.gcTimer); this.gcTimer = setTimeout(() => this.comp.g.sweep(0), 5000); }

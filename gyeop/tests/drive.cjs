@@ -2,7 +2,7 @@
 //   GYEOP_APP       설치한 앱의 실행 파일(맥)
 //   GYEOP_ELECTRON  Electron 실행 파일(리눅스). 이때는 이 폴더의 코드를 바로 띄운다
 //   GYEOP_SHOTS     화면을 그림으로 남길 폴더
-const path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
+const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
 
 /** Claude와 GPT는 이 컴퓨터 안의 가짜 서버가 대신한다(요금이 나가지 않는다) */
@@ -19,7 +19,12 @@ async function driver() {
     D.page = page; page.setDefaultTimeout(10000); page.on('pageerror', e => D.errors.push(e.stack)); page.on('console', m => { if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
     await page.waitForFunction(() => window.gyeop?.ready, null, { timeout: 30000 });
   };
-  D.quit = () => D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
+  const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+  /** 앱을 끄고, 완전히 끝날 때까지 기다린다 */
+  D.quit = async () => { const c = D.app.process(), gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); await D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(5000)]); };
+  D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
+  /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
+  D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
   D.wait = ms => D.page.waitForTimeout(ms); D.js = (f, a) => D.page.evaluate(f, a);
   D.run = (id, p = {}) => D.js(async ([id, p]) => { await gyeop.run(id, p, { raise: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
   D.shot = async n => { if (process.env.GYEOP_SHOTS) await D.page.screenshot({ path: path.join(process.env.GYEOP_SHOTS, n + '.png') }); };

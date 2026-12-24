@@ -28,15 +28,19 @@ async function first() {
 }
 /** 옛 커서 자리: 한 번 켠 앱에서 이어서 */
 async function stale() {
-  const B = await open(VER.now), { go, at, p, set, poke } = B, esc = async () => { type('53'); await sleep(200); }, right = async () => { type('124'); await sleep(200); }, two = [WORD[0], WORD[1]];
-  await go('준비', WORD, 'a', null, esc); await go('보통 칸', WORD, 'b', null, right); const empty = async () => { await at('b')(); await set(() => { $('b').value = ''; }); await sleep(250); };
-  await go('스크립트로 비움', two, 'b', empty, right); await go('비우고 초점을 뺐다 줌', two, 'b', async () => { await empty(); await set(() => { $('b').blur(); $('b').focus(); }); await sleep(250); }, right);
-  await go('비우고 신호 안에서 다시', two, 'b', async () => { await empty(); await poke(); await sleep(250); }, right); await go('Enter 처리 안에서 비움', two, 'd', async () => { await at('d')(); type(WORD[1]); type('36'); await sleep(400); }, right);
-  await go('새 칸, 나중에 초점', two, 'n', at('late'), right); await go('새 칸, 바로 초점', two, 'n', at('now'), right); await go('새 칸, 나중에 초점 뒤 신호', two, 'n', async () => { await at('late')(); await poke(); await sleep(250); }, right);
-  const named = async () => { await set(() => { document.activeElement.blur(); $('e').value = '이름 하나'; $('e').focus(); $('e').select(); }); await sleep(250); }; await go('이름 고치기', two, 'e', named, right); await go('이름 고치기, 신호 안에서 다시', two, 'e', async () => { await named(); await poke(); await sleep(250); }, right); await B.end();
+  const B = await open(VER.now), { go, at, set, poke } = B, esc = async () => { type('53'); await sleep(200); }, right = async () => { type('124'); await sleep(200); }, way = w => set(w => { how = w; }, w);
+  await go('준비', WORD, 'a', null, esc);
+  for (const [w, n] of [['plain', '그냥 비움'], ['refocus', '비우고 초점 다시'], ['erase', '모두 고르고 지우기 명령'], ['swap', '새 칸으로 바꿈']]) await go('Enter로 보내기, ' + n, WORD, 'd', async () => { await way(w); await at('d')(); await set(() => { $('d').value = ''; }); type(WORD[1]); type('36'); await sleep(400); }, right);
+  for (const [w, n] of [['', '그대로'], ['refocus', '신호 안에서 초점 다시'], ['erase', '신호 안에서 지우기 명령']]) await go('새 칸에 나중에 초점, ' + n, WORD, 'n', async () => { await at('late')(); if (w) { await way(w); await poke(); await sleep(250); } }, right);
+  await go('새 칸에 바로 초점', WORD, 'n', at('now'), right); const named = async () => { await set(() => { document.activeElement.blur(); $('e').value = '이름 하나'; $('e').focus(); $('e').select(); }); await sleep(250); }; await go('이름 고치기, 신호 안에서 초점 다시', WORD, 'e', async () => { await named(); await way('refocus'); await poke(); await sleep(250); }, right); await B.end();
+}
+/** 갈라진 첫 글자 모으기: 글마다 앱을 새로 켠다 */
+async function mend() {
+  const src = fs.readFileSync(path.join(T, '../app/ui/hangul.js'), 'utf8') + '\ninstallHangul();';
+  for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자', '15 4 40 13 40'], ['하나', '5 40 1 40'], ['ㅋㅋ', '6 6'], ['그리고', '15 46 3 37 15 4']]) { let B; try { B = await open(VER.now); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); await B.go('모으기 ' + w[0], w, 'a'); } catch (e) { out.push([`멈춤 ${w[0]}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); }
 }
 (async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(T, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe' }); execFileSync('/usr/bin/clang', ['-fobjc-arc', '-dynamiclib', '-framework', 'AppKit', path.join(__dirname, 'spy.m'), '-o', SPY], { stdio: 'pipe' }); process.env.SPY_LOG = LOG; console.log(help('input', KOR)); await sleep(500);
-  try { await (WHAT === 'first' ? first : stale)(); } catch (e) { out.push([`멈춤: ${e.message}`, e.stack, '']); } try { help('input', ABC); } catch { /* 없음 */ }
+  try { await { first, stale, mend }[WHAT](); } catch (e) { out.push([`멈춤: ${e.message}`, e.stack, '']); } try { help('input', ABC); } catch { /* 없음 */ }
   const E = s => s.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A').slice(0, 3900), full = out.filter(o => o[1] || o[2]); console.log(`::error title=요약::${E(out.map(o => o[0]).join('\n'))}`); for (const [i, o] of full.entries()) { console.log(`::${i < 10 ? 'notice' : 'warning'} title=기록${i + 1}::${E(o[0] + '\n' + o[2] + '\n' + o[1])}`); } process.exit(0);
 })();

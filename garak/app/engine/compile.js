@@ -50,7 +50,7 @@ export function whole(P, ctx) { return P.tracks.map((t, i) => ({ ...channel(t, P
 export const tempoMsg = P => { const m = mapOf(P); return { do: 'tempo', tempo: m.T.map(e => ({ s: Math.round(e.s * SR), b: e.b, bpm: e.bpm })), sig: m.S.map(e => ({ b: e.b, len: e.len, beat: e.beat, n: e.n })) }; };
 
 /** 처음부터 끝까지 계산한다. to는 박. prog(0~1)로 진행을 알린다 */
-export async function* render(Core, P, strips, assets, { from = 0, to, tail = 4, stems = null } = {}) {
-  const m = mapOf(P), a = m.smp(from), b = m.smp(to), core = new Core(SR); for (const [id, ch] of assets) core.msg({ do: 'asset', id, ch }); core.msg(tempoMsg(P)); for (const s of strips) core.msg({ do: 'strip', s }); core.msg({ do: 'play', pos: a }); const skip = core.lat || 0, N = b - a + skip, B = 4096, T = tail * SR; let L = new Float32Array(B), R = new Float32Array(B), at = 0, quiet = 0;
+export async function* render(Core, P, strips, assets, { from = 0, to, tail = 4, sum = false } = {}) {
+  const m = mapOf(P), a = m.smp(from), b = m.smp(to), core = new Core(SR); core.sum = sum; for (const [id, ch] of assets) core.msg({ do: 'asset', id, ch }); core.msg(tempoMsg(P)); for (const s of strips) core.msg({ do: 'strip', s }); core.msg({ do: 'play', pos: a }); const skip = core.lat || 0, N = b - a + skip, B = 4096, T = tail * SR; let L = new Float32Array(B), R = new Float32Array(B), at = 0, quiet = 0;
   for (let i = 0; i < N + T; i += B) { L.fill(0); R.fill(0); let n = Math.min(B, N + T - i); if (i < N && i + n > N) n = N - i; core.process(null, [L, R], n); if (i + n >= N && core.playing) { for (const s of core.S.values()) core.release(s); core.playing = false; } core.out.length = 0; const s0 = Math.max(0, skip - i); if (n > s0) yield { L: L.slice(s0, n), R: R.slice(s0, n), p: Math.min(1, i / N), core }; if (i >= N) { let k = 0; for (let j = 0; j < n; j++) k = Math.max(k, Math.abs(L[j]), Math.abs(R[j])); quiet = k < 3e-5 ? quiet + n : 0; if (quiet > SR * .3) break; } if (n < B) i -= B - n; }
 }

@@ -16,6 +16,9 @@ const BIG = 128;
 class Strip {
   constructor(id, sr) { this.id = id; this.sr = sr; this.L = new Float32Array(BIG); this.R = new Float32Array(BIG); this.pl = new Float32Array(BIG); this.pr = new Float32Array(BIG); this.notes = this.clips = this.cc = this.auto = []; this.cells = {}; this.sends = []; this.fx = []; this.mfx = []; this.on = []; this.ni = this.ci = 0; this.gl = this.gr = 0; this.fresh = true; this.vol = 0; this.pan = 0; this.pk = 0; this.pkr = 0; this.quiet = 1e9; this.nq = []; this.live = []; this.av = {}; this.cell = null; this.lat = 0; this.edges = []; }
 }
+/** 트랙마다 크기와 저·중·고음의 양을 더해 간다(AI가 듣는 대신 숫자로 읽을 때만 켠다) */
+function tally(s, L, R, n, pk, sr) { const T = s.tal ||= { e: 0, lo: 0, mid: 0, hi: 0, pk: 0, l: 0, r: 0, z1: 0, z2: 0 }, k1 = 1 - Math.exp(-6.2832 * 200 / sr), k2 = 1 - Math.exp(-6.2832 * 3000 / sr); let { z1, z2 } = T; for (let i = 0; i < n; i++) { const m = (L[i] + R[i]) * .5; z1 += k1 * (m - z1); z2 += k2 * (m - z2); const mid = z2 - z1, hi = m - z2; T.lo += z1 * z1; T.mid += mid * mid; T.hi += hi * hi; T.l += L[i] * L[i]; T.r += R[i] * R[i]; } T.z1 = Math.abs(z1) < 1e-20 ? 0 : z1; T.z2 = Math.abs(z2) < 1e-20 ? 0 : z2; if (pk > T.pk) T.pk = pk; }
+
 export class Core {
   constructor(sr = 48000, shared) {
     this.sr = sr; this.S = new Map(); this.A = new Map(); this.order = []; this.pos = 0; this.clk = 0; this.playing = false; this.rec = false; this.cycle = null; this.end = Infinity; this.tempo = [{ s: 0, b: 0, bpm: 120 }]; this.sig = [{ b: 0, len: 4, beat: 1, n: 4 }]; this.metro = { on: false, vol: -8 }; this.count = 0; this.ck = null; this.out = []; this.loud = new Loudness(sr); this.watch = null; this.wfx = null; this.nin = 0; this.c = { bpm: 120, beat: 0, spb: sr / 2, playing: false, sc: null };
@@ -136,7 +139,7 @@ export class Core {
     const { L, R } = s, g = s.hush ? 0 : gain(s.vol), p = clamp(s.pan, -1, 1), tl = g * (p > 0 ? 1 - p : 1), tr = g * (p < 0 ? 1 + p : 1); if (s.fresh) { s.gl = tl; s.gr = tr; s.fresh = false; } let gl = s.gl, gr = s.gr; const dl = (tl - gl) / n, dr = (tr - gr) / n; let pl = 0, pr = 0;
     for (const d of s.dests) if (d.send?.pre) this.add(d, s.pl, s.pr, n, s.hush ? 0 : gain(d.send.vol));
     if (dl || dr || gl !== 1 || gr !== 1) for (let i = 0; i < n; i++) { gl += dl; gr += dr; L[i] *= gl; R[i] *= gr; } s.gl = tl; s.gr = tr;
-    for (let i = 0; i < n; i++) { const a = L[i] < 0 ? -L[i] : L[i], b = R[i] < 0 ? -R[i] : R[i]; if (a > pl) pl = a; if (b > pr) pr = b; } const k = 1 - n / this.sr * 5; s.pk = Math.max(pl, s.pk * k); s.pkr = Math.max(pr, s.pkr * k); if (this.met && s.slot != null) { this.met[s.slot * 2] = s.pk; this.met[s.slot * 2 + 1] = s.pkr; }
+    for (let i = 0; i < n; i++) { const a = L[i] < 0 ? -L[i] : L[i], b = R[i] < 0 ? -R[i] : R[i]; if (a > pl) pl = a; if (b > pr) pr = b; } if (this.sum) tally(s, L, R, n, Math.max(pl, pr), this.sr); const k = 1 - n / this.sr * 5; s.pk = Math.max(pl, s.pk * k); s.pkr = Math.max(pr, s.pkr * k); if (this.met && s.slot != null) { this.met[s.slot * 2] = s.pk; this.met[s.slot * 2 + 1] = s.pkr; }
     for (const d of s.dests) if (d.main) this.add(d, L, R, n, 1); else if (!d.send.pre) this.add(d, L, R, n, gain(d.send.vol));
   }
   add(d, X, Y, n, g) {

@@ -48,10 +48,12 @@ export async function importMidi(app, bytes, name, b = 0) {
 }
 
 /* ───────── 내보내기 ───────── */
+/** 엔진에 넘길 재료: 트랙마다의 음과 소리, 그 소리들의 원본 */
+async function stuff(app, P) { await app.assets.loadFont(); const cx = app.assets.ctx(); whole(P, cx); await app.assets.settle(); const strips = whole(P, cx).map(s => ({ ...s, mon: false })), need = new Map(); for (const s of strips) { for (const c of s.clips) need.set(c.a, app.assets.raw(c.a)); s.cells = {}; } return { P: { tempo: P.tempo, sig: P.sig }, strips, assets: [...need].filter(x => x[1]) }; }
 /** 곡(또는 넘겨준 프로젝트)을 워커에서 끝까지 계산한다 */
-export async function mixdown(app, { P = app.P, from = 0, to, out = 'raw', tail = 4, bits, kbps, norm, on, signal }) {
-  await app.assets.loadFont(); const cx = app.assets.ctx(); whole(P, cx); await app.assets.settle(); const strips = whole(P, cx).map(s => ({ ...s, mon: false })), need = new Map(); for (const s of strips) { for (const c of s.clips) need.set(c.a, app.assets.raw(c.a)); s.cells = {}; } return app.assets.job('bounce', { P: { tempo: P.tempo, sig: P.sig }, strips, assets: [...need].filter(x => x[1]), from, to: to ?? endOf(P), tail, out, bits, kbps, norm }, { on, signal });
-}
+export async function mixdown(app, { P = app.P, from = 0, to, out = 'raw', tail = 4, bits, kbps, norm, on, signal }) { return app.assets.job('bounce', { ...await stuff(app, P), from, to: to ?? endOf(P), tail, out, bits, kbps, norm }, { on, signal }); }
+/** 듣는 대신 재기(AI의 listen 도구) */
+export async function measure(app, { P = app.P, from, to, marks, tail = 0, signal }) { return app.assets.job('listen', { ...await stuff(app, P), from, to, tail, marks }, { signal }); }
 /** 고른 형식의 파일 바이트를 만든다 */
 export async function encode(app, o, on, signal) { const fmt = o.fmt; if (fmt === 'mp3') return mixdown(app, { ...o, out: 'mp3', on, signal }); const r = await mixdown(app, { ...o, out: 'wav', bits: fmt === 'wav' ? o.bits : 24, on, signal }); return fmt === 'wav' ? r : { ...r, bytes: await app.bridge.encode(fmt, r.bytes, o.kbps) }; }
 export function midiBytes(P) { const T = P.tracks.filter(t => t.kind === 'inst' && t.regions.length).map(t => { const N = [], C = []; for (const r of t.regions.filter(r => !r.mute).flatMap(unroll)) { for (const n of notesOf(r, P)) if (!n.m) N.push({ ...n, b: n.b + r.b }); for (const c of r.cc || []) C.push({ ...c, b: c.b - (r.off || 0) + r.b }); } return { name: t.name, notes: N.sort((a, b) => a.b - b.b), cc: C, drum: isDrum(t), prog: t.inst.type === 'sf' && t.inst.p.bank < 120 ? t.inst.p.prog : null }; }); return new Uint8Array(writeMidi({ tempo: P.tempo, sig: P.sig, tracks: T, markers: P.markers })); }

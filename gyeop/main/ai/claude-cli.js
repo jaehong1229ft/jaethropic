@@ -7,10 +7,11 @@ const { find, childEnv, quick } = require('./find.js');
 class ClaudeCli {
   constructor(o) { Object.assign(this, o); this.wait = new Map(); this.pending = new Set(); this.log = ''; }
 
+  /** billed: 요금제가 아니라 쓴 만큼 내는 계정으로 로그인했다. 요금제 이름이 없으면 어느 쪽인지 단정하지 않는다 */
   static async status(again) {
     const file = await find('claude', again); if (!file) return { found: false };
     const v = await quick(file, ['--version']), a = await quick(file, ['auth', 'status']); let j = {}; try { j = JSON.parse(a.out); } catch { /* 예전 버전은 글로 답한다 */ }
-    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn: j.loggedIn ?? a.ok, plan: j.subscriptionType || null };
+    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn: j.loggedIn ?? a.ok, plan: j.subscriptionType || null, billed: /^(api_key|third_party)/.test(j.authMethod || '') };
   }
 
   async start() {

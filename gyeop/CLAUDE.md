@@ -64,3 +64,4 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 - `h()`의 `mount`는 요소가 화면에 붙기 전에 불린다. 초점은 `setTimeout`으로 옮긴다.
 - 눌린 상태가 있는 단추(`aria-pressed`)는 맥의 화면 읽기 기능에 체크 상자로 보인다.
 - API 키 저장 폴더는 첫 실행 때 없을 수 있다.
+- `claude`와 `codex`에는 요금제가 아니라 쓴 만큼 내는 API 계정으로도 로그인할 수 있다. `status()`의 `billed`가 그 표시다. `plan`도 `billed`도 없으면 모르는 것이므로 화면에 요금제라고 쓰지 않는다.

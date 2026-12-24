@@ -47,6 +47,19 @@ test('도구 서버는 이 앱이 띄운 프로그램만 받는다', async () =>
     const other = await s.open('gpt', TOOLS); eq.notEqual(other.key, key); eq.equal(JSON.parse((await post({ authorization: 'Bearer ' + other.key }))[1]).result.content[0].text, 'gpt:edit');
   } finally { s.close(); }
 });
+test('로그인 방식에 따라 요금제인지 쓴 만큼 내는지 가린다', { skip: process.platform === 'win32' }, () => {
+  const fs = require('node:fs'), os = require('node:os'), { execFileSync } = require('node:child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gyeop-cli-'));
+  const ask = (who, out, code = 0) => {                                     // 진짜 프로그램 대신 정해진 답을 하는 스크립트를 부른다
+    const f = path.join(dir, who); fs.writeFileSync(f, `#!/bin/sh\ncase "$1" in auth|login) printf '%s' '${out}'; exit ${code};; *) echo 9.8.7;; esac\n`, { mode: 0o755 });
+    const js = `require(${JSON.stringify(AI + (who === 'claude' ? '/claude-cli.js' : '/codex.js'))}).${who === 'claude' ? 'ClaudeCli' : 'Codex'}.status().then(s => console.log(JSON.stringify(s)))`;
+    const s = JSON.parse(execFileSync(process.execPath, ['-e', js], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir, GYEOP_TEST: '1', ELECTRON_RUN_AS_NODE: '1', ['GYEOP_' + who.toUpperCase()]: f } })); return [s.signedIn, s.plan, s.billed];
+  };
+  try {
+    eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}'), [true, 'pro', false]); eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"api_key"}'), [true, null, true]);
+    eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"oauth_token"}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":false,"authMethod":"none"}', 1), [false, null, false]);
+    eq.deepEqual(ask('codex', 'Logged in using ChatGPT'), [true, 'ChatGPT', false]); eq.deepEqual(ask('codex', 'Logged in using an API key - sk-***'), [true, null, true]); eq.deepEqual(ask('codex', 'Not logged in', 1), [false, null, false]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
 test('입력 검사', () => { const s = TOOLS[0].schema; eq.equal(check(s, { commands: [{ id: 'a' }] }), null); eq.match(check(s, {}), /commands.*빠졌/); eq.match(check(s, { commands: [] }), /1개 이상/); eq.match(check(s, { commands: [{ id: 3 }] }), /commands\[0\]\.id/); eq.match(check(s, { commands: 'x' }), /array/); });
 test('동작 번역', () => {
   eq.deepEqual(fromClaude('scroll', { coordinate: [5, 6], scroll_direction: 'down', scroll_amount: 5 }), { type: 'scroll', x: 5, y: 6, dx: 0, dy: 300, keys: [] }); eq.deepEqual(fromClaude('left_click', { coordinate: [1, 2], text: 'shift' }).keys, ['shift']); eq.deepEqual(fromClaude('left_click_drag', { start_coordinate: [1, 2], coordinate: [3, 4] }).path, [[1, 2], [3, 4]]); eq.throws(() => fromClaude('fly', {}));

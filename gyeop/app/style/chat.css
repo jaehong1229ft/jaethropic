@@ -29,7 +29,7 @@ body.tight #panels { display: none; }
 
 /* 전후 비교와 되돌리기, 알림 */
 .tf { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--soft); } .tf .btn { display: inline-flex; align-items: center; gap: 5px; } .tf ul { margin: 0; padding-left: 20px; font-size: 12px; color: var(--muted); } .undone { display: flex; align-items: center; gap: 7px; }
-.trb { display: grid; grid-template-columns: 15px 1fr; gap: 9px; padding: 10px 12px 11px; border-radius: 9px; background: var(--warnbg); } .trb > .ic { color: var(--warn); align-self: start; margin-top: 3px; } .trb > div { display: flex; flex-direction: column; gap: 8px; } .trb p { overflow-wrap: anywhere; }
+.trb { display: grid; grid-template-columns: 15px 1fr; gap: 9px; padding: 10px 12px 11px; border-radius: 9px; background: var(--warnbg); } .trb > .ic { color: var(--warn); align-self: start; margin-top: 3px; } .trb > div { display: flex; flex-direction: column; gap: 8px; } .trb p { overflow-wrap: anywhere; word-break: keep-all; }
 .nowcard { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 2px 10px; color: var(--muted); font-size: 12.5px; } .nowcard p { grid-column: 2; font-size: 12px; line-height: 1.5; } .beat { width: 20px; height: 11px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: color-mix(in srgb, var(--who) 62%, var(--panel)); }
 .tolow { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); box-shadow: var(--float); }
 

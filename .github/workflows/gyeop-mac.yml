@@ -50,6 +50,12 @@ jobs:
         run: |
           cd gyeop && set -o pipefail
           node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+      - name: AI 연결 시험
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          cd gyeop && set -o pipefail
+          node --test --test-reporter=spec tests/ai.test.cjs tests/undo.test.mjs 2>&1 | tee /tmp/ai.log
       - name: 엔진 시험
         if: ${{ !cancelled() }}
         run: |
@@ -58,7 +64,7 @@ jobs:
       - name: 결과 남기기
         if: always()
         run: |
-          touch /tmp/{install,test,mac,engine}.log /tmp/shots/facts.txt
+          touch /tmp/{install,test,mac,ai,engine}.log /tmp/shots/facts.txt
           note() { [ -n "$2" ] || return 0; printf '::%s title=%s::%s\n' "${3:-notice}" "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
           pass() { grep -E '(✔|✖|﹣|ℹ (pass|fail|skipped)) ' "$1" | sed '/failing tests:/,$d' | cut -c1-140 | head -40; }
           lost() { sed -n '/failing tests:/,$p' "$1" | grep -vE '^ +at (Test|async Test|process|node:)|^$' | cut -c1-240 | sed -n "$2"; }
@@ -69,6 +75,7 @@ jobs:
           note 맥실패1 "$(lost /tmp/mac.log 1,28p)"
           note 맥실패2 "$(lost /tmp/mac.log 29,56p)"
           note 맥실패3 "$(lost /tmp/mac.log 57,90p)"
+          note 연결 "$(grep -E '(✖|ℹ (pass|fail|skipped)) ' /tmp/ai.log | cut -c1-200 | head -20)"
           note 사실1 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 1,20p)" warning
           note 사실2 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 21,60p)" warning
           note 엔진 "$(grep -E '통과,|✗|기대' /tmp/engine.log | tail -n 12 | cut -c1-240)"

@@ -12,8 +12,8 @@ class Codex {
 
   static async status(again) {
     const file = await find('codex', again); if (!file) return { found: false };
-    const v = await quick(file, ['--version']), a = await quick(file, ['login', 'status']);
-    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn: a.ok && !/not logged in/i.test(a.out + a.err), plan: /chatgpt/i.test(a.out + a.err) ? 'ChatGPT' : /api key/i.test(a.out + a.err) ? 'API 키' : null };
+    const v = await quick(file, ['--version']), a = await quick(file, ['login', 'status']), says = a.out + a.err, signedIn = a.ok && !/not logged in/i.test(says), chat = /chatgpt/i.test(says);
+    return { found: true, file, version: /[\d.]+/.exec(v.out)?.[0] || '', signedIn, plan: signedIn && chat ? 'ChatGPT' : null, billed: signedIn && !chat && /api key/i.test(says) };
   }
 
   /** 이 요금제에서 쓸 수 있는 모델 목록 */

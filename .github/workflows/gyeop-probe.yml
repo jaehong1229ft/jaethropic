@@ -1,0 +1,25 @@
+# 임시 실험. 원인을 찾으면 지운다
+name: 겹 실험
+on:
+  push:
+    branches: [claude/elegant-noether-d88zla]
+    paths: ['.github/probe/**', '.github/workflows/gyeop-probe.yml']
+permissions:
+  contents: read
+concurrency:
+  group: gyeop-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env: { GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop, NODE_PATH: /tmp/pw/node_modules }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/pw; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh > /tmp/install.log 2>&1 &
+          (cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1); wait
+          node .github/probe/ime.cjs

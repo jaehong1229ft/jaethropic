@@ -58,9 +58,11 @@ cp "${HERE}/assets/icon.icns" "${R}/gyeop.icns"
 mkdir "${R}/app"
 for f in app main assets package.json LICENSES.md; do cp -R "${HERE}/${f}" "${R}/app/"; done
 rm -f "${R}/app/assets/icon.icns" "${R}/app/assets/icon.svg"
-# 단추 로고는 상표라서 저장소에 없다. 이 폴더에 없으면 이미 설치된 겹의 것을 물려받는다
-OLD="${APP}/Contents/Resources/app/assets/logos"
-if [ ! -d "${HERE}/assets/logos" ] && [ -d "${OLD}" ]; then cp -R "${OLD}" "${R}/app/assets/"; fi
+# 단추 로고는 상표라서 저장소에 없다. 이 폴더에 있으면 이 맥에 따로 간직하고, 없으면 간직해 둔 것을 쓴다
+KEEP="${HOME}/Library/Application Support/Gyeop/logos"; mkdir -p "${KEEP}" "${R}/app/assets/logos"
+for n in claude.png gpt.png; do
+  if [ -f "${HERE}/assets/logos/${n}" ]; then cp "${HERE}/assets/logos/${n}" "${KEEP}/"; elif [ -f "${KEEP}/${n}" ]; then cp "${KEEP}/${n}" "${R}/app/assets/logos/"; fi
+done
 cp "${WORK}/LICENSE" "${R}/LICENSE.electron.txt"; cp "${WORK}/LICENSES.chromium.html" "${R}/"
 
 str() { plutil -replace "$1" -string "$2" "${P}"; }

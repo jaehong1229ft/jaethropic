@@ -51,7 +51,7 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 git archive --prefix=gyeop/ -o gyeop.zip HEAD:gyeop
 ```
 
-로고, 글꼴, 인식 모델이 빠져 있어도 된다. 로고는 이미 설치된 겹에서 물려받고, 나머지는 `install.sh`가 받는다.
+로고, 글꼴, 인식 모델이 빠져 있어도 된다. 로고는 처음 설치할 때 맥에 따로 간직해 둔 것을 쓰고(`~/Library/Application Support/Gyeop/logos`), 나머지는 `install.sh`가 받는다.
 
 ## 정해진 디자인
 

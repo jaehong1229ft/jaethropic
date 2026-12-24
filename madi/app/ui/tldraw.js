@@ -42,6 +42,8 @@ export function split(it, lib, p, y, h) {
 }
 
 /* ---------- 그리기 ---------- */
+/** AI가 방금 고친 클립의 테두리. 2.6초에 걸쳐 옅어진다 */
+export const GLOW = 2600, AIC = { claude: '#f0a283', gpt: '#7fd0aa' };
 /** v: { g, w, h, X(t), T(x), y, z, S, lib, prefs, sel:Set, scan, comp(clip, t, h), bad, dragging:Set, off:Set } */
 export function drawBase(v) {
   const { g, w, h, S } = v; g.clearRect(0, 0, w, h); g.fillStyle = C.base; g.fillRect(0, 0, w, h); if (!S) return; const A = v.A, py = A.prim.y - v.y + RULER;
@@ -111,6 +113,7 @@ function drawRuler(v) {
 export function drawOver(v) {
   const { g, w, h, S } = v; g.clearRect(0, 0, w, h); if (!S) return; const A = v.A, py = A.prim.y - v.y + RULER;
   if (v.range) { const [a, b] = v.range.map(v.X); g.fillStyle = 'rgba(242,207,114,.13)'; g.fillRect(a, py - 3, b - a, A.prim.h + 6); g.strokeStyle = C.pick; g.lineWidth = 2; for (const [x, k] of [[a, 1], [b, -1]]) { g.beginPath(); g.moveTo(x + 6 * k, py - 3); g.lineTo(x + k, py - 3); g.lineTo(x + k, py + A.prim.h + 3); g.lineTo(x + 6 * k, py + A.prim.h + 3); g.stroke(); } }
+  if (v.glow?.size) { const now = performance.now(); g.save(); g.beginPath(); g.rect(0, RULER, w, h - RULER); g.clip(); for (const [id, m] of v.glow) { const q = A.by.get(id), k = 1 - (now - m.t) / GLOW; if (!q || k <= 0) continue; const y = q.y - v.y + RULER, a = v.X(q.e.abs), W = Math.max(3, v.X(q.e.end) - a); g.globalAlpha = Math.min(1, k * 1.6); g.strokeStyle = AIC[m.who]; g.lineWidth = 2.5; rr(g, a + 1, y + 1, W - 2, q.h - 2, 5); g.stroke(); } g.restore(); }
   const edge = v.edge; if (edge) { const q = A.by.get(edge.id); if (q) { const L = edge.side !== 'r', x = v.X(L ? q.e.abs : q.e.end), y = q.y - v.y + RULER; g.strokeStyle = edge.end ? '#ff9b94' : C.pick; g.lineWidth = 3; const br = k => { g.beginPath(); g.moveTo(x + 7 * k, y + 1.5); g.lineTo(x + 1.5 * k, y + 1.5); g.lineTo(x + 1.5 * k, y + q.h - 1.5); g.lineTo(x + 7 * k, y + q.h - 1.5); g.stroke(); }; if (edge.side === 'c') { br(1); br(-1); } else br(L ? 1 : -1); } }
   if (v.ghost) { const G = v.ghost; g.save(); g.globalAlpha = .8; rr(g, G.x, G.y, G.w, G.h, 5); g.fillStyle = '#4c5567'; g.fill(); g.strokeStyle = C.pick; g.lineWidth = 1.5; g.stroke(); g.font = fontOf(11, 600); g.fillStyle = '#fff'; g.fillText(cutText(g, G.label, G.w - 12), G.x + 7, G.y + 14); g.restore(); }
   if (v.drop) { const D = v.drop; g.strokeStyle = g.fillStyle = C.pick; g.lineWidth = 2.5; if (D.box) { rr(g, D.box.x, D.box.y, D.box.w, D.box.h, 5); g.globalAlpha = .18; g.fill(); g.globalAlpha = 1; g.stroke(); } else { g.beginPath(); g.moveTo(D.x, py - 8); g.lineTo(D.x, py + A.prim.h + 8); g.stroke(); g.beginPath(); g.arc(D.x, py - 9, 4, 0, 7); g.fill(); } }

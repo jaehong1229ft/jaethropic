@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('md', {
   lib: { start: ask('lib-start'), create: ask('lib-create'), open: ask('lib-open'), list: ask('lib-list'), write: ask('lib-write'), backups: ask('lib-backups'), restore: ask('lib-restore'), file: ask('lib-file') },
   out: { open: ask('out-open'), close: ask('out-close') }, toPng: ask('to-png'), avconvert: ask('avconvert'), stopJob: tell('job-stop'), onJob: hear('job'), dropFile: ask('drop-file'), scratch: ask('scratch'), cache: { size: ask('cache-size'), clear: ask('cache-clear') },
   speech: { state: ask('speech-state'), get: ask('speech-get'), run: ask('speech-run') },
-  editRole: tell('edit-role'), nudge: tell('nudge'), title: tell('title'), zoomWindow: tell('zoom-window'), fullscreen: tell('fullscreen'), onFull: hear('full'), openExternal: tell('external'), awake: tell('awake'), progress: tell('progress'), mic: ask('mic'), closeNow: tell('close-now'), logos: ask('logos'), ready: tell('ready'),
+  editRole: tell('edit-role'), nudge: tell('nudge'), title: tell('title'), zoomWindow: tell('zoom-window'), fullscreen: tell('fullscreen'), onFull: hear('full'), openExternal: tell('external'), awake: tell('awake'), progress: tell('progress'), mic: ask('mic'), closeNow: tell('close-now'), logos: ask('logos'), logoPick: ask('logo-pick'), logoClear: ask('logo-clear'), ready: tell('ready'),
   menu: tell('menu'), onMenu: hear('menu'), onOpen: hear('open'), onClose: hear('close'),
   ai: { ask: ask('ai'), tell: tell('ai-tell'), on: hear('ai-event') },
 });

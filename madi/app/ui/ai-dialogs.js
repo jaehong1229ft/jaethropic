@@ -6,7 +6,9 @@
 import { h, icon } from './dom.js';
 import { check, field, pick, seg } from './controls.js';
 import { dialog, toast } from './pop.js';
-import { AI, logo } from './shell.js';
+import { AI, frameLogos, logo } from './shell.js';
+import { layout } from '../model/seq.js';
+import { human } from '../model/time.js';
 import { FIRM, TO } from '../ai/names.js';
 
 export const TOOL = { claude: 'Claude Code', gpt: 'Codex' };
@@ -38,7 +40,8 @@ function keyForm(app, t, redraw) {
     redraw?.();
   };
   const forget = async () => { await t.ask('dropKey'); t.live = false; await t.refresh(); redraw?.(); };
-  if (hint) return h('div.keyrow', icon('key', 15), h('span', `키 ${hint}`), h('span.grow'), h('button.btn.sm', { onclick: forget }, '키 지우기'));
+  if (hint) return [h('div.keyrow', icon('apikey', 15), h('span', `키 ${hint}`), h('span.grow'), h('button.btn.sm', { onclick: forget }, '키 지우기')),
+    app.bridge.mac ? h('p.faint', "마디를 새 판으로 바꾼 뒤에는 맥이 '마디 Safe Storage'를 쓰겠다며 암호를 한 번 묻습니다. 맥 로그인 암호를 넣고 '항상 허용'을 누르세요.") : null];
   return h('form.stackv', { onsubmit: save },
     h('div.row', h('input.num.long', { type: 'password', 'data-key': who, 'aria-label': `${FIRM[who]} API 키`, placeholder: s.like, autocomplete: 'off', spellcheck: false, oninput: e => { typed[who] = e.target.value.trim(); redraw?.(); } }), h('button.btn.pri', { type: 'submit', disabled: !typed[who] }, '저장')),
     h('p.faint', '키는 macOS 키체인으로 암호화해 이 맥에만 보관합니다. 쓴 만큼 요금이 나갑니다. ', web(app, s.keys, '키 만들기')));
@@ -81,9 +84,12 @@ export function aiSettings(app, o = {}) {
         h('div.stackv', h('h3', '생각하는 정도'), seg({ v: p.effort[who] || 'medium', label: '생각하는 정도', options: EFFORT, on: v => put({ effort: { ...app.prefs.ai.effort, [who]: v } }) }), h('p.faint', '깊게 할수록 느리고 많이 씁니다.'))),
       h('div.stackv.both', h('h3', '두 AI에 함께 적용'),
         field('편집', seg({ v: p.ask ? 'ask' : 'run', label: '편집 방식', options: [['run', '바로 실행'], ['ask', '물어보고 실행']], on: v => put({ ask: v === 'ask' }) })),
-        check({ label: '문서 그림 보내기', v: p.see !== false, on: v => put({ see: v }) }),
-        h('p.faint', p.see !== false ? `켜 두면 말을 보낼 때마다 문서를 줄인 그림이 ${TO[who]} 갑니다. 다른 사람 얼굴이나 신분증이 든 사진이면 끄세요.` : '사진은 나가지 않습니다. AI는 레이어 이름과 숫자만 보고 고치므로 결과가 덜 정확합니다.'))];
+        check({ label: '장면과 화면 그림 보내기', v: p.see !== false, on: v => put({ see: v }) }),
+        h('p.faint', p.see !== false ? `AI가 장면을 보거나 화면을 쓸 때 줄인 장면 그림과 창 그림이 ${TO[who]} 갑니다. 영상 파일과 소리 파일은 보내지 않습니다.` : `그림은 나가지 않습니다. 클립 이름과 길이, 자막과 받아쓴 말, 효과 값은 대화를 위해 글로 ${TO[who]} 갑니다.`)),
+      h('div.stackv.both', h('h3', '단추 그림'), h('div.row', AI.map(([id, n]) => h('button.btn', { key: id, onclick: () => face('logoPick', id) }, h('i.botlogo', logo(app, id, 18)), `${n} 그림 바꾸기`)), AI.some(([id]) => app.logos?.[id]) ? h('button.btn', { onclick: async () => { for (const [id] of AI) await face('logoClear', id); } }, '처음으로') : null),
+        h('p.faint', AI.every(([id]) => app.logos?.[id]) ? '설치할 때 넣은 로고 그림을 모양과 색 그대로 보입니다. 다른 그림 파일로 바꿀 수 있습니다.' : '로고 그림이 없어 글자로 보입니다. 갖고 있는 그림 파일을 고르면 모양과 색을 그대로 둔 채 단추에 보입니다.'))];
   };
+  const face = async (what, id) => { try { const L = await app.bridge[what](id); if (L) { app.logos = L; await frameLogos(app); d.update(); } } catch (e) { app.fail(e); } };
   const d = dialog({ title: 'AI 연결 설정', width: 540, cls: 'private aiset', okText: '닫기', cancelText: null, body }), off = app.on('chat', () => d.update());
   d.closed.then(() => { off(); typed.claude = typed.gpt = ''; }); load(); return d;
 }
@@ -91,16 +97,16 @@ export function aiSettings(app, o = {}) {
 /* ---------- 화면 전체를 맡기기 ---------- */
 /** 바깥에서 이 앱을 쓰는 AI에게 줄 요청문 */
 const brief = (app, task) => {
-  const d = app.atHome ? null : app.doc;
+  const S = app.S, n = S ? layout(S).all.filter(e => e.it.type === 'clip').length : 0;
   return [
-    '이 맥에 열려 있는 사진 편집기 "마디"(Madi)에서 작업해 줘.', `할 일: ${task.trim() || '(여기에 할 일을 적으세요)'}`,
-    d ? `열린 문서: ${d.name}, ${d.state.w}×${d.state.h}px` : '열린 문서가 없으니 ⌘O로 사진부터 열어 줘.',
-    '', '앱 사용법', '- ⌘K를 누르면 명령 찾기가 열린다. 한국어 이름(예: 배경 지우기)을 치고 return을 누르는 것이 단추를 찾는 것보다 빠르다.', '- 색과 밝기는 조정 레이어로 고쳐 원본을 남긴다.', '- ⌘Z 실행 취소, ⌘0 화면에 맞추기, ⌘S 저장, ⌥⇧⌘S 내보내기.',
-    '', '지킬 것', '- 원본 파일은 덮어쓰지 말고 새 파일로 내보낸다.', '- 보내기, 게시, 결제, 삭제는 먼저 나에게 물어본다.', '- 끝나면 무엇을 바꿨는지 짧게 알려 준다.'].join('\n');
+    '이 맥에 열려 있는 영상 편집 앱 "마디"(Madi)에서 작업해 줘.', `할 일: ${task.trim() || '(여기에 할 일을 적으세요)'}`,
+    S ? `열린 프로젝트: ${S.name}, ${S.w}×${S.h}, ${human(app.end)}, 클립 ${n}개` : '열린 프로젝트가 없으니 ⌘N으로 새로 만들거나 브라우저에서 두 번 눌러 열어 줘.',
+    '', '앱 사용법', '- 파이널 컷 프로와 배치와 단축키가 거의 같다. 왼쪽 위가 브라우저, 가운데가 뷰어, 오른쪽이 인스펙터, 아래가 타임라인이다.', '- ⇧⌘P를 누르면 명령 찾기가 열린다. 한국어 이름(예: 자르기)을 치고 return을 누르는 것이 단추를 찾는 것보다 빠르다.', '- ⌘I 가져오기, E 끝에 붙이기, Q 위에 매달기, ⌘B 자르기, 스페이스 재생, ⌘Z 실행 취소, ⌘E 내보내기. 저장은 저절로 된다.',
+    '', '지킬 것', '- 원본 영상 파일을 옮기거나 지우거나 덮어쓰지 않는다.', '- 게시, 보내기, 결제, 삭제는 먼저 나에게 물어본다.', '- 끝나면 무엇을 바꿨는지 짧게 알려 준다.'].join('\n');
 };
 const HOW = {
   claude: { name: '컴퓨터 사용', need: 'macOS 14 이상, Pro 요금제 이상', page: 'https://code.claude.com/docs/en/computer-use', app: 'Claude 열기', steps: ['Claude 앱의 설정에서 컴퓨터 사용을 켭니다. 터미널의 Claude Code에서는 /mcp를 입력해 computer-use를 켭니다.', '처음에는 손쉬운 사용과 화면 기록 권한을 묻습니다. 시스템 설정에서 허용하세요.', '요청문을 붙여 넣습니다. 멈추려면 esc를 누르세요.'] },
-  gpt: { name: '스카이다이브', need: 'macOS 26 이상, ChatGPT 맥 앱, Pro 또는 Business Premium 요금제', page: 'https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac', app: 'ChatGPT 열기', steps: ['ChatGPT 앱을 열고 옆 목록에서 스카이다이브를 고르거나 control+space를 누릅니다.', '처음에는 손쉬운 사용과 화면 기록 권한을 묻습니다. 시스템 설정에서 허용하세요.', '요청문을 붙여 넣습니다. 멈추려면 esc를 두 번 누르세요.'] },
+  gpt: { name: '스카이다이브', need: 'macOS 26 이상, ChatGPT 맥 앱, Pro 또는 Business Premium 요금제', page: 'https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows', app: 'ChatGPT 열기', steps: ['ChatGPT 앱을 열고 옆 목록에서 스카이다이브를 고르거나 control+space를 누릅니다.', '처음에는 손쉬운 사용과 화면 기록 권한을 묻습니다. 시스템 설정에서 허용하세요.', '요청문을 붙여 넣습니다. 멈추려면 esc를 두 번 누르세요.'] },
 };
 let task = '';
 export function handover(app) {
@@ -112,7 +118,7 @@ export function handover(app) {
   };
   return dialog({ title: '화면 전체를 맡기기', width: 700, cls: 'handy', okText: '닫기', cancelText: null, body: () => [
     h('p.dtext', '마디 안의 채팅은 이 창 안에서만 움직입니다. 파일을 찾아 열거나 다른 앱까지 오가는 일은 각 회사의 기능에 맡기세요. 두 기능 모두 다른 앱에 끼워 넣는 방법을 공개하지 않아, 그 회사의 앱에서 시작해야 합니다.'),
-    h('label.stackv', h('b', '할 일'), h('textarea.ta', { rows: 2, 'data-focus': true, placeholder: '예: 다운로드 폴더의 사진 다섯 장을 같은 느낌으로 보정해서 새 폴더에 내보내 줘', value: task, oninput: e => { task = e.target.value; } })),
+    h('label.stackv', h('b', '할 일'), h('textarea.ta', { rows: 2, 'data-focus': true, placeholder: '예: 다운로드 폴더의 여행 영상들을 마디로 가져와 1분으로 엮고 MP4로 내보내 줘', value: task, oninput: e => { task = e.target.value; } })),
     h('div.hand2', AI.map(one)), h('p.faint', '요금제 조건은 2026년 12월에 확인했습니다. 바뀔 수 있으니 공식 안내를 함께 보세요.')] });
 }
 export const AI_DIALOGS = { aiSettings, handover };

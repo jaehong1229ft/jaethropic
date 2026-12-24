@@ -59,6 +59,8 @@ export class Ctx {
   clips(p) { const R = list(p.clips ?? p.clip); if (R.length) return R.map(r => this.clip(r)); if (!this.sel.clips.length) throw err('먼저 브라우저에서 클립을 고르세요.'); return this.sel.clips.map(id => this.clip(id)); }
   event(ref) { const E = this.lib.events; const id = has(ref) ? ref : this.app.eventId; return E.find(e => e.id === id) || E.find(e => e.name === id) || E[0]; }
   project(ref) { const P = this.lib.projects; if (!has(ref)) { if (this.view?.kind === 'project') return P[this.view.id]; throw err('먼저 프로젝트를 고르세요.'); } const p = P[ref] || Object.values(P).find(p => p.name === ref); if (!p) throw err(`'${ref}' 프로젝트가 없습니다.`); return p; }
+  /** 오래 걸리는 일. 누가 시켰는지 적어 두어, AI를 멈추면 그 AI가 시킨 일만 멈춘다 */
+  work(title, fn, o) { return this.app.work(title, fn, { ...o, by: this.by }); }
   /** 고른 것으로 만든다. AI가 한 일은 화면에서 고른 것을 바꾸지 않는다 */
   pick(o) { if (!this.ai) this.app.pick(o); }
 

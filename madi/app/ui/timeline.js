@@ -4,7 +4,7 @@
 
 import { h, later, clamp } from './dom.js';
 import { menu, popover } from './pop.js';
-import { arrange, split, drawBase, drawOver, volY, volAt, RULER, PAD, EDGE } from './tldraw.js';
+import { arrange, split, drawBase, drawOver, volY, volAt, RULER, PAD, EDGE, GLOW } from './tldraw.js';
 import * as Q from '../model/seq.js';
 import { layout } from '../model/seq.js';
 import { hasAudio, durOf } from '../model/doc.js';
@@ -24,7 +24,7 @@ export class Timeline {
   constructor(app, host) {
     this.app = app; this.host = host; app.tl = this; this.z = 60; this.x = this.y = 0; this.W = this.H = 0; this.dpr = devicePixelRatio || 1; this.hover = null; this.over = {}; this.comps = new WeakMap();
     const cv = c => { const e = document.createElement('canvas'); e.className = c; host.append(e); return e; }; this.base = cv('tlb'); this.top = cv('tlo'); this.g1 = this.base.getContext('2d'); this.g2 = this.top.getContext('2d'); this.top.setAttribute('role', 'application'); this.top.setAttribute('aria-label', '타임라인'); this.top.tabIndex = 0;
-    this.bar = document.createElement('div'); this.bar.className = 'hbar'; this.bar.innerHTML = '<i></i>'; host.append(this.bar); this.draw = later(() => this.paint()); this.drawTop = later(() => this.paintTop());
+    this.bar = document.createElement('div'); this.bar.className = 'hbar'; this.bar.innerHTML = '<i></i>'; host.append(this.bar); this.draw = later(() => this.paint()); this.drawTop = later(() => this.paintTop()); app.on('glow', this.drawTop);
     new ResizeObserver(() => this.size()).observe(host); this.size(); app.on('view', () => this.enter()); app.on('state lib prefs sel roles', () => this.draw()); app.on('head play', () => { if (app.player?.on) this.follow(); this.drawTop(); }); app.on('focus', () => host.classList.toggle('focus', app.focus === 'tl'));
     app.scan?.listen(k => { if (k === 'thumb' || k === 'wave') this.draw(); }); document.fonts?.ready.then(() => this.draw());
     const t = this.top; t.onpointerdown = e => this.down(e); t.onpointermove = e => this.move(e); t.onpointerleave = () => { if (!this.drag) { this.hover = null; app.skimTl(null); this.draw(); this.drawTop(); } }; t.ondblclick = e => this.double(e); t.oncontextmenu = e => this.context(e); t.onwheel = e => this.wheel(e); t.onpointerup = t.onpointercancel = null;
@@ -47,7 +47,7 @@ export class Timeline {
   get A() { const S = this.app.S; if (!S) return null; const p = this.app.prefs, k = [p.clipH, p.clipMode, p.names, p.retime, this.H].join(); if (this._A && this._S === S && this._k === k && this._m === this.app.lib.media) return this._A; this._S = S; this._k = k; this._m = this.app.lib.media; return this._A = arrange(S, this.app.lib, p, this.H - RULER); }
   view() { const app = this.app; return { w: this.W, h: this.H, X: this.X, T: this.T, y: this.y, z: this.z, S: app.S, A: this.A, lib: app.lib, prefs: app.prefs, scan: app.scan, sel: new Set(app.sel.items), hover: this.hover, dragging: this.drag?.ids, mark: app.sel.marker, comp: (c, t, hh) => this.comp(c, t, hh) }; }
   paint() { if (!this.app.doc) return; const S = this.app.S; if (S) { const A = this.A, room = Math.max(0, A.total - (this.H - RULER)); if (this.py && this.py[0] === S.id && this.py[1] !== A) this.y = A.prim.y - this.py[2]; if (room && (!this.py || this.py[0] !== S.id)) this.y = A.prim.y + A.prim.h + 24 - (this.H - RULER); this.y = clamp(this.y, 0, room); this.py = [S.id, A, A.prim.y - this.y]; this.x = clamp(this.x, 0, this.maxX()); } this.g1.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); drawBase({ ...this.view(), g: this.g1 }); const total = this.width(), i = this.bar.firstChild, w = this.W / total; this.bar.hidden = !S || w >= 1; i.style.width = Math.max(4, w * 100) + '%'; i.style.left = this.x / total * 100 + '%'; }
-  paintTop() { if (!this.app.doc) return; this.g2.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const app = this.app; drawOver({ ...this.view(), g: this.g2, head: app.head, skim: app.skim, range: app.sel.range, edge: app.sel.edge, ...this.over }); }
+  paintTop() { if (!this.app.doc) return; this.g2.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const app = this.app; drawOver({ ...this.view(), g: this.g2, head: app.head, skim: app.skim, range: app.sel.range, edge: app.sel.edge, glow: app.glow, ...this.over }); if (app.glow?.size) { const now = performance.now(); for (const [id, m] of app.glow) if (now - m.t > GLOW) app.glow.delete(id); this.drawTop(); } }
   /** 컴파운드 클립의 작은 화면. 내용이 바뀌면 새로 그린다 */
   comp(c, t, hh) { let m = this.comps.get(c); if (!m) this.comps.set(c, m = new Map()); const q = Math.round(t / SEC), k = q + '|' + hh; if (m.has(k)) return m.get(k); m.set(k, null); this.app.scan.shot({ view: { kind: 'clip', id: c.id }, t: Math.min(q * SEC, Math.max(0, Q.layout(c).end - c.fd)), h: hh, w: Math.round(hh * c.w / c.h), bitmap: true }).then(r => { m.set(k, r.b); this.draw(); }, () => {}); return null; }
 

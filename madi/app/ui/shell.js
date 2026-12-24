@@ -8,7 +8,16 @@ import { importDialog } from '../files.js';
 
 export const AI = [['claude', 'Claude'], ['gpt', 'GPT']];
 /** 사용자가 준 로고 파일. 설치본에만 들어 있고, 없으면 글자로 대신한다 */
-export const logo = (app, who, size = 20) => app.logos?.[who] ? h('img.logo', { src: app.logos[who], alt: '', width: size, height: size, draggable: false }) : h('b.logot', { class: who }, who === 'claude' ? 'C' : 'G');
+export const logo = (app, who, size = 20) => app.logos?.[who] ? h('img.logo', { src: app.logos[who], alt: '', width: size, height: size, draggable: false, style: { objectViewBox: app.logoBox?.[who] || 'none' } }) : h('b.logot', { class: who }, who === 'claude' ? 'C' : 'G');
+
+/** 그림 파일은 고치지 않고, 둘레의 빈 여백만 빼고 보이게 할 네모를 잰다 */
+export async function frameLogos(app) {
+  const out = {}; for (const [who] of AI) try {
+    const url = app.logos?.[who]; if (!url) continue; const i = new Image(); i.src = url; await i.decode(); const n = 160, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), k = n / Math.max(i.naturalWidth, i.naturalHeight), w = Math.round(i.naturalWidth * k), H = Math.round(i.naturalHeight * k); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.drawImage(i, 0, 0, w, H); const d = g.getImageData(0, 0, w, H).data; let a = w, b = H, x1 = 0, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { const j = (y * w + x) * 4; if (Math.min(d[j], d[j + 1], d[j + 2]) < 236) { if (x < a) a = x; if (x > x1) x1 = x; if (y < b) b = y; if (y > y1) y1 = y; } }
+    if (x1 <= a || y1 <= b) continue; const s = Math.max(x1 - a, y1 - b) / 2 + 2, cx = (a + x1) / 2, cy = (b + y1) / 2, pc = (v, L) => Math.max(0, v / L * 100).toFixed(2) + '%'; out[who] = `inset(${pc(cy - s, H)} ${pc(w - cx - s, w)} ${pc(H - cy - s, H)} ${pc(cx - s, w)})`;
+  } catch { /* 재지 못하면 그림 전체를 보인다 */ }
+  app.logoBox = out; app.emit('shell'); app.emit('chat', app.chatWho);
+}
 
 const ring = v => h('span.ring', { 'aria-hidden': 'true', html: `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="2.4"><circle cx="9" cy="9" r="6.6" stroke="currentColor" opacity=".25"/><circle cx="9" cy="9" r="6.6" stroke="currentColor" stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="${(41.47 * v).toFixed(2)} 42"/></svg>` });
 const line = t => h('div.task', { key: t.id }, h('div.grow', h('b', t.title), h('div.pbar', h('i', { style: { width: Math.round(t.at * 100) + '%' } })), t.note ? h('small', t.note) : null), h('button.mini', { 'aria-label': '멈추기', title: '멈추기', onclick: () => t.stop() }, icon('x', 13)));

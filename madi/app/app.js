@@ -33,7 +33,7 @@ export class App {
   }
   sync() { const f = this.peek; let L = this.lib; if (f) try { L = f(L) || L; } catch (e) { console.error(e); } this.player?.setLib(L); this.scan?.setLib(this.lib); }
   /** 뷰어에만 다른 모습을 잠깐 보인다(효과 미리 보기, 크롭 전 그림, 전 모습 비교). 저장되는 것은 바뀌지 않는다 */
-  setPeek(fn, who) { if (!fn && this.peekWho !== who) return; this.peek = fn; this.peekWho = fn ? who : null; this.sync(); }
+  setPeek(fn, who) { if (!fn && this.peekWho !== who) return; this.peek = fn; this.peekWho = fn ? who : null; this.sync(); if (who === 'ai') this.emit('peek'); }
   /** 지금 타임라인의 클립들을 fn으로 바꾼 보관함. 미리 보기에만 쓴다 */
   tweak(lib, ids, fn) { const v = this.view, k = v?.kind === 'project' ? 'projects' : 'clips', S = v && lib[k][v.id]; if (!S) return lib; const [T] = edit(S, D => { const L = layout(D, true); for (const id of ids) { const e = L.by.get(id); if (e) fn(e.it, e, D); } }); return T === S ? lib : { ...lib, [k]: { ...lib[k], [v.id]: T } }; }
   bare(lib, id) { return this.tweak(lib, [id], it => { for (const k of ['crop', 'cl', 'cr', 'ct', 'cb', 'ken']) if (it.x) delete it.x[k]; }); }
@@ -112,9 +112,9 @@ export class App {
 
   /* ---------- 오래 걸리는 일 ---------- */
   /** 진행 막대와 함께 한다. 멈추면 undefined. back이면 창 아래에 띄우지 않고 위쪽 작업 단추에만 보인다 */
-  async work(title, fn, { back = false } = {}) {
-    const ac = new AbortController(), id = ++this._drag0 || (this._drag0 = 1), T = { id, title, at: 0, note: '', back, stop: () => ac.abort() }; this.tasks.set(id, T); this.emit('tasks');
-    try { return await fn((at, note) => { T.at = Math.max(0, Math.min(1, at || 0)); if (note !== undefined) T.note = note; this.emit('tasks'); }, ac.signal); } catch (e) { if (ac.signal.aborted || e?.halt) return undefined; throw e; } finally { this.tasks.delete(id); this.emit('tasks'); }
+  async work(title, fn, { back = false, by = 'me' } = {}) {
+    const ac = new AbortController(), id = ++this._drag0 || (this._drag0 = 1), T = { id, title, at: 0, note: '', back, by, stop: () => ac.abort() }, off = by === 'me' ? undefined : () => { throw Object.assign(new Error('이 일을 중간에 멈췄습니다.'), { soft: true }); }; this.tasks.set(id, T); this.emit('tasks');
+    try { const r = await fn((at, note) => { T.at = Math.max(0, Math.min(1, at || 0)); if (note !== undefined) T.note = note; this.emit('tasks'); }, ac.signal); if (ac.signal.aborted) off?.(); return r; } catch (e) { if (ac.signal.aborted || e?.halt) return off?.(); throw e; } finally { this.tasks.delete(id); this.emit('tasks'); }
   }
 
   /* ---------- 사용자가 끌고 있는 동안 AI를 기다리게 한다 ---------- */

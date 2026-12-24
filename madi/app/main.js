@@ -3,7 +3,7 @@
 import './ai/esc.js';
 import { App } from './app.js';
 import { Scan } from './engine/scan.js';
-import { mountShell } from './ui/shell.js';
+import { frameLogos, mountShell } from './ui/shell.js';
 import { Viewer } from './ui/viewer.js';
 import { Browser } from './ui/browser.js';
 import { mountInspector } from './ui/inspector.js';
@@ -12,6 +12,10 @@ import { mountTlBar, Meters } from './ui/tlbar.js';
 import { mountIndex } from './ui/index.js';
 import { FxBrowser } from './ui/fxbrowser.js';
 import { DIALOGS } from './ui/dialogs.js';
+import { AI_DIALOGS } from './ui/ai-dialogs.js';
+import { mountChat } from './ui/chat.js';
+import { installTalks } from './ai/chat.js';
+import { Hand } from './ai/hand.js';
 import { bindKeys, onNativeMenu, nativeTemplate } from './ui/menus.js';
 import { installHangul } from './ui/hangul.js';
 import { later, calmButtons } from './ui/dom.js';
@@ -26,12 +30,13 @@ app.fontList = [{ name: 'Pretendard Variable', url: new URL('/app/vendor/Pretend
 app.scan = new Scan(); app.scan.fonts(app.fontList);
 
 /* ───────── 여러 부품이 함께 쓰는 기능 ───────── */
-app.dialogs = { ...DIALOGS };
+app.dialogs = { ...DIALOGS, ...AI_DIALOGS };
 app.dlg = (id, o = {}) => { const f = app.dialogs[id]; if (!f) return app.fail(new Error(`'${id}' 창이 없습니다.`)); if (!app.doc) return undefined; try { return f(app, o); } catch (e) { return app.fail(e); } };
 
 /* ───────── 화면 ───────── */
 mountShell(app, { root: $('root'), top: $('top'), hud: $('hud'), side: $('side'), brow: $('brow'), insp: $('insp'), lower: $('lower'), index: $('index'), fx: $('fx'), meters: $('meters'), chat: $('chat') });
-const viewer = new Viewer(app, $('view')); app.player.fonts(app.fontList); new Browser(app, $('side'), $('brow')); mountInspector(app, $('insp')); new Timeline(app, $('tl')); mountTlBar(app, $('tlbar')); new Meters(app, $('meters')); mountIndex(app, $('index')); app.fxb = new FxBrowser(app, $('fx'));
+new Viewer(app, $('view')); app.player.fonts(app.fontList); new Browser(app, $('side'), $('brow')); mountInspector(app, $('insp')); new Timeline(app, $('tl')); mountTlBar(app, $('tlbar')); new Meters(app, $('meters')); mountIndex(app, $('index')); app.fxb = new FxBrowser(app, $('fx'));
+installTalks(app); app.hand = new Hand(app); mountChat(app, $('chat'));
 calmButtons(); bindKeys(app); startAutosave(app);
 const tick = () => { requestAnimationFrame(tick); app.emit('frame'); }; requestAnimationFrame(tick); // 다음 차례를 먼저 잡는다. 한 번 오류가 나도 재생선과 미터가 굳지 않는다
 
@@ -51,7 +56,6 @@ addEventListener('drop', async e => {
 bridge.onOpen(async list => { await app.started; try { await importFiles(app, await bridge.expand(list)); } catch (e) { app.fail(e); } });
 let leaving = false; bridge.onClose(async () => { if (leaving) return; leaving = true; try { bridge.closeNow(await closeAll(app)); } finally { leaving = false; } });
 addEventListener('unhandledrejection', e => { console.error(e.reason); });
-app.escape = () => false; app.chat = () => {}; void viewer;
 
-bridge.logos().then(l => { app.logos = l || {}; app.emit('shell'); }).catch(() => {});
+bridge.logos().then(l => { app.logos = l || {}; app.emit('shell'); return frameLogos(app); }).catch(() => {});
 app.started = startLibrary(app).catch(e => { console.error(e); app.fail(e); }).finally(() => { bridge.ready(); app.ready = true; app.emit('shell'); });

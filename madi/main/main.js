@@ -8,7 +8,8 @@ const { randomUUID } = require('node:crypto');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', TEST = process.env.MADI_TEST === '1';
 app.setName('마디'); nativeTheme.themeSource = 'dark';
 if (process.env.MADI_DATA) app.setPath('userData', process.env.MADI_DATA); else app.setPath('userData', path.join(app.getPath('appData'), 'Madi'));
-if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); }
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('disable-component-update');
+if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -137,7 +138,13 @@ ipcMain.on('progress', (_, v) => win?.setProgressBar(typeof v === 'number' ? v :
 ipcMain.handle('mic', async () => MAC && !TEST ? systemPreferences.askForMediaAccess('microphone') : true);
 /** 화면이 저장을 마친 뒤의 답. 닫지 않기로 했으면 끝내기도 없던 일로 한다 */
 ipcMain.on('close-now', (_, yes) => { if (yes === false) { quitting = false; return; } closing = true; win?.destroy(); if (quitting || !MAC) app.quit(); closing = false; });
-ipcMain.handle('logos', async () => { const out = {}; for (const [k, f] of [['claude', 'claude.png'], ['gpt', 'gpt.png']]) { try { out[k] = 'data:image/png;base64,' + (await fsp.readFile(path.join(ROOT, 'assets', 'logos', f))).toString('base64'); } catch { /* 로고 파일이 없으면 글자로 보인다 */ } } return out; });
+/* 단추에 쓰는 두 로고. 사용자가 고른 그림이 먼저고, 없으면 설치할 때 함께 넣은 그림을 쓴다. 그림은 고치지 않고 그대로 보인다 */
+const LOGO = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' }, FACES = path.join(DATA, 'logos'), WHO = { claude: 1, gpt: 1 };
+const logos = async () => { const out = {}; for (const w in WHO) for (const dir of [FACES, path.join(ROOT, 'assets', 'logos')]) for (const e in LOGO) { if (out[w]) break; try { out[w] = `data:${LOGO[e]};base64,` + (await fsp.readFile(path.join(dir, `${w}.${e}`))).toString('base64'); } catch { /* 없으면 글자로 보인다 */ } } return out; };
+const unlogo = async w => { for (const e in LOGO) await fsp.rm(path.join(FACES, `${w}.${e}`), { force: true }); };
+ipcMain.handle('logos', logos);
+ipcMain.handle('logo-pick', async (_, w) => { if (!WHO[w]) return null; const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: '그림', extensions: Object.keys(LOGO) }] }); if (r.canceled) return null; const f = r.filePaths[0], e = path.extname(f).slice(1).toLowerCase(); if (!LOGO[e]) throw new Error('PNG, JPG, WEBP, SVG 그림만 쓸 수 있습니다.'); if ((await fsp.stat(f)).size > 3e6) throw new Error('3MB보다 작은 그림을 골라 주세요.'); const d = await fsp.readFile(f); await fsp.mkdir(FACES, { recursive: true }); await unlogo(w); await fsp.writeFile(path.join(FACES, `${w}.${e}`), d); return logos(); });
+ipcMain.handle('logo-clear', async (_, w) => { if (WHO[w]) await unlogo(w); return logos(); });
 ipcMain.on('ready', () => { ready = true; if (waiting.length) { win.webContents.send('open', waiting); waiting = []; } if (later) { win.webContents.send('menu', later); later = null; } });
 
 /* ---------- 메뉴 막대 ---------- */

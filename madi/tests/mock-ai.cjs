@@ -6,6 +6,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwA
 const rest = ms => new Promise(r => setTimeout(r, ms));
 const serve = fn => new Promise(ok => { const s = http.createServer(async (q, r) => { const c = []; for await (const x of q) c.push(x); let b = null; try { b = c.length ? JSON.parse(Buffer.concat(c)) : null; } catch { /* 빈 요청 */ } try { await fn(q, r, b); } catch (e) { if (!r.headersSent) r.writeHead(500, { 'content-type': 'application/json' }); r.end(JSON.stringify({ error: { message: 'mock: ' + e.stack } })); } }); s.listen(0, '127.0.0.1', () => ok({ url: 'http://127.0.0.1:' + s.address().port, close: () => { s.closeAllConnections(); s.close(); } })); });
 const json = (r, n, o, h) => { r.writeHead(n, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(o)); };
+/** 앱이 붙여 준 타임라인 글에서 첫 클립의 번호를 찾아 노출을 올린다. 번호가 없으면(본체만 시험할 때) 아무 번호나 쓴다 */
+const bright = b => ({ commands: [{ id: 'color.adjust', params: { items: [/\bc[a-z0-9]{6}\b/.exec(JSON.stringify(b.messages || b.input).split('<app_state>').at(-1))?.[0] || 'c000000'], exp: 20 } }], note: '노출 올리기' });
 const words = t => t.split('<app_state>')[0];                              // 앱이 붙인 문서 상태는 빼고 사용자의 말만 본다
 
 /** Claude: POST /v1/messages */
@@ -34,7 +36,7 @@ async function anthropic({ onRequest = () => {} } = {}) {
     if (/오래/.test(text)) { await say('천천히 쓰는 긴 답입니다. '.repeat(40), 25); return end('end_turn'); }
     const step = /\{\{(.*)\}\}/s.exec(text);                                // 시험이 직접 정한 도구 호출: {{[["edit",{…}],…]}}
     if (step) { const list = JSON.parse(step[1]); if (rounds < list.length) { await think('요청을 확인했습니다.'); for (const [n, a, set] of [].concat(list[rounds][0] instanceof Array ? list[rounds] : [list[rounds]])) await use(n, a, set); return end('tool_use'); } await say('시킨 일을 마쳤습니다.'); return end('end_turn'); }
-    if (/밝게/.test(text) && !after) { await think('사진을 먼저 밝게 하겠습니다.'); await use('edit', { commands: [{ id: 'layer.adjust', params: { type: 'light', params: { exposure: 0.4 } } }], note: '노출 올리기' }); return end('tool_use'); }
+    if (/밝게/.test(text) && !after) { await think('첫 클립을 먼저 밝게 하겠습니다.'); await use('edit', bright(b)); return end('tool_use'); }
     if (/화면/.test(text) && rounds === 0) { await think(''); await use('screenshot', {}, 'computer'); return end('tool_use'); }
     if (/화면/.test(text) && rounds === 1) { await use('left_click', { coordinate: [300, 200] }, 'computer'); await use('type', { text: '가' }, 'computer'); await use('screenshot', {}, 'computer'); return end('tool_use'); }
     if (/잘림/.test(text) && rounds === 0) { await use('edit', { commands: [] }); return end('max_tokens'); }
@@ -65,7 +67,7 @@ async function openai({ onRequest = () => {}, key = 'sk-test-0123456789abcdef' }
     if (/끊김/.test(text) && !tries.cut) { tries.cut = 1; await say('이 글은 중간에 끊'); return r.destroy(); }
     if (/오래/.test(text)) { await say('천천히 쓰는 긴 답입니다. '.repeat(40), 25); return end(); }
     const step = /\{\{(.*)\}\}/s.exec(text); if (step) { const list = JSON.parse(step[1]); if (rounds < list.length) { await reason('요청을 확인했습니다.'); const [n, a] = list[rounds]; if (n === 'computer') await look(a); else await call(n, a, ns); return end(); } await say('시킨 일을 마쳤습니다.'); return end(); }
-    if (/밝게/.test(text) && !rounds) { await reason('밝기를 살핍니다'); await say('사진을 먼저 밝게 하겠습니다.', 4, 'commentary'); await call('edit', { commands: [{ id: 'layer.adjust', params: { type: 'light', params: { exposure: 0.4 } } }], note: '노출 올리기' }, ns); return end(); }
+    if (/밝게/.test(text) && !rounds) { await reason('밝기를 살핍니다'); await say('첫 클립을 먼저 밝게 하겠습니다.', 4, 'commentary'); await call('edit', bright(b), ns); return end(); }
     if (/화면/.test(text) && !rounds) { await look([{ type: 'screenshot' }]); return end(); }
     if (/화면/.test(text) && rounds === 1) { await look([{ type: 'click', button: 'left', x: 300, y: 200 }, { type: 'keypress', keys: ['CTRL', 'A'] }, { type: 'type', text: '가' }], /위험/.test(text) ? [{ id: 'sc1', code: 'sensitive', message: '주의가 필요한 화면입니다' }] : []); return end(); }
     if (/옛모델/.test(text) && !rounds) { await call('see_screen', {}, ns); return end(); }

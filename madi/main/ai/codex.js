@@ -4,7 +4,7 @@
 const fs = require('node:fs/promises'), path = require('node:path'), { spawn } = require('node:child_process');
 const { find, spell, childEnv, quick } = require('./find.js');
 
-/** 사진 편집에 필요 없는 기능은 끈다. 특히 셸을 꺼서 컴퓨터의 다른 파일을 읽지 못하게 한다 */
+/** 영상 편집에 필요 없는 기능은 끈다. 특히 셸을 꺼서 컴퓨터의 다른 파일을 읽지 못하게 한다 */
 const FEATURES = { shell_tool: false, unified_exec: false, view_image: false, multi_agent: false, apps: false, plugins: false, image_generation: false, goals: false, browser_use: false, computer_use: false, in_app_browser: false, hooks: false, code_mode: { direct_only_tool_namespaces: ['mcp__madi'] } };
 
 class Codex {

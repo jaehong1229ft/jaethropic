@@ -4,7 +4,7 @@
 //  - 채팅과 AI 설정은 가려서 찍고, 누르지 못하게 한다
 //  - 이때 생긴 변화는 기록에 그 AI의 이름으로 남긴다
 
-import { Doc } from '../engine/doc.js';
+import { Doc } from '../model/history.js';
 import { h, icon, render } from '../ui/dom.js';
 import { NAME, STOPPED } from './names.js';
 import { esc } from './esc.js';
@@ -40,7 +40,7 @@ export class Hand {
 
   /** 채팅에 글을 쓰던 중이면 AI가 누르고 입력하는 동안만 초점을 빌리고, 끝나면 돌려준다. AI가 연 입력 칸이나 창은 그대로 둔다 */
   borrow() { const f = document.activeElement; if (!f?.closest?.('#chat')) return; this.back = f; if (this.spot?.isConnected) this.spot.focus({ preventScroll: true }); else f.blur(); }
-  lend() { const a = document.activeElement, idle = !a || a === document.body || a === this.app.view.ov || (a.tagName === 'BUTTON' && !a.closest('.dlg, .pop, .ais')); if (!this.back?.isConnected || !idle) return; this.spot = a === document.body ? null : a; this.back.focus({ preventScroll: true }); }
+  lend() { const a = document.activeElement, idle = !a || a === document.body || a.tagName === 'CANVAS' || a.tabIndex < 0 || (a.tagName === 'BUTTON' && !a.closest('.dlg, .pop, .ais')); if (!this.back?.isConnected || !idle) return; this.spot = a === document.body ? null : a; this.back.focus({ preventScroll: true }); }
 
   /** 도구 see_screen, use_screen. 두 AI가 한꺼번에 쓰지 않도록 줄을 세운다 */
   use(job) { const p = this.chain.then(() => this.go(job)); this.chain = p.catch(() => {}); return p; }

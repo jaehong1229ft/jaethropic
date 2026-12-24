@@ -20,6 +20,10 @@ class Keys {
     const b = await this.all(); b[who] = safeStorage.encryptString(key).toString('base64'); await this.save(); return { kept: true };
   }
   async drop(who) { delete this.mem[who]; const b = await this.all(); if (who in b) { delete b[who]; await this.save(); } }
-  async hint(who) { const k = await this.get(who); return k ? '…' + k.slice(-4) : null; }
+  /**
+   * 키가 있는지만 알려 준다. 아직 풀지 않은 키는 여기서 풀지 않는다. 새 판을 설치하면 맥은 마디를 처음 보는 앱으로 여겨,
+   * 키를 푸는 순간 암호를 묻고 답할 때까지 앱을 멈춰 세운다. 그 창은 키를 정말 쓸 때 한 번만 뜨게 한다
+   */
+  async hint(who) { const k = this.mem[who]; return k ? '…' + k.slice(-4) : (await this.all())[who] ? '저장됨' : null; }
 }
 module.exports = { Keys };

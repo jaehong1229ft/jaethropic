@@ -50,6 +50,51 @@ test('레이어를 끌어 옮기고, 캔버스에서 오른쪽을 눌러 쓴다'
   await js(() => gyeop.setTool('brush')); await menu(200, 200); assert.equal(await p.locator('.brushpop').count(), 1, '붓은 붓 설정이 열린다'); await key('Escape');
   const n = await js(() => gyeop.docs.length); await p.locator('.dt').nth(n - 2).locator('.dx').click(); await wait(200); assert.equal(await p.locator('.dt').count(), n - 1, '보고 있지 않은 탭도 닫으면 사라진다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
+test('회전 중심, 자르기, 숫자 칸, 대화상자를 손으로 쓴다', async () => {
+  const p = D.page, m = p.mouse, size = () => js(() => [gyeop.doc.state.w, gyeop.doc.state.h]), W = p.locator('.dlg input[aria-label="너비"]'), picked = () => js(() => { const a = document.activeElement; return [a.selectionStart, a.selectionEnd, a.value.length]; });
+  await run('file.new', { w: 800, h: 600 }); await run('layer.shape', { kind: 'rect', x: 200, y: 200, w: 200, h: 100, fill: '#88aacc', name: '네모' }); await js(() => { gyeop.prefs.snap = false; gyeop.setTool('move'); });
+  // 자유 변형: ⌥를 누르고 안쪽을 누르면 그 자리가 회전 중심이 되고, 끌어서 옮길 수 있다
+  const pivot = () => js(() => gyeop.modal.pivot.map(Math.round)); await key(`${CMD}+t`); await p.keyboard.down('Alt'); await click(230, 230); await p.keyboard.up('Alt'); assert.deepEqual(await pivot(), [230, 230]); await drag([230, 230], [210, 210]); assert.deepEqual(await pivot(), [210, 210]); await drag([210, 330], [330, 210]); assert.deepEqual(await pivot(), [210, 210], '돌려도 중심은 그대로다'); await key('Escape');
+  // 자르기: 두 번 눌러 자르고, 되돌리면 그림 전체가 다시 화면에 들어온다
+  const seen = () => js(() => { const v = gyeop.view, s = gyeop.doc.state, a = v.scr(0, 0), b = v.scr(s.w, s.h); return a[0] >= 0 && a[1] >= 0 && b[0] <= v.w && b[1] <= v.h; }); await key('c'); await drag([200, 200], [500, 400]); await m.dblclick(...await D.at(350, 300)); await wait(300); assert.deepEqual(await size(), [300, 200]); await key(`${CMD}+z`); assert.deepEqual(await size(), [800, 600]); assert.ok(await seen(), '되돌린 그림이 화면에 맞는다');
+  // 숫자 칸: 미리 골라 둔 칸을 눌러도 통째로 골라진 채 남아 바로 고쳐 쓴다. Return은 단위 고르기 위에서도 확인이다
+  await key(`${CMD}+Alt+KeyI`); await wait(150); await W.click(); assert.deepEqual(await picked(), [0, 3, 3]); await p.keyboard.type('200*2'); await key('Tab'); assert.equal(await W.inputValue(), '400'); await key('Enter'); await wait(300); assert.deepEqual(await size(), [400, 300]); assert.equal(await p.locator('.dlg').count(), 0); await key(`${CMD}+z`); assert.deepEqual(await size(), [800, 600]);
+  // 글 도구에서 두 번 누르면 낱말이 골라진다
+  await key('t'); await click(60, 450); await p.keyboard.insertText('긴 글자들'); await m.dblclick(...await D.at(120, 440)); await wait(100); const w = await js(() => { const t = gyeop.modal.ta; return t.value.slice(t.selectionStart, t.selectionEnd); }); assert.ok(w && !/\s/.test(w), w); await key('Escape');
+  await js(() => { gyeop.prefs.snap = true; gyeop.setTool('move'); gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('글 칸에서 오른쪽을 누르면 글 메뉴가, 캔버스에서는 앱의 메뉴가 뜬다', async () => {
+  // 맥의 메뉴는 화면 밖에서 뜨므로, 뜨는 대신 무엇이 뜨려 했는지만 적어 둔다
+  await D.app.evaluate(({ Menu }) => { global.shown = []; global.popup = Menu.prototype.popup; Menu.prototype.popup = function () { global.shown.push(this.items.map(i => i.label).filter(Boolean)); }; }); const shown = () => D.app.evaluate(() => global.shown.splice(0)), p = D.page, right = { button: 'right' }, WORDS = [['잘라내기', '복사', '붙여넣기', '모두 선택']];
+  await run('file.new', { w: 400, h: 300 }); await run('layer.new'); await p.locator('.lr .nm').first().dblclick(); await p.locator('input.rename').click(right); await wait(200); assert.deepEqual(await shown(), WORDS, '레이어 이름 칸'); await key('Escape');
+  await p.locator('input.num').first().click(right); await wait(200); assert.deepEqual(await shown(), WORDS, '숫자 칸'); await key('Escape');
+  await js(() => gyeop.setTool('move')); await p.mouse.click(...await D.at(200, 150), right); await wait(200); assert.deepEqual(await shown(), []); assert.ok(await p.locator('.menupop .ml').count() > 2); await key('Escape');
+  await D.app.evaluate(({ Menu }) => { Menu.prototype.popup = global.popup; }); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('글을 쓰다가 옵션을 만져도 이어서 쓴다', async () => {
+  const p = D.page, m = p.mouse, size = p.locator('.opts [aria-label="글자 크기"]'), T = f => js(f), str = () => T(() => gyeop.modal.t.str), type = async t => { await p.keyboard.insertText(t); await wait(40); };
+  await run('file.new', { w: 800, h: 600 }); await key('t'); await click(100, 200); await type('가'); await size.click(); await p.keyboard.type('80'); await p.keyboard.press('Enter'); await wait(60); await type('나');
+  await size.click(); for (let i = 0; i < 3; i++) { await p.keyboard.press('ArrowUp'); await wait(40); } assert.deepEqual([await T(() => gyeop.modal.t.size), await size.inputValue()], [80.3, '80.3px'], '화살표를 이어 누르면 계속 커진다'); await p.keyboard.press('Escape'); await wait(60); await type('다');
+  await p.locator('.opts [aria-label^="글꼴"]').click(); await wait(200); await p.keyboard.press('Escape'); await wait(60); await type('라'); await p.locator('.opts [aria-label="기울임"]').click(); await wait(60); await type('마 바사'); assert.equal(await str(), '가나다라마 바사', '무엇을 닫든 초점이 글 칸으로 돌아온다');
+  await p.keyboard.press('Home'); await type('첫'); await p.keyboard.press('End'); await type('끝'); assert.equal(await str(), '첫가나다라마 바사끝'); await wait(600);
+  const y = 170, x = await T(() => gyeop.modal.t.x); await m.click(...await D.at(120, y)); await m.move(...await D.at(120, y)); await m.down(); await m.move(...await D.at(780, y), { steps: 5 }); await m.up(); assert.equal(await T(() => { const t = gyeop.modal.ta; return t.value.slice(t.selectionStart, t.selectionEnd); }), '첫가나다라마 바사끝', '두 번 누른 채 끌면 낱말씩 고른다');
+  await p.keyboard.down(CMD); await m.move(...await D.at(150, y)); await m.down(); await m.move(...await D.at(190, y + 30), { steps: 4 }); await m.up(); await p.keyboard.up(CMD); assert.equal(await T(() => gyeop.modal.t.x) - x, 40, '⌘를 누르고 끌면 옮긴다');
+  await js(() => { gyeop.modal.ta.blur(); }); await key('Escape'); assert.equal((await layers()).at(-1).text, '첫가나다라마 바사끝', '초점이 글 칸 밖이어도 esc는 쓴 글을 남긴다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('막대를 한 번 끌면 기록도 하나 남는다', async () => {
+  // 판이 다시 그려지는 틈에 요소를 놓칠 수 있어 몇 번 더 찾는다
+  const box = async s => { for (let i = 0; ; i++) try { await s.scrollIntoViewIfNeeded({ timeout: 3000 }); const b = await s.boundingBox(); if (b) return b; } catch (e) { if (i > 4) throw e; await wait(150); } };
+  const m = D.page.mouse, out = {}, pull = async (name, sel) => { const s = D.page.locator(sel).first(); await wait(200); const b = await box(s), h0 = await js(() => gyeop.doc.hi), v0 = await s.getAttribute('aria-valuenow'); for (const to of [.8, .3]) { await m.move(b.x + b.width / 2, b.y + b.height / 2); await m.down(); await m.move(b.x + b.width * to, b.y + b.height / 2, { steps: 5 }); await m.up(); await wait(80); } out[name] = [await js(() => gyeop.doc.hi) - h0, v0 !== await s.getAttribute('aria-valuenow')]; };
+  await run('file.new', { w: 600, h: 400 }); await run('layer.shape', { kind: 'rect', x: 100, y: 100, w: 200, h: 200, fill: '#5b8def' }); await js(() => gyeop.setTool('move')); await wait(100); await pull('모서리', '.props [aria-label="모서리"]'); await pull('불투명도', '.lp [aria-label="불투명도"]');
+  await D.page.locator('[aria-label="효과 더하기"]').click(); await wait(120); await D.page.locator('.menupop .mi', { hasText: '그림자' }).first().click(); await wait(150); await pull('그림자', '.fxb [aria-label="거리"]'); await run('layer.mask'); await wait(100); await js(() => gyeop.doc.soft({ target: 'px' })); await wait(100); await pull('마스크', '.props [aria-label="진하기"]');
+  await run('layer.adjust', { type: 'exposure' }); await wait(150); await pull('조정', '.props .sl [role=slider]'); assert.deepEqual(out, Object.fromEntries(Object.keys(out).map(k => [k, [2, true]])), '두 번 끌었으니 기록은 둘이다'); assert.equal(Object.keys(out).length, 5);
+  await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('메뉴를 자판만으로 쓴다', { skip: MAC && '맥에서는 화면 위 메뉴 막대를 쓴다' }, async () => {
+  const p = D.page, on = async n => (await p.locator('.menupop').nth(n).locator('.mi.on .ml').allInnerTexts())[0], b = p.locator('[aria-label="메뉴"]').first(); await run('file.new', { w: 300, h: 200 }); await b.focus(); await p.keyboard.press('Enter'); await wait(150); for (let i = 0; i < 2; i++) await p.keyboard.press('ArrowDown'); assert.equal(await on(0), '편집'); await p.keyboard.press('ArrowRight'); await wait(120);
+  assert.ok(await p.locator('.menupop').nth(1).locator('.mi').first().isDisabled(), '되돌릴 것이 없다'); assert.ok(!(await p.locator('.menupop').nth(1).locator('.mi.on').isDisabled()), '쓸 수 없는 항목은 건너뛴다'); await p.keyboard.press('ArrowLeft'); await wait(80); assert.equal(await p.locator('.menupop').count(), 1); await key('Escape'); assert.equal(await js(() => document.activeElement.getAttribute('aria-label')), '메뉴', '연 단추로 돌아간다');
+  await js(() => { document.activeElement.blur(); gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
 test('선택하고 자유 변형으로 옮긴다', async () => {
   await key('v'); const id = (await layers()).find(l => l.name === '열기구').id; await run('layer.select', { layers: [id] }); const box = () => js(id => { const b = gyeop.comp.bounds(gyeop.doc.layer(id)); return [b.x, b.y].map(Math.round); }, id), a = await box(); await key(`${CMD}+t`); const m = await js(() => ({ ...gyeop.modal.box })); await drag([m.x + m.w / 2 + 20, m.y + m.h / 2 + 20], [m.x + m.w / 2 + 120, m.y + m.h / 2 + 60]); await key('Enter'); const b = await box(); assert.ok(Math.abs(b[0] - a[0] - 100) <= 12 && Math.abs(b[1] - a[1] - 40) <= 12, JSON.stringify([a, b]));
 });

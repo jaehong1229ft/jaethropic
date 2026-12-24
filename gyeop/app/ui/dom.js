@@ -60,6 +60,10 @@ export const render = (host, ...list) => { const q = []; const add = c => { if (
 
 export const icon = (name, size = 18, cls = '') => h('span.ic' + (cls ? '.' + cls : ''), { 'aria-hidden': 'true', html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size < 16 ? 2 : 1.6}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>` });
 
+/** 글을 쓰는 동안 초점이 돌아올 칸. 숫자 칸이나 팝오버를 닫아 초점이 갈 곳을 잃었거나 단추에 남았을 때만 돌려보낸다 */
+export const resting = { el: null };
+export const rest = () => setTimeout(() => { const a = document.activeElement, el = resting.el; if (el?.isConnected && (!a || a === document.body || (a.tagName === 'BUTTON' && !a.closest('.pop,.dlgwrap')))) el.focus({ preventScroll: true }); });
+
 /** 같은 화면 갱신 안에서 여러 번 불러도 한 번만 실행한다 */
 export function later(fn) { let on = false; return (...a) => { if (on) return; on = true; requestAnimationFrame(() => { on = false; fn(...a); }); }; }
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

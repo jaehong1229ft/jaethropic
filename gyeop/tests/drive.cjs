@@ -21,7 +21,7 @@ async function driver() {
   };
   const sleep = ms => new Promise(ok => setTimeout(ok, ms));
   /** 앱을 끄고, 완전히 끝날 때까지 기다린다 */
-  D.quit = async () => { const c = D.app.process(), gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); await D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(5000)]); };
+  D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); await D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(5000)]); };
   D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };

@@ -39,7 +39,7 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 ```
 
 - `tests/mac.test.cjs`는 맥에서만 돈다. 진짜 키보드 신호, 클립보드, 한글 입력기를 쓴다.
-- 맥이 없으면 깃허브 Actions의 "겹 맥 시험"을 손으로 실행한다. 공개 저장소라 요금이 없다.
+- 맥이 없으면 깃허브 Actions의 "겹 맥 시험"(`.github/workflows/gyeop-mac.yml`)을 쓴다. 공개 저장소라 요금이 없다. 기본 브랜치에 합친 뒤에는 Actions 화면에서 손으로 실행하고, 그 전에는 작업 브랜치에서 그 파일을 고쳐 올리면 돈다. 결과는 각 작업의 알림(annotations)에 남는다.
 - 시험의 Claude와 GPT는 가짜 서버다. 실제 계정으로는 확인하지 못했다.
 - 화면을 고쳤으면 밝은·어두운 테마와 가장 작은 창(960×620)을 눈으로 본다.
 
@@ -57,6 +57,10 @@ GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 - 그래서 치는 중인 글에는 풀린 자모가 섞일 수 있다. 찾거나 견줄 때는 `normalize('NFC')`를 거친다.
 - 첫 글자가 갈라지는 일은 입력기가 처음 보는 앱에서만 생긴다. 입력기는 앱 식별자마다 따로 기억하므로, 다시 보려면 식별자를 바꾼 앱으로 띄운다.
 - `pointerdown`에서 바로 `setPointerCapture`를 부르면 뒤따르는 `click`과 `dblclick`이 누른 요소가 아니라 붙잡은 요소로 간다. 끌기 시작한 뒤에 붙잡는다.
+- 막대처럼 이어지는 변화는 `app.slide()`로 실행한다. `app.run()`을 그대로 쓰면 한 번 끌 때 기록이 둘 남는다.
+- 글을 쓰는 동안 초점은 글 칸에 있어야 한다. 칸이나 팝오버를 닫는 코드를 더하면 `dom.js`의 `rest()`를 부른다.
+- 포인터 신호의 `detail`은 늘 0이다. 두 번 누름은 `view.js`가 세어 `ev.n`으로 건넨다.
+- 맥에서 Home과 End는 글 칸의 커서를 옮기지 않는다. 글자 도구만 직접 옮긴다.
 - `h()`의 `mount`는 요소가 화면에 붙기 전에 불린다. 초점은 `setTimeout`으로 옮긴다.
 - 눌린 상태가 있는 단추(`aria-pressed`)는 맥의 화면 읽기 기능에 체크 상자로 보인다.
 - API 키 저장 폴더는 첫 실행 때 없을 수 있다.

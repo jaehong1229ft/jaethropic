@@ -90,7 +90,7 @@ export function gripCursor(g, view, T, b) { if (g.kind === 'in') return 'move'; 
 export class Transform {
   /** start: 'warp'면 휘기로 시작한다 */
   constructor(app, { warp = false } = {}) {
-    this.app = app; this.name = '변형'; this.icon = 'transform'; this.hint = '모서리를 끌면 크기, 바깥을 끌면 회전. ⌘를 누르고 모서리를 끌면 원근.'; const d = app.doc, L = topMost(d.state.layers, d.state.active), c = app.ctx();
+    this.app = app; this.name = '변형'; this.icon = 'transform'; this.hint = '모서리를 끌면 크기, 바깥을 끌면 회전. ⌘를 누르고 모서리를 끌면 원근, ⌥를 누르고 안쪽을 누르면 회전 중심.'; const d = app.doc, L = topMost(d.state.layers, d.state.active), c = app.ctx();
     if (!L.length) throw Object.assign(new Error('먼저 레이어를 고르세요.'), { soft: true }); for (const l of L) c.free(l, 'pos');
     this.ids = L.map(l => l.id); this.sel = d.state.sel && L.length === 1 && L[0].type === 'raster' ? d.state.sel : null; this.base = d.state.layers; this.T = M3.id(); this.pv = null; this.resample = 'auto'; this.linked = true; this.mode = 'free'; this.style = 'custom'; this.bend = .5;
     if (this.sel) { const f = cutOut(L[0], this.sel, false); this.rest = f.rest; this.piece = f.piece; this.box = f.piece.r.bounds(); this.box = { ...this.box, x: this.box.x + L[0].x, y: this.box.y + L[0].y }; } else this.box = boundsOf(app, L);
@@ -131,14 +131,15 @@ export class Transform {
   warpAt(e) { if (this.style !== 'custom') return -1; let m = 11, k = -1; this.pts.forEach((p, i) => { const [x, y] = this.app.view.scr(...p), q = Math.hypot(x - e.sx, y - e.sy); if (q < m) { m = q; k = i; } }); return k; }
   down(e, g) {
     const v = this.app.view; if (this.mode === 'warp') { this.wi = this.warpAt(e); this.w0 = this.pts.map(p => [...p]); this.s = e; return; }
-    const pv = v.scr(...this.pivot); this.g = g || (Math.hypot(pv[0] - e.sx, pv[1] - e.sy) < 7 && this.pvOn ? { kind: 'pivot' } : gripAt(v, this.T, this.box, e.sx, e.sy)); this.T0 = this.T; this.s = e; this.moved = false;
+    const pv = v.scr(...this.pivot); this.g = g || (this.pv && Math.hypot(pv[0] - e.sx, pv[1] - e.sy) < 8 ? { kind: 'pivot' } : gripAt(v, this.T, this.box, e.sx, e.sy)); this.T0 = this.T; this.s = e; this.moved = false;
+    if (e.alt && this.g.kind === 'in') { this.g = { kind: 'pivot' }; this.pv = M3.at(M3.inv(this.T), e.x, e.y); v.draw(); }   // ⌥를 누르고 안쪽을 누르면 그 자리가 회전 중심이 된다
   }
   move(e) {
     const s = this.s, v = this.app.view; if (this.mode === 'warp') { if (this.style !== 'custom') return; const dx = e.x - s.x, dy = e.y - s.y; this.pts = this.w0.map((p, i) => { if (this.wi < 0) return [p[0] + dx, p[1] + dy]; const lock = near16(this.wi, i); return lock ? [p[0] + dx, p[1] + dy] : p; }); return this.show(); }
     const g = this.g, b = this.box; if (!g || (!this.moved && Math.hypot(e.sx - s.sx, e.sy - s.sy) < 2)) return; this.moved = true; let T = this.T0; v.snapped = null;
     if (g.kind === 'pivot') { this.pv = M3.at(M3.inv(T), e.x, e.y); return v.draw(); }
     if (g.kind === 'in') { let dx = e.x - s.x, dy = e.y - s.y; if (e.shift) Math.abs(dx) > Math.abs(dy) ? dy = 0 : dx = 0; const q = M3.box(T, b), k = v.snapRect({ ...q, x: q.x + dx, y: q.y + dy }, this.lines, e.cmd); T = M3.mul(M3.move(Math.round(dx + k.x), Math.round(dy + k.y)), T); }
-    else if (g.kind === 'out') { const [px, py] = this.pivot0 = M3.at(T, ...(this.pv || [b.x + b.w / 2, b.y + b.h / 2])); let a = Math.atan2(e.y - py, e.x - px) - Math.atan2(s.y - py, s.x - px); const now = Math.atan2(T[3], T[0]), to = now + a, st = Math.PI / (e.shift ? 12 : 180), near = Math.round(to / (Math.PI / 2)) * Math.PI / 2; a = (e.shift ? Math.round(to / st) * st : Math.abs(to - near) < .02 ? near : to) - now; T = M3.mul(M3.about(M3.rot(a), px, py), T); }
+    else if (g.kind === 'out') { const [px, py] = M3.at(T, ...(this.pv || [b.x + b.w / 2, b.y + b.h / 2])); let a = Math.atan2(e.y - py, e.x - px) - Math.atan2(s.y - py, s.x - px); const now = Math.atan2(T[3], T[0]), to = now + a, st = Math.PI / (e.shift ? 12 : 180), near = Math.round(to / (Math.PI / 2)) * Math.PI / 2; a = (e.shift ? Math.round(to / st) * st : Math.abs(to - near) < .02 ? near : to) - now; T = M3.mul(M3.about(M3.rot(a), px, py), T); }
     else if (e.cmd && g.kind === 'corner') { const q = corners(b).map(p => M3.at(T, ...p)), i = g.i / 2, dx = e.x - s.x, dy = e.y - s.y; q[i] = [q[i][0] + dx, q[i][1] + dy]; if (e.alt || e.shift) { const j = [1, 0, 3, 2][i], k = [3, 2, 1, 0][i]; if (Math.abs(dx) > Math.abs(dy)) q[j] = [q[j][0] - dx, q[j][1]], q[i][1] -= dy; else q[k] = [q[k][0], q[k][1] - dy], q[i][0] -= dx; } if (convex(q)) T = M3.quad(b, q); else return; }
     else {                                 // 크기: 손잡이가 닿는 자리를 상자 안 좌표로 바꿔 배율을 구한다
       const inv = M3.inv(T), at = v.snapPoint(e.x, e.y, this.lines, e.cmd || Math.abs(T[1]) > 1e-6), p = M3.at(inv, ...(e.cmd ? [e.x, e.y] : at)), from = [b.x + b.w * g.u, b.y + b.h * g.v], c = [b.x + b.w / 2, b.y + b.h / 2], ax = e.alt ? c[0] : b.x + b.w * (1 - g.u), ay = e.alt ? c[1] : b.y + b.h * (1 - g.v);

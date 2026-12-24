@@ -20,6 +20,8 @@ export class View {
     new ResizeObserver(() => this.resize()).observe(host); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.theme());
     this.bind(); this.resize(); this.theme();
     app.on('doc', d => { this.force = true; if (d?.view.fresh) this.fit(); else this.draw(); app.emit('view'); });
+    // 화면에 맞춰 보던 그림은 크기가 달라져도 맞춰 둔다. 자르기를 되돌렸을 때 확대된 채 남지 않게 한다
+    app.on('state', () => { const d = app.doc, k = d && d.state.w + 'x' + d.state.h; if (!d || d.view.size === k) return; const was = d.view.size; d.view.size = k; if (was && d.view.fit) this.fit(); });
     app.on('state live actor color opts tool', () => this.draw()); app.on('prefs', () => { this.theme(); this.draw(); });
     app.comp.onrestore = () => { this.force = true; this.draw(); };
   }
@@ -110,12 +112,13 @@ export class View {
   }
 
   /* ---------- 입력 ---------- */
-  event(e) { const x = e.clientX - this.x0, y = e.clientY - this.y0, [dx, dy] = this.v ? this.doc(x, y) : [0, 0]; return { e, sx: x, sy: y, x: dx, y: dy, p: e.pointerType === 'pen' ? e.pressure || .5 : 1, pen: e.pointerType === 'pen', shift: e.shiftKey, alt: e.altKey, cmd: e.metaKey || e.ctrlKey, button: e.button, n: e.detail, view: this }; }
+  event(e) { const x = e.clientX - this.x0, y = e.clientY - this.y0, [dx, dy] = this.v ? this.doc(x, y) : [0, 0]; return { e, sx: x, sy: y, x: dx, y: dy, p: e.pointerType === 'pen' ? e.pressure || .5 : 1, pen: e.pointerType === 'pen', shift: e.shiftKey, alt: e.altKey, cmd: e.metaKey || e.ctrlKey, button: e.button, n: 1, view: this }; }
   get gesture() { return !!this.act; }
   bind() {
     const o = this.ov, { app } = this;
     o.addEventListener('pointerdown', e => {
-      o.focus({ preventScroll: true }); if (popsOpen()) closePops(); if (!app.doc || this.act) return; const ev = this.event(e), i = this.insets; e.preventDefault();
+      o.focus({ preventScroll: true }); if (popsOpen()) closePops(); if (!app.doc || this.act) return; const ev = this.event(e), i = this.insets, q = this.tap; e.preventDefault();
+      this.tap = { t: e.timeStamp, x: ev.sx, y: ev.sy, n: q && e.timeStamp - q.t < 500 && Math.hypot(ev.sx - q.x, ev.sy - q.y) < 5 ? q.n + 1 : 1 }; ev.n = this.tap.n;   // 포인터 신호의 detail은 늘 0이라 몇 번째 누름인지 직접 센다
       if (e.button === 2 || (e.button === 0 && e.ctrlKey && app.bridge.mac)) { app.context?.(ev); return; }
       try { o.setPointerCapture(e.pointerId); } catch { /* 만들어 낸 이벤트 */ }
       const S = 18, onR = app.prefs.rulers && !this.v.rot && ev.sx > i.l && ev.sy > i.t && ev.sx < this.w - i.r && ev.sy < this.h - i.b && (ev.sy < i.t + S || ev.sx < i.l + S);

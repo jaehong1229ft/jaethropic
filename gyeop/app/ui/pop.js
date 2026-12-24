@@ -1,6 +1,6 @@
 // 떠 있는 창: 작은 메뉴, 색 고르기 같은 팝오버와 대화상자.
 
-import { h, render, icon, clamp } from './dom.js';
+import { h, render, icon, clamp, rest } from './dom.js';
 
 const stack = [];                         // 열려 있는 팝오버(메뉴 안의 메뉴도 쌓인다)
 export const popsOpen = () => stack.length > 0;
@@ -14,7 +14,7 @@ addEventListener('blur', () => closePops());
 export function popover(anchor, view, { side = 'down', cls = '', onClose, keep, label = '선택 창', gap = 6 } = {}) {
   const el = document.createElement('div'); el.className = 'pop ' + cls; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', label); document.body.append(el);
   const depth = stack.findIndex(p => p.el.contains(anchor instanceof Element ? anchor : null)); if (depth < 0) closePops(); else closePops(depth + 1);
-  let done = false;
+  let done = false; const keys = anchor instanceof Element && anchor.matches(':focus-visible');
   const place = () => {
     const a = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, top: anchor.y, right: anchor.x + (anchor.w || 0), bottom: anchor.y + (anchor.h || 0) }, w = el.offsetWidth, H = el.offsetHeight, m = 8;
     let x = side === 'down' ? a.left : side === 'right' ? a.right + gap : a.left - w - gap, y = side === 'down' ? a.bottom + gap : a.top;
@@ -22,19 +22,24 @@ export function popover(anchor, view, { side = 'down', cls = '', onClose, keep, 
     if (side === 'right' && x + w > innerWidth - m) x = a.left - w - gap; if (side === 'left' && x < m) x = a.right + gap;
     el.style.left = clamp(x, m, Math.max(m, innerWidth - w - m)) + 'px'; el.style.top = clamp(y, m, Math.max(m, innerHeight - H - m)) + 'px';
   };
-  const p = { el, anchor, keep, update() { if (!done) { render(el, view(p)); } }, close() { if (done) return; done = true; const i = stack.indexOf(p); if (i >= 0) stack.splice(i, 1); el.remove(); onClose?.(); }, place };
+  const p = { el, anchor, keep, update() { if (!done) { render(el, view(p)); } }, close() { if (done) return; done = true; const i = stack.indexOf(p); if (i >= 0) stack.splice(i, 1); const had = el.contains(document.activeElement); el.remove(); onClose?.(); if (!had) return; const up = stack.at(-1)?.el.querySelector('[role=menu]'); if (up) up.focus({ preventScroll: true }); else if (keys && anchor.isConnected) anchor.focus({ preventScroll: true }); else rest(); }, place };   // 자판으로 열었으면 연 단추로 돌아간다
   stack.push(p); p.update(); place(); return p;
 }
 
 /** 메뉴. items: [{label, icon, key, on, off(비활성), check, sub, hover}, '-', …] */
 export function menu(anchor, items, o = {}) {
-  let i = -1, sub = null; const list = () => items.filter(x => x && x !== '-' && !x.head);
+  const list = () => items.filter(x => x && x !== '-' && !x.head); let i = list().findIndex(x => x.check), sub = null;
   const fire = (x, p) => { if (x.off || x.sub) return; closePops(); x.on?.(); };
-  const p = popover(anchor, p => h('div.menu', { role: 'menu', tabIndex: -1, mount: el => setTimeout(() => el.focus({ preventScroll: true })), onkeydown: e => {
-    const L = list(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { i = (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L[i].hover?.(); p.update(); e.preventDefault(); } else if (e.key === 'Enter' && L[i]) { e.preventDefault(); e.stopPropagation(); fire(L[i], p); }
-  } }, items.filter(Boolean).map((x, n) => x === '-' ? h('div.sep', { key: 's' + n }) : x.head ? h('div.mhead', { key: 'h' + n }, x.head) : h('button.mi', {
+  const open = (x, el, first) => { sub = menu(el, typeof x.sub === 'function' ? x.sub() : x.sub, { side: 'right', gap: -2, first }); };
+  // 자판: 위아래로 옮기고, 오른쪽이나 Return으로 하위 메뉴를 열고, 왼쪽으로 나온다. 쓸 수 없는 항목은 건너뛴다
+  const step = k => { const L = list(); if (i < 0) i = k > 0 ? -1 : 0; for (let n = 0; n < L.length; n++) { i = (i + k + L.length) % L.length; if (!L[i].off) break; } L[i]?.hover?.(); p.update(); p.el.querySelector('.mi.on')?.scrollIntoView({ block: 'nearest' }); };
+  const onkeydown = e => {
+    const x = list()[i], k = e.key; if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Enter', ' '].includes(k)) return; e.preventDefault(); e.stopPropagation();
+    if (k === 'ArrowDown' || k === 'ArrowUp') step(k === 'ArrowDown' ? 1 : -1); else if (k === 'ArrowLeft') { if (o.side === 'right') p.close(); } else if (x?.sub && !x.off) open(x, p.el.querySelectorAll('.mi')[i], true); else if (x && k !== 'ArrowRight') fire(x, p);
+  };
+  const p = popover(anchor, p => h('div.menu', { role: 'menu', tabIndex: -1, mount: el => setTimeout(() => { if (o.side !== 'right' || o.first) el.focus({ preventScroll: true }); if (o.first) step(1); }), onkeydown }, items.filter(Boolean).map((x, n) => x === '-' ? h('div.sep', { key: 's' + n }) : x.head ? h('div.mhead', { key: 'h' + n }, x.head) : h('button.mi', {
     key: 'm' + n, role: x.check != null ? 'menuitemradio' : 'menuitem', 'aria-checked': x.check != null ? String(!!x.check) : null, disabled: !!x.off, class: list()[i] === x ? 'on' : '', title: x.hint || '',
-    onpointerenter: e => { i = list().indexOf(x); p.update(); x.hover?.(); if (x.sub) { sub = menu(e.currentTarget, typeof x.sub === 'function' ? x.sub() : x.sub, { side: 'right', gap: -2 }); } else if (sub) { closePops(stack.indexOf(p) + 1); sub = null; } },
+    onpointerenter: e => { i = list().indexOf(x); p.update(); x.hover?.(); if (x.sub) open(x, e.currentTarget); else if (sub) { closePops(stack.indexOf(p) + 1); sub = null; } },
     onclick: () => fire(x, p),
   }, h('span.mk', x.check ? icon('check', 14) : x.icon ? icon(x.icon, 16) : x.dot ? h('i.dot', { style: { background: x.dot } }) : null), h('span.ml', x.label), x.key ? h('kbd', x.key) : null, x.sub ? icon('right', 14) : null))), { cls: 'menupop ' + (o.cls || ''), label: '메뉴', ...o });
   const on = p.el.querySelector('[aria-checked=true]'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -57,7 +62,8 @@ export function dialog({ title, body, ok, cancel, okText = '확인', cancelText 
     h('div.dhead', { onpointerdown: drag }, h('h2', title), h('button.ib', { 'aria-label': '닫기', onclick: () => d.done(false) }, icon('x', 16))),
     h('div.dbody', body(d)), d.error ? h('div.derr', { role: 'alert' }, d.error) : null,
     foot === null ? null : h('div.dfoot', foot ? foot(d) : null, h('span.grow'), cancelText ? h('button.btn', { onclick: () => d.done(false) }, cancelText) : null, okText ? h('button.btn.pri', { disabled: busy, onclick: () => d.done(true) }, busy ? '처리 중…' : okText) : null));
-  wrap.onkeydown = d.key = e => { if (onKey?.(e, d)) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); d.done(false); } else if (e.key === 'Enter' && !e.isComposing && !e.target.closest?.('textarea,button,form')) { e.preventDefault(); e.stopPropagation(); e.target.blur?.(); d.done(true); } };
+  // 맥 관례대로 Return은 어느 칸에 있든 '확인'이다. 값을 고르는 단추 위에서도 같고, 그런 단추는 스페이스로 연다
+  wrap.onkeydown = d.key = e => { if (onKey?.(e, d)) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); d.done(false); } else if (e.key === 'Enter' && !e.isComposing && !e.target.closest?.('textarea,button:not(.pick,[role=radio],[aria-pressed]),form')) { e.preventDefault(); e.stopPropagation(); e.target.blur?.(); d.done(true); } };
   dialogs.push(d); d.update(); setTimeout(() => { if (!wrap.isConnected) return; const f = wrap.querySelector('[data-focus],.dbody input:not([type=checkbox])'); (f || wrap.firstChild).focus({ preventScroll: true }); f?.select?.(); }); return d;
 }
 // 초점이 대화상자 밖(캔버스 등)에 있어도 맨 위 대화상자가 Esc와 Enter를 받는다

@@ -1,9 +1,10 @@
-# 겹을 실제 macOS에 설치해 보고 시험한다. gyeop 폴더가 바뀔 때만 돈다. 공개 저장소라 요금이 없다
+# 겹을 실제 macOS에 설치해 보고 시험한다. 공개 저장소라 요금이 없다.
+# 기본 브랜치에 합친 뒤에는 Actions 화면에서 손으로 실행한다. 그 전에는 작업 브랜치에서 이 파일을 고쳐 올릴 때만 돈다
 name: 겹 맥 시험
 on:
   push:
     branches: [claude/elegant-noether-d88zla]
-    paths: ['gyeop/**', '.github/workflows/gyeop-mac.yml']
+    paths: ['.github/workflows/gyeop-mac.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,7 +57,7 @@ jobs:
         if: always()
         run: |
           touch /tmp/{install,test,mac,engine}.log /tmp/shots/facts.txt
-          note() { [ -n "$2" ] || return 0; printf '::notice title=%s::%s\n' "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          note() { [ -n "$2" ] || return 0; printf '::%s title=%s::%s\n' "${3:-notice}" "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
           pass() { grep -E '(✔|✖|﹣|ℹ (pass|fail|skipped)) ' "$1" | sed '/failing tests:/,$d' | cut -c1-140 | head -40; }
           lost() { sed -n '/failing tests:/,$p' "$1" | grep -vE '^ +at (Test|async Test|process|node:)|^$' | cut -c1-240 | sed -n "$2"; }
           note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 14 | cut -c1-160)"
@@ -66,7 +67,8 @@ jobs:
           note 맥실패1 "$(lost /tmp/mac.log 1,28p)"
           note 맥실패2 "$(lost /tmp/mac.log 29,56p)"
           note 맥실패3 "$(lost /tmp/mac.log 57,90p)"
-          note 사실 "$(cut -c1-420 /tmp/shots/facts.txt | head -40)"
+          note 사실1 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 1,20p)" warning
+          note 사실2 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 21,60p)" warning
           note 엔진 "$(grep -E '통과,|✗|기대' /tmp/engine.log | tail -n 12 | cut -c1-240)"
           note 그래픽 "$(grep -iE 'angle|metal|opengl|egl|gpu|webgl' /tmp/engine.log | head -n 14 | cut -c1-260)"
       - name: 창 그림 남기기

@@ -1,7 +1,7 @@
 // 조절 부품: 슬라이더, 숫자 칸, 고르기, 색, 곡선, 레벨, 그레이디언트.
 // 모든 부품의 on(값, 끝났는지)은 끄는 동안 false, 손을 떼면 true로 불린다.
 
-import { h, icon, clamp, calc, fmt } from './dom.js';
+import { h, icon, clamp, calc, fmt, rest } from './dom.js';
 import { menu, popover } from './pop.js';
 import { curveFn, gradientLut } from '../engine/adjust.js';
 
@@ -16,9 +16,10 @@ const round = (v, s) => { const d = s >= 1 ? 0 : s >= .1 ? 1 : s >= .01 ? 2 : 3;
 export function numBox({ v, min = -1e9, max = 1e9, step = 1, unit = '', on, label, disabled, w }) {
   const put = (el, x, done = true) => { if (Number.isNaN(x)) { el.value = fmt(v, step) + unit; return; } x = clamp(round(x, step), min, max); el.value = fmt(x, step) + unit; on(x, done); };
   return h('input.num', { type: 'text', inputMode: 'decimal', 'aria-label': label, disabled: !!disabled, style: w ? { width: w + 'px' } : null, value: v == null ? '' : fmt(v, step) + unit, spellcheck: false,
-    onfocus: e => e.target.select(), onchange: e => put(e.target, calc(e.target.value)),
+    // 처음 누르면 숫자가 통째로 골라져 바로 고쳐 쓸 수 있고, 한 번 더 누르면 그 자리에 커서가 놓인다. 대화상자가 미리 골라 둔 칸도 같다
+    onfocus: e => { e.target.select(); e.target.first = true; }, onmouseup: e => { if (e.target.first) e.preventDefault(); }, onclick: e => { e.target.first = false; }, oninput: e => { e.target.first = false; }, onchange: e => put(e.target, calc(e.target.value)),
     onblur: e => { e.target.value = v == null ? '' : fmt(v, step) + unit; },
-    onkeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const c = calc(e.target.value), k = step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); put(e.target, (Number.isNaN(c) ? v : c) + k); e.target.select(); } else if (e.key === 'Enter') { if (e.target.closest('.dlgwrap')) return; e.stopPropagation(); e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { const was = v == null ? '' : fmt(v, step) + unit, same = e.target.value === was; e.target.value = was; if (e.target.closest('.dlgwrap') && same) return; e.stopPropagation(); e.preventDefault(); if (e.target.closest('.dlgwrap')) e.target.select(); else e.target.blur(); } } });
+    onkeydown: e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const c = calc(e.target.value), k = step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); put(e.target, (Number.isNaN(c) ? v : c) + k); e.target.select(); } else if (e.key === 'Enter') { if (e.target.closest('.dlgwrap')) return; e.stopPropagation(); e.preventDefault(); e.target.blur(); rest(); } else if (e.key === 'Escape') { const was = v == null ? '' : fmt(v, step) + unit, same = e.target.value === was; e.target.value = was; if (e.target.closest('.dlgwrap') && same) return; e.stopPropagation(); e.preventDefault(); if (e.target.closest('.dlgwrap')) e.target.select(); else { e.target.blur(); rest(); } } } });
 }
 /** 이름 – 막대 – 숫자. 두 번 누르면 기본값 */
 export function slider({ label, v, min, max, step = 1, def, unit = '', on, grad, disabled, log, hint, name }) {
@@ -42,7 +43,7 @@ export const ib = (ic, label, on, o = {}) => h('button.ib', { 'aria-label': labe
 export function pick({ v, options, on, label, hover, leave, w, disabled, cls }) {
   const cur = options.find(o => o !== '-' && o[0] === v);
   return h('button.pick', { type: 'button', 'aria-haspopup': 'listbox', 'aria-label': label ? `${label}: ${cur ? cur[1] : ''}` : null, disabled: !!disabled, class: cls || '', style: w ? { width: w + 'px' } : null,
-    onclick: e => menu(e.currentTarget, options.map(o => o === '-' ? '-' : { label: o[1], check: o[0] === v, hint: o[2], on: () => on(o[0], true), hover: hover && (() => hover(o[0])) }), { onClose: leave }),
+    onclick: e => menu(e.currentTarget, options.map(o => o === '-' ? '-' : { label: o[1], check: o[0] === v, hint: o[2], on: () => o[0] !== v && on(o[0], true), hover: hover && (() => hover(o[0])) }), { onClose: leave }),
     onkeydown: e => { const k = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!k) return; e.preventDefault(); const L = options.filter(o => o !== '-'), i = L.findIndex(o => o[0] === v); const n = L[i + k]; if (n) on(n[0], true); } }, h('span', cur ? cur[1] : '—'), icon('down', 13));
 }
 

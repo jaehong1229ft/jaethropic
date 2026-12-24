@@ -43,6 +43,13 @@ test('그래픽과 글꼴', async () => {
   fact('맨 앞 앱', osa('tell application "System Events" to get name of first process whose frontmost is true')); fact('화면', await D.app.evaluate(({ screen }) => { const d = screen.getPrimaryDisplay(); return [d.size.width, d.size.height, d.scaleFactor]; }));
 });
 
+test('2,400만 화소 사진을 열고 고친다', async () => {
+  await home(); const f = path.join(TMP, '큰 사진.jpg'), b = await js(async () => { const W = 1500, H = 1000, s = new OffscreenCanvas(W, H), g = s.getContext('2d'), d = g.createImageData(W, H), q = d.data; for (let i = 0; i < q.length; i += 4) { const x = (i / 4) % W, y = Math.floor(i / 4 / W), n = Math.random() * 40; q[i] = 120 + 90 * Math.sin(x / 90) + n; q[i + 1] = 110 + 80 * Math.sin(y / 70) + n; q[i + 2] = 140 + n; q[i + 3] = 255; } g.putImageData(d, 0, 0); const c = new OffscreenCanvas(6000, 4000); c.getContext('2d').drawImage(s, 0, 0, 6000, 4000); const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .9 })).arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); }); fs.writeFileSync(f, Buffer.from(b, 'base64'));
+  const lap = {}, go = async (n, id, p) => { const t = Date.now(); await D.run(id, p); await D.page.waitForFunction(() => gyeop.doc && !gyeop.work, null, { timeout: 60000 }); lap[n] = Date.now() - t; };
+  await D.answer('open', [f]); await go('열기', 'file.open'); await go('노출', 'image.adjust', { type: 'exposure', params: { ev: .5 } }); await go('흐림 20px', 'filter.apply', { id: 'gaussian', params: { radius: 20 } }); await go('되돌리기', 'edit.undo'); await D.answer('save', [path.join(TMP, '큰 사진.gyeop')]); await go('저장', 'file.save');
+  fact('2,400만 화소에서 걸린 시간(ms)', lap); fact('그때 메모리(MB)', await D.app.evaluate(({ app }) => Math.round(app.getAppMetrics().reduce((a, x) => a + x.memory.workingSetSize, 0) / 1024))); assert.deepEqual(await js(() => [gyeop.doc.state.w, gyeop.doc.state.h, gyeop.doc.dirty]), [6000, 4000, false]);
+});
+
 test('진짜 키보드: 단축키가 한 번씩만 듣는다', async () => {
   await home(); await blank(); await front(); const n = () => js(() => gyeop.doc.state.layers.length), a = await n();
   await hit('n', CMD, SHIFT); assert.equal(await n(), a + 1, '⇧⌘N'); await hit('n', CMD, SHIFT); assert.equal(await n(), a + 2, '⇧⌘N 두 번'); await hit('z', CMD); assert.equal(await n(), a + 1, '⌘Z'); await hit('z', CMD, SHIFT); assert.equal(await n(), a + 2, '⇧⌘Z');

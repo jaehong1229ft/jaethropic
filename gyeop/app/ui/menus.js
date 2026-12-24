@@ -39,7 +39,7 @@ export const toPop = (app, items) => items.map(x => x === '-' ? '-' : { label: x
 /** 캔버스에서 오른쪽을 누르면 여는 것: 붓은 붓 설정, 선택 도구는 선택 영역, 변형 중에는 회전과 뒤집기, 자르기는 비율, 나머지는 누른 자리에 겹쳐 있는 레이어 */
 export function canvasMenu(app, e) {
   const at = { x: e.e.clientX, y: e.e.clientY }, m = app.modal, t = app.toolDef, s = app.doc.state, F = flat(app), one = (k, q) => toPop(app, [F.find(x => (x.id || x.open) === k && Object.entries(q || {}).every(([a, v]) => (x.p || x.opts)?.[a] === v))])[0], all = (...L) => L.map(x => x === '-' ? x : one(...[].concat(x)));
-  if (m) return menu(at, [...(m.menu?.() || []), { label: '적용', key: '↩', on: () => app.finish(true) }, { label: '취소', key: 'esc', on: () => app.finish(false) }]);
+  if (m) return menu(at, [...(m.menu?.() || []), { label: m.isText ? '완료' : '적용', key: m.isText ? 'esc' : '↩', on: () => app.finish(true) }, { label: '취소', key: m.isText ? '' : 'esc', on: () => app.finish(false) }]);
   const own = t.menu?.(); if (own) return menu(at, own);
   if (['marquee', 'lasso', 'object'].includes(t.group)) return menu(at, s.sel ? all('select.none', 'select.invert', '-', 'refine', ['selNumber', { kind: 'feather' }], ['selNumber', { kind: 'grow' }], ['selNumber', { kind: 'shrink' }], '-', 'layer.viaCopy', 'layer.viaCut', 'edit.freeTransform', '-', 'fill', 'stroke', 'edit.contentFill', '-', 'select.save') : all('select.all', 'select.again', 'select.subject', 'colorRange', '-', 'layer.viaCopy', 'edit.freeTransform', 'fill'));
   if (t.sizes) return popover(at, p => brushPanel(app, app.tool, p), { cls: 'brushpop', label: '붓 설정' });
@@ -58,7 +58,7 @@ export function bindKeys(app) {
     if (e.isComposing || e.defaultPrevented) return; const mac = !!app.bridge.mac, cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, typing = editable(e.target);
     if (typing && !(cmd && (/^Key[SONWKE]$|Comma/.test(e.code) || (e.altKey && /^Digit[12]$/.test(e.code))) && !e.target.classList.contains('textkey'))) return;
     if (dialogs.some(d => d.modal)) return; const t = app.toolDef, focusBtn = e.target.closest?.('button,[role=slider],[role=tab],[role=radio]');
-    if (e.key === 'Escape') { if (app.view.cancelGesture()) return e.preventDefault(); if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal) { app.finish(false); return e.preventDefault(); } if (app.escape?.()) return e.preventDefault(); return; }
+    if (e.key === 'Escape') { if (app.view.cancelGesture()) return e.preventDefault(); if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal) { app.drop(); return e.preventDefault(); } if (app.escape?.()) return e.preventDefault(); return; }
     if (app.view.gesture && !cmd) return;
     if (!cmd && !(focusBtn && ['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key))) { if (app.doc && t?.press?.(e)) return e.preventDefault(); if (app.modal && e.key === 'Enter') { app.finish(true); return e.preventDefault(); } }
     else if (cmd && app.modal && t?.press?.(e)) return e.preventDefault();

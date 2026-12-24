@@ -99,6 +99,10 @@ export class App {
     const rec = by === 'me' ? this.rec : null, mark = rec?.begin(id, p, o, doc), done = r => { if (mark && this.rec === rec) rec.end(mark); this.emit('ran', { id, p, by, r }); return r; };
     try { const r = C.run(o.ctx || new Ctx(this, doc, by, o), p); return r && typeof r.then === 'function' ? r.then(done, fail) : done(r); } catch (e) { return fail(e); }
   }
+  /** 막대를 끄는 동안 이어지는 변화를 한 기록으로 합친다. 손을 떼면(done) 그 기록을 닫아서, 다음에 끄는 것은 새 기록이 된다 */
+  slide(id, p, key, done = true) { const r = this.run(id, p, { merge: key, quiet: !done }); if (done) this.doc?.closeMerge(); return r; }
+  /** esc나 창 닫기로 하던 일을 놓는다. 변형과 자르기는 취소하고, 쓰던 글은 남긴다 */
+  drop() { this.finish(!!this.modal?.isText); }
   has(id) { return !!COMMANDS[id]; }
   /** 도구 안에서 생긴 문제를 알린다. fix가 있으면 바로 고칠 수 있는 단추를 붙인다 */
   fail(e) { this.run('app.fail', { e }, { quiet: true }); }

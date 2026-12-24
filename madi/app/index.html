@@ -1,9 +1,32 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' data: blob:">
 <title>마디</title>
+<link rel="stylesheet" href="/app/style/base.css"><link rel="stylesheet" href="/app/style/shell.css"><link rel="stylesheet" href="/app/style/panels.css"><link rel="stylesheet" href="/app/style/chat.css">
 </head>
-<body></body>
+<body>
+<div id="root">
+  <header id="top"></header>
+  <aside id="side" aria-label="보관함" hidden></aside>
+  <section id="brow" aria-label="브라우저" hidden></section>
+  <main id="view" aria-label="뷰어"></main>
+  <aside id="insp" aria-label="인스펙터" hidden></aside>
+  <section id="lower" aria-label="타임라인" hidden>
+    <div id="tlbar"></div>
+    <div id="tlrow">
+      <aside id="index" aria-label="타임라인 색인" hidden></aside>
+      <div id="tl"></div>
+      <aside id="fx" aria-label="효과와 트랜지션" hidden></aside>
+      <div id="meters" hidden></div>
+      <i class="grip" data-g="ix"></i><i class="grip" data-g="fx"></i>
+    </div>
+  </section>
+  <aside id="chat" aria-label="AI와 채팅" hidden></aside>
+  <i class="grip" data-g="side"></i><i class="grip" data-g="brow"></i><i class="grip" data-g="insp"></i><i class="grip" data-g="low"></i><i class="grip" data-g="chat"></i>
+  <div id="hud" role="status"></div>
+</div>
+<script type="module" src="/app/main.js"></script>
+</body>
 </html>

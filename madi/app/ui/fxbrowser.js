@@ -7,7 +7,7 @@ import { AFX, AFX_CATS } from '../engine/dsp.js';
 import { SEC } from '../model/time.js';
 import { hasVideo } from '../model/doc.js';
 
-const W = 92, H = 52, norm = s => String(s || '').normalize('NFC').toLowerCase(), AICON = { 목소리: 'mic', 크기: 'meter', 음색: 'eq', 공간: 'wave', 움직임: 'loop' };
+const W = 88, H = 50, norm = s => String(s || '').normalize('NFC').toLowerCase(), AICON = { 목소리: 'mic', 크기: 'meter', 음색: 'eq', 공간: 'wave', 움직임: 'loop' };
 export class FxBrowser {
   constructor(app, host) {
     this.app = app; this.host = host; this.q = ''; this.cat = { fx: '', trans: '' }; this.pics = new Map(); this.draw = later(() => this.paint()); this.list = later(() => this.build());
@@ -30,8 +30,8 @@ export class FxBrowser {
   base() { const app = this.app, L = app.L; if (!L) return null; let e = app.sel.items.map(i => L.by.get(i)).find(e => e && hasVideo(e.it, app.lib) && e.it.type !== 'adj'); if (!e) try { e = app.ctx().under(app.head, i => hasVideo(i, app.lib) && i.type !== 'adj'); } catch { /* 빈 타임라인 */ } return e || null; }
   sample(k, f) {
     const [t, id] = k.split(/:(.*)/), S = this.app.S, bg = (n, a, b) => ({ id: n, type: 'gen', kind: 'gradient', name: '', start: 0, dur: 2 * SEC, p: { ...defaults(GENS.gradient), a, b, d: 60 } }), wh = S ? { w: S.w, h: S.h } : { w: 1920, h: 1080 };
-    if (t === 't') { const D = SEC, A = bg('a', '#8fa6e8', '#c9d4f7'), B = bg('b', '#f3b8cc', '#f9e0c4'), mk = (n, x) => [{ id: 's' + n, type: 'gen', kind: 'shape', name: '', start: 0, dur: 2 * SEC, at: 0, lane: 1, p: { ...defaults(GENS.shape), kind: n === 'a' ? 'oval' : 'rect', c: x, w: 420, h: 420 } }]; void mk; A.tout = { id: 'x', kind: id, dur: D, p: defaults(TRANS[id]) }; return { S: { id: 'pv', name: '', ...wh, fd: 23520000, spine: [A, B] }, t: 2 * SEC - D / 2 + Math.round(f * 24) / 24 * D * .999 }; }
-    const e = this.base(), it = e ? structuredClone(e.it) : bg('a', '#8fa6e8', '#f3c6d8'); delete it.kids; delete it.tin; delete it.tout; if (it.ret) { /* 속도표가 있으면 그대로 둔다 */ } const at = e ? it.start + Math.min(it.dur - S.fd, Math.max(0, this.app.head >= e.abs && this.app.head < e.end ? this.app.head - e.abs : it.dur * .3)) : 0; const add = t === 'm' ? this.app.prefs.myFx[+id].fx : [{ kind: id, p: id === 'lut' ? defaults(FX.lut) : defaults(FX[id]) }]; it.fx = [...(it.fx || []), ...add.map((x, i) => ({ id: 'p' + i, kind: x.kind, p: structuredClone(x.p) }))]; it.id = 'pv'; return { S: { id: 'pv', name: '', ...wh, fd: S?.fd || 23520000, spine: [it] }, t: at - it.start };
+    if (t === 't') { const D = SEC, A = bg('a', '#8fa6e8', '#c9d4f7'), B = bg('b', '#f3b8cc', '#f9e0c4'); B.tin = { id: 'x', kind: id, dur: D, p: defaults(TRANS[id]) }; return { S: { id: 'pv', name: '', ...wh, fd: 23520000, spine: [A, B] }, t: 2 * SEC - D / 2 + Math.round(f * 24) / 24 * D * .999 }; }
+    const e = this.base(), it = e ? structuredClone(e.it) : bg('a', '#8fa6e8', '#f3c6d8'); delete it.kids; delete it.tin; delete it.tout; const at = e ? it.start + Math.min(it.dur - S.fd, Math.max(0, this.app.head >= e.abs && this.app.head < e.end ? this.app.head - e.abs : it.dur * .3)) : 0; const add = t === 'm' ? this.app.prefs.myFx[+id].fx : [{ kind: id, p: id === 'lut' ? defaults(FX.lut) : defaults(FX[id]) }]; it.fx = [...(it.fx || []), ...add.map((x, i) => ({ id: 'p' + i, kind: x.kind, p: structuredClone(x.p) }))]; it.id = 'pv'; return { S: { id: 'pv', name: '', ...wh, fd: S?.fd || 23520000, spine: [it] }, t: at - it.start };
   }
   shot(k, f) {
     const e = this.mode === 'fx' ? this.base() : null, near = e ? `${e.it.media || e.it.id}:${Math.round((this.app.head >= e.abs && this.app.head < e.end ? this.app.head : e.abs) / SEC)}` : '-', q = `${k}|${near}|${this.mode === 'trans' ? Math.round(f * 24) : 0}`, v = this.pics.get(q); if (v !== undefined) return v || this.pics.get(k + '|last') || null; if (this.pics.size > 900) this.pics.clear(); this.pics.set(q, null); let X; try { X = this.sample(k, f); } catch (x) { console.error(x); return null; }

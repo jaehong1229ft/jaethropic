@@ -10,6 +10,9 @@ import { roleOf } from '../model/roles.js';
 import { AFX, EQS } from '../engine/dsp.js';
 import { defaults, FX } from '../engine/fxdefs.js';
 import * as A from '../engine/analysis.js';
+import { putCaps } from './look.js';
+import { spoken, captions } from '../model/words.js';
+import { getModel, hear, voices } from '../speech.js';
 
 const O = { seq: true }, voiced = (cx, p) => { const E = cx.items(p).filter(e => hasAudio(e.it, cx.lib)); if (!E.length) throw err('소리가 있는 클립을 고르세요.'); return E; };
 def('sound.set', '소리 다듬기', `items:items 클립들; vol:num 음량(dB, 0이 원래 크기, -96이 무음); by:num 지금 음량에 더할 dB; pan:num 좌우(-100~100); mute:bool 끄기; fi:num 점점 크게(초); fo:num 점점 작게(초); eq:${Object.keys(EQS).join('|')} 음색; bands:json 10칸 이퀄라이저 dB(31Hz~16kHz); nr:num 잡음 제거(0~100); hum:int 웅웅거림 없애기(50이나 60, 0이면 끔); loud:num 작은 소리 키우기(0~100); uni:num 고르게(0~100); ch:stereo|left|right|mono|swap 채널; at:time 키프레임이 있을 때 고칠 자리`, (cx, p) => {
@@ -18,6 +21,7 @@ def('sound.set', '소리 다듬기', `items:items 클립들; vol:num 음량(dB, 
     if (has(p.mute)) z('mute', p.mute ? 1 : 0, 0); if (has(p.fi)) z('fi', Math.min(flick(Math.max(0, p.fi)), it.dur), 0); if (has(p.fo)) z('fo', Math.min(flick(Math.max(0, p.fo)), it.dur), 0); if (p.eq) z('eq', EQS[p.eq][1].some(x => x) ? [...EQS[p.eq][1]] : 0, 0); if (p.bands) z('eq', p.bands.length === 10 && p.bands.some(x => x) ? p.bands.map(x => lim(x, -24, 24)) : 0, 0); for (const k of ['nr', 'loud', 'uni']) if (has(p[k])) z(k, lim(p[k], 0, 100), 0); if (has(p.hum)) z('hum', +p.hum === 50 || +p.hum === 60 ? +p.hum : 0, 0); if (p.ch) z('ch', p.ch, 'stereo'); if (!Object.keys(a).length) delete it.a;
   });
 }, O);
+def('sound.reset', '소리 설정 지우기', 'items:items 클립들', (cx, p) => { cx.change('소리 설정 지우기', cx.items(p).map(e => e.it.id), it => { delete it.a; delete it.afx; }); }, O);
 def('sound.off', '소리 끝을 그림과 따로 옮기기', 'item!:item 클립; start:num 앞 끝(초, 음수면 그림보다 먼저 들린다); end:num 뒤 끝(초, 양수면 그림이 끝나고도 들린다)', (cx, p) => { const e = cx.item(p.item); cx.change('소리 먼저·나중에', [e.it.id], (it, e2, S) => { const a = it.a ||= {}, o = [...(a.off || [0, 0])], [lo, hi] = [0, cx.lib.media[it.media]?.dur ?? Infinity]; if (has(p.start)) o[0] = lim(snapF(flick(p.start), S.fd), it.ret ? 0 : lo - it.start, it.dur - S.fd); if (has(p.end)) o[1] = lim(snapF(flick(p.end), S.fd), S.fd - it.dur, it.ret ? 0 : hi - it.start - it.dur); if (o[0] || o[1]) a.off = o; else delete a.off; if (!Object.keys(a).length) delete it.a; }); }, O);
 const akind = k => AFX[k] ? k : Object.keys(AFX).find(x => AFX[x].name === k), find = (cx, id) => { for (const e of cx.L.all) { const f = e.it.afx?.find(f => f.id === id); if (f) return [e, f]; } throw err('그 효과가 없습니다.'); };
 const fine = (D, p) => { for (const k in p) if (!D.p[k]) throw err(`${D.name}에는 '${k}'라는 값이 없습니다. 쓸 수 있는 값: ${Object.keys(D.p).join(', ')}`); };
@@ -71,6 +75,13 @@ def('auto.match', '색 맞추기', 'items:items 맞출 클립들; from:item 본�
 /* ---------- 소리로 맞추기 ---------- */
 def('auto.sync', '소리로 클립 맞추기', 'clips:clips 같은 순간을 찍은 클립들(카메라와 녹음기); name:str 이름', async (cx, p) => { const C = cx.clips(p); if (C.length < 2) throw err('두 개 이상 고르세요.'); for (const c of C) if (!cx.lib.media[c.media]?.audio) throw err(`'${c.name}'에는 소리가 없어 맞출 수 없습니다.`); const offs = [0], sure = []; const r = await cx.app.work('소리를 견주는 중', async on => { for (let i = 1; i < C.length; i++) { const x = await cx.app.scan.job('sync', { a: C[0].media, b: C[i].media }); offs.push(x.lag); sure.push(x.sure); on(i / (C.length - 1)); } return true; }); if (!r) return; if (sure.some(s => s < .12)) throw err('서로 맞는 소리를 찾지 못했습니다. 같은 순간에 녹음한 클립인지 확인하세요.'); return cx.app.run('clip.sync', { clips: C.map(c => c.id), offs, name: p.name }, { by: cx.by }); });
 def('auto.syncItem', '아래 소리를 위 영상에 맞추기', 'item!:item 맞출 소리 클립; to:item 기준 영상 클립(비우면 매달린 부모)', async (cx, p) => { cx.watch(); const e = cx.item(p.item), b = p.to ? cx.item(p.to) : e.owner && cx.L.by.get(e.owner.id); if (!b?.it.media || !e.it.media || e.it.ret || b.it.ret) throw err('속도를 바꾸지 않은 파일 클립끼리만 맞출 수 있습니다.'); const r = await cx.app.work('소리를 견주는 중', () => cx.app.scan.job('sync', { a: b.it.media, b: e.it.media })); if (!r) return; if (r.sure < .12) throw err('서로 맞는 소리를 찾지 못했습니다.'); const abs = snapF(b.abs + e.it.start + flick(r.lag) - b.it.start, cx.S.fd); if (abs < 0) { const cut = snapF(-abs, cx.S.fd); cx.edit('소리로 맞추기', S => { Q.trim(S, e.it.id, 'l', cut, cx.lib); Q.moveOut(S, [e.it.id], { [e.it.id]: { abs: 0, lane: e.lane } }); }); } else cx.edit('소리로 맞추기', S => Q.moveOut(S, [e.it.id], { [e.it.id]: { abs, lane: e.lane } })); return { moved: (abs - e.abs) / SEC }; }, O);
+
+/* ---------- 받아쓰기 ---------- */
+def('auto.captions', '말을 받아써서 자막 만들기', 'items:items 클립들(비우면 말소리 전부); lang:auto|ko|en|ja|zh=auto 언어; chars:int=18 한 줄 글자 수; lines:int=1 줄 수(1이나 2)', async (cx, p) => { cx.watch();
+  const ids = has(p.items) ? cx.items(p, { near: false }).map(e => e.it.id) : null, V = voices(cx.S, cx.lib, ids); if (!V.size) throw err(ids ? '고른 클립에 소리가 없습니다.' : '말소리가 든 클립이 없습니다. 클립의 역할이 대화인지 확인하세요.'); if (!await getModel(cx.app) || !await hear(cx.app, V, { lang: p.lang || 'auto' })) return;
+  const L = captions(spoken(cx.S, cx.app.lib, ids ? { items: ids } : {}), { chars: lim(p.chars ?? 18, 6, 60), rows: p.lines === 2 ? 2 : 1 }); if (!L.length) return { n: 0, note: '알아들을 수 있는 말이 없습니다.' };
+  const got = cx.edit(`받아쓴 자막 ${L.length}개`, S => { const old = layout(S, true).all.filter(e => e.it.type === 'cap' && L.some(c => c.a < e.end && e.abs < c.b)).map(e => e.it.id); if (old.length) Q.remove(S, old); return putCaps(S, L); }); return { n: got.length, items: got.slice(0, 5) };
+}, O);
 
 /* ---------- 재생 ---------- */
 def('play.go', '재생선 옮기기', 'at!:time 자리', (cx, p) => { cx.app.goto(cx.time(p.at)); }, O);

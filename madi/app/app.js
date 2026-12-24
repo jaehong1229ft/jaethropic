@@ -7,7 +7,7 @@ import { snapF, floorF } from './model/time.js';
 import { COMMANDS, Ctx } from './commands.js';
 import { toast } from './ui/pop.js';
 
-const KEY = 'madi-prefs';
+const KEY = 'madi-prefs', NONE = { v: 1, id: '', name: '', events: [], media: {}, clips: {}, projects: {} }; // 보관함을 열기 전의 빈 보관함
 const PREFS = {
   still: 4, only: 'all', trans: 'dissolve', transDur: 1, skim: true, skimSound: false, snap: true, vol: 1, quality: 'best', caps: true, over: { title: false, action: false, grid: false },
   sidebar: true, sideTab: 'lib', browser: true, inspector: true, timeline: true, index: false, indexTab: 'clips', fx: '', meters: true, scope: '', sideW: 208, inW: 318, tlH: 372, brW: 0, chatW: 356, indexW: 250, fxW: 300,
@@ -26,7 +26,7 @@ export class App {
   savePrefs() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.prefs)); } catch { /* 공간 부족 */ } }, 250); }
 
   /* ---------- 보관함 ---------- */
-  get lib() { return this.doc.state; }
+  get lib() { return this.doc?.state || NONE; }
   open(doc) {
     this.halt(); this.offDoc?.(); this.none(); this.doc = doc; this.eventId = doc.state.events[0]?.id; this.offDoc = doc.on((k, was) => { this.sync(); this.tidy(); this.emit(k, was); }); this.sync(); this.emit('lib'); this.emit('sel');
     const m = this.prefs.last[doc.state.id]; if (m?.view && seqOf(doc.state, m.view)) { this.eventId = doc.state.events.find(e => e.id === m.event)?.id || this.eventId; this.openView(m.view, { t: m.head }); } else { const p = Object.values(doc.state.projects)[0]; if (p) this.openView({ kind: 'project', id: p.id }); else this.openView(null); }

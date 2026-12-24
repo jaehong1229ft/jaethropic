@@ -48,9 +48,11 @@ let grain = 0; async function scrub(t) {
 /* ---------- 그림 ---------- */
 const dims = () => { const k = opt.quality === 'fast' || (on && half) ? .5 : 1; return { w: Math.max(2, Math.round(size.w * k)), h: Math.max(2, Math.round(size.h * k)), caps: opt.caps }; };
 function present(x, t) { R.show(x); if (scope && performance.now() - scopeAt > (on ? 100 : 0)) { scopeAt = performance.now(); const d = R.gl.read(x, 256, 144); post('scope', { d, w: 256, h: 144 }, [d.buffer]); } R.gl.free(x); now = t; }
+/** 맨 끝에서는 그다음 프레임이 없으므로 마지막 프레임을 보여 준다 */
+const edge = (s, t) => Math.max(0, Math.min(t, seqDur(s) - s.fd));
 /** 멈춘 화면. 여러 번 부르면 가장 나중 것만 그린다 */
 async function still() {
-  if (busy) return; busy = true; try { while (want && !on) { const q = want; want = null; if (!S) { blank(); break; } const s = S, x = await R.exact(s, q.t, lib, dims()).catch(e => { console.error(e); return null; }); if (x) { if (on) R.gl.free(x); else present(x, q.t); } post('still', { t: q.t, n: q.n, seq: s.id }); } } finally { busy = false; }
+  if (busy) return; busy = true; try { while (want && !on) { const q = want; want = null; if (!S) { blank(); break; } const s = S, x = await R.exact(s, edge(s, q.t), lib, dims()).catch(e => { console.error(e); return null; }); if (x) { if (on) R.gl.free(x); else present(x, q.t); } post('still', { t: q.t, n: q.n, seq: s.id }); } } finally { busy = false; }
 }
 const blank = () => { const g = R.gl.g; g.bindFramebuffer(g.FRAMEBUFFER, null); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); };
 const frame = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(f, 8);

@@ -33,10 +33,16 @@ async function first() {
   await one('자동 수정 끔', VER.now, { BARE_MODE: 'spell' }); await one('예측까지 끔', VER.now, { BARE_MODE: 'predict' }); await one('칸 속성으로 끔', VER.now, { BARE_MODE: 'attrs' }); await one('표시 속성 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'none' }); await one('바꿔넣기 속성만 없음(엿보기로 바꿈)', VER.now, { SPY_ATTR: 'norep' });
   await one('크롬 160 ' + VER.new, VER.new); await one('예전 ' + VER.old, VER.old); await one('글자가 있던 칸', VER.now, {}, ['가한글', WORD[1]], 'c', B => async () => { await B.at('c')(); await B.p.keyboard.press('End'); await sleep(200); }); await one('그대로 3', VER.now);
 }
-/** 갈라진 첫 글자 모으기: 글마다 입력기가 처음 보는 앱을 켠다 */
+/** 앱에 넣을 부품을 그대로 달고 잰다: 글마다 입력기가 처음 보는 앱을 켠다 */
 async function mend() {
-  const src = fs.readFileSync(path.join(T, '../app/ui/hangul.js'), 'utf8') + '\ninstallHangul();';
-  for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자', '15 4 40 13 40'], ['하나', '5 40 1 40'], ['ㅋㅋ', '6 6'], ['그리고', '15 46 3 37 15 4'], ['의자', '2 46 37 13 40'], ['닭이', '14 40 3 15 2 37'], ['한 글자', '5 40 1 49 15 46 3 13 40']]) { let B; try { B = await open(VER.now); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); await B.go('모으기 ' + w[0], w, 'a'); } catch (e) { out.push([`멈춤 ${w[0]}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); }
+  const src = fs.readFileSync(path.join(T, '../app/ui/hangul.js'), 'utf8') + '\ninstallHangul({ nudge: () => window.nudge() }); window.moved = moved;';
+  const start = async () => { const B = await open(VER.now); await B.p.exposeFunction('nudge', B.poke); await B.p.addScriptTag({ type: 'module', content: src }); await sleep(200); const val = B.val; B.val = id => async () => { const raw = await val(id)(); await B.set(() => document.activeElement.blur()); const v = await val(id)(); return v === raw.normalize('NFC') ? v : `${v} (떠나기 전 ${raw})`; }; B.go = (name, w, id, ready, after) => trial(name, w, ready || B.at(id), B.val(id), B.dom, after); return B; };
+  const one = async (name, w, id, ready) => { let B; try { B = await start(); await B.go('모으기 ' + name, w, id, ready?.(B)); } catch (e) { out.push([`멈춤 ${name}: ${e.message}`.slice(0, 300), '', '']); } await B?.end(); await sleep(300); };
+  for (const w of [WORD, LINE, ['값도 없다', '15 40 12 17 14 4 49 2 38 12 17 14 40'], ['과자가', '15 4 40 13 40 15 40'], ['하나도', '5 40 1 40 14 4'], ['ㅋㅋ 그래', '6 6 49 15 46 3 31'], ['괜찮아요', '15 4 31 1 8 40 1 5 2 40 2 16'], ['의자가 많다', '2 46 37 13 40 15 40 49 0 40 1 5 14 40'], ['닭이 운다', '14 40 3 15 2 37 49 2 45 1 14 40'], ['한 글자 더', '5 40 1 49 15 46 3 13 40 49 14 38']]) await one(w[0], w, 'a');
+  // 첫 글을 보내자마자 이어 쓰기, 지우고 다시 쓰기, 화살표로 돌아가 끼워 쓰기
+  await one('첫 글을 보내고 두 번째 글', ['반갑습니다 한글', '12 40 1 15 40 12 17 46 12 1 37 14 40 49 5 40 1 15 46 3'], 'd', B => async () => { await B.set(() => { how = 'plain'; const c = CLEAR.plain; CLEAR.plain = t => { window.sent = t.value; c(t); moved(); }; }); await B.at('d')(); type('2 40 1 1 32 2'); type('36'); await sleep(400); const s = await B.set(() => window.sent); if (s !== '안녕') out.push(['실패 보낸 첫 글: ' + s, '', '']); });
+  await one('첫 글을 지우고 다시', ['한글이', '5 40 1 15 46 3 2 37'], 'a', B => async () => { await B.at('a')(); type('2 40 1 1 32 2'); type('51 51 51 51 51 51'); await sleep(300); const s = await B.set(() => document.activeElement.value); if (s) out.push(['실패 다 지운 뒤 남은 글: ' + s, '', '']); });
+  await one('돌아가 끼워 쓰기', ['안한글이녕', '5 40 1 15 46 3 2 37'], 'a', B => async () => { await B.at('a')(); type('2 40 1 1 32 2'); type('123'); await sleep(400); });
 }
 (async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(T, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe' }); execFileSync('/usr/bin/clang', ['-fobjc-arc', '-dynamiclib', '-framework', 'AppKit', path.join(__dirname, 'spy.m'), '-o', SPY], { stdio: 'pipe' }); process.env.SPY_LOG = LOG; console.log(help('input', KOR)); await sleep(500);

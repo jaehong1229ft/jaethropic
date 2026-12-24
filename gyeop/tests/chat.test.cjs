@@ -1,4 +1,4 @@
-// 채팅을 열 때의 시험. 두 AI는 이 컴퓨터 안의 가짜 서버가 대신하므로 요금이 나가지 않는다.
+// 채팅을 열 때와 저장해 둔 API 키를 쓸 때의 시험. 두 AI는 이 컴퓨터 안의 가짜 서버가 대신하므로 요금이 나가지 않는다.
 // 띄우는 법은 app.test.cjs 맨 위에 있다. AI가 문서를 고치는 시험도 그 파일에 있다.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { driver, CMD } = require('./drive.cjs'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gyeop-chat-'));
@@ -20,4 +20,14 @@ test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () =
   const slowly = async () => { await shut(); await js(() => { const t = gyeop.talks.claude, f = t.refresh.bind(t); t.link = null; t.refresh = async () => { delete t.refresh; await new Promise(ok => { window.checked = ok; }); return f(); }; }); await open.claude(); }, finish = async () => { await js(() => checked()); await D.until(() => gyeop.talks.claude.ready && !document.querySelector('.cbox textarea').disabled); await D.wait(150); };
   await slowly(); await p.locator('.lr .nm').first().dblclick(); await p.locator('input.rename').waitFor(); await D.wait(60); await finish(); assert.equal(await js(() => document.activeElement.classList.contains('rename')), true, '이름을 고치던 칸에 그대로'); await D.key('Escape');
   await slowly(); await js(() => { gyeop.open('about'); }); await D.wait(150); await finish(); assert.equal(await js(() => !!document.activeElement.closest('.dlgwrap')), true, '연 대화상자에 그대로'); await D.key('Escape'); await shut();
+});
+
+test('저장해 둔 키는 상태를 볼 때가 아니라 정말 쓸 때 푼다', async () => {
+  // 새 판을 설치하고 켠 맥처럼, 키가 저장된 폴더로 앱을 띄운다. 키를 푸는 일은 맥의 암호 창 대신 여기서 답하고 몇 번 불렸는지 센다
+  await D.quit(); const data = path.join(TMP, 'again'); fs.mkdirSync(path.join(data, 'ai'), { recursive: true }); fs.writeFileSync(path.join(data, 'ai', 'keys.json'), JSON.stringify({ claude: 'AAAA' })); await D.launch(data);
+  const p = D.page, key = () => js(async () => (await gy.ai.ask('status', 'claude')).key), asked = () => D.app.evaluate(() => globalThis.asked); await D.app.evaluate(({ safeStorage }) => { globalThis.asked = 0; safeStorage.decryptString = () => { asked++; if (!globalThis.allow) throw new Error('암호 창에서 거부'); return 'sk-ant-test-0123456789'; }; });
+  assert.equal(await key(), '저장됨'); assert.equal(await js(async () => (await gy.ai.ask('status', 'gpt')).key), null);
+  await js(() => gyeop.setPref('ai', { ...gyeop.prefs.ai, mode: { claude: 'api', gpt: 'api' } })); await p.locator('.aib.claude').click(); await D.until(() => gyeop.talks.claude.ready); assert.equal(await asked(), 0, '채팅을 열기만 해서는 풀지 않는다');
+  await D.talk('claude', '안녕'); const e = await js(() => gyeop.talks.claude.items.at(-1)); assert.equal(e.kind, 'err'); assert.match(e.text, /저장해 둔 키를 열지 못했습니다.*항상 허용/); assert.equal(await asked(), 1); await D.shot('key-denied');
+  await D.app.evaluate(() => { globalThis.allow = true; }); await p.locator('#chat button', { hasText: '다시 보내기' }).last().click(); await D.until(() => !gyeop.talks.claude.busy && gyeop.talks.claude.items.at(-1).kind === 'ai'); assert.equal(await key(), '…6789'); assert.equal(await asked(), 2, '한 번 푼 키는 앱을 끌 때까지 다시 풀지 않는다');
 });

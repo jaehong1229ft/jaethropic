@@ -60,3 +60,8 @@ test('브라우저: 평점, 키워드, 지우기, 이벤트', async () => {
 });
 test('AI가 한 일은 화면에서 고른 것을 건드리지 않는다', async () => { const app = await setup(); app.sel.items = ['내가 고른 것']; app.now = 5; await app.run('edit.append', { clips: app.C[0] }, { by: 'claude' }); assert.deepEqual(app.sel.items, ['내가 고른 것']); assert.equal(app.now, 5); assert.equal(app.doc.history.at(-1).by, 'claude'); });
 test('모든 명령의 설명을 읽을 수 있다', () => { for (const c of Object.values(COMMANDS)) { assert.ok(c.name, c.id); for (const p of c.params) assert.ok(p.key && p.type, c.id); } assert.ok(Object.keys(COMMANDS).length > 90); void uid; });
+test('자막은 프로젝트 크기가 달라도 화면 안에 같은 비율로 놓인다', async () => {
+  const { capLook, CAPTION } = await import('../app/engine/text.js'); const at = (w, h) => { const c = capLook({ w, h }); return [c.at[1] / h, c.size / Math.min(w, h * 16 / 9) * 1920]; };
+  for (const [w, h] of [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920], [720, 1280]]) { const [y, s] = at(w, h); assert.ok(Math.abs(y - CAPTION.at[1] / 1080) < .002, `${w}×${h} 높이 ${y}`); assert.ok(h > w || Math.abs(s - CAPTION.size) < .2, `${w}×${h} 글자 ${s}`); }
+  const app = await setup(); await app.run('edit.append', { clips: [app.C[0]] }); await app.run('cap.style', { p: { size: 40, at: [0, -300] } }); const was = [app.S.w, app.S.h]; await app.run('project.set', { w: was[0] * 2, h: was[1] * 2 }); assert.equal(app.S.cap.size, 80); assert.deepEqual(app.S.cap.at, [0, -600]);
+});

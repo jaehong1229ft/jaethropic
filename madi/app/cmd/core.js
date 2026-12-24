@@ -73,3 +73,5 @@ export class Ctx {
 /** 항목 안의 시간. abs는 타임라인의 시각 */
 export const inner = (e, t) => e.it.start + Math.min(Math.max(0, t - e.abs), Math.max(0, e.end - e.abs - 1));
 export { uid, durOf, source, srcDur, SEC, flick, snapF, floorF, layout, edit, seqDur, seqOf };
+/** 속성 붙이기(⇧⌘V)에서 쓸 모양 */
+export const lookOf = it => structuredClone({ x: it.x, fx: it.fx, afx: it.afx, a: it.a, start: it.start, name: it.name });

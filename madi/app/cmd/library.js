@@ -4,6 +4,7 @@ import { def, err, has, list, uid, lim, without, SEC, flick, snapF, seqDur } fro
 import { newProject, fresh, walk } from '../model/doc.js';
 import { RATES, nearestRate } from '../model/time.js';
 import { ROLES } from '../model/roles.js';
+import { scaleCap } from '../engine/text.js';
 
 const ev = (lib, id, fn) => ({ ...lib, events: lib.events.map(e => e.id === id ? fn(e) : e) }), uniq = (name, L) => { if (!L.includes(name)) return name; let n = 2; while (L.includes(`${name} ${n}`)) n++; return `${name} ${n}`; };
 export const rateOf = v => { const r = RATES.find(r => r[0] === String(v)); if (r) return r[1]; const n = +v; if (!(n > 0)) throw err(`초당 프레임 수는 ${RATES.map(r => r[0]).join(', ')} 가운데에서 고르세요.`); return nearestRate(n); };
@@ -29,9 +30,9 @@ def('project.new', '새 프로젝트', 'name:str 이름; w:int 너비(비우면 
 const even = v => Math.max(64, Math.min(8192, Math.round(+v / 2) * 2));
 def('project.open', '프로젝트 열기', 'project!:project 프로젝트', (cx, p) => { const P = cx.project(p.project); cx.app.openView({ kind: 'project', id: P.id }); return { project: P.id }; });
 def('project.set', '프로젝트 설정', 'project:project 프로젝트; name:str 이름; w:int 너비; h:int 높이; fps:str 초당 프레임 수(클립을 넣은 뒤에는 바꿀 수 없다)', (cx, p) => {
-  const P = cx.project(p.project), q = { ...P }; if (has(p.name)) q.name = p.name; if (has(p.w)) q.w = even(p.w); if (has(p.h)) q.h = even(p.h); if (has(p.w) || has(p.h)) delete q.auto; if (has(p.fps)) { const fd = rateOf(p.fps); if (fd !== P.fd) { if (P.spine.length) throw err('클립을 넣은 뒤에는 초당 프레임 수를 바꿀 수 없습니다. 새 프로젝트를 만들고 클립을 복사해 붙이세요.'); q.fd = fd; delete q.auto; } } cx.push('프로젝트 설정', { ...cx.lib, projects: { ...cx.lib.projects, [P.id]: q } });
+  const P = cx.project(p.project), q = { ...P }; if (has(p.name)) q.name = p.name; if (has(p.w)) q.w = even(p.w); if (has(p.h)) q.h = even(p.h); if (has(p.w) || has(p.h)) { delete q.auto; if (q.cap) q.cap = scaleCap(q.cap, P.w, P.h, q.w, q.h); } if (has(p.fps)) { const fd = rateOf(p.fps); if (fd !== P.fd) { if (P.spine.length) throw err('클립을 넣은 뒤에는 초당 프레임 수를 바꿀 수 없습니다. 새 프로젝트를 만들고 클립을 복사해 붙이세요.'); q.fd = fd; delete q.auto; } } cx.push('프로젝트 설정', { ...cx.lib, projects: { ...cx.lib.projects, [P.id]: q } });
 });
-def('project.dup', '프로젝트 복제', 'project:project 프로젝트; name:str 새 이름; w:int 너비; h:int 높이', (cx, p) => { const P = cx.project(p.project), Q = structuredClone(P); Q.id = uid('p'); Q.spine = Q.spine.map(fresh); Q.name = uniq(p.name || P.name, Object.values(cx.lib.projects).map(x => x.name)); Q.made = Date.now(); if (p.w) Q.w = even(p.w); if (p.h) Q.h = even(p.h); const e = cx.lib.events.find(e => e.projects.includes(P.id)) || cx.event(); cx.push('프로젝트 복제', ev({ ...cx.lib, projects: { ...cx.lib.projects, [Q.id]: Q } }, e.id, x => ({ ...x, projects: [Q.id, ...x.projects] }))); return { project: Q.id }; });
+def('project.dup', '프로젝트 복제', 'project:project 프로젝트; name:str 새 이름; w:int 너비; h:int 높이', (cx, p) => { const P = cx.project(p.project), Q = structuredClone(P); Q.id = uid('p'); Q.spine = Q.spine.map(fresh); Q.name = uniq(p.name || P.name, Object.values(cx.lib.projects).map(x => x.name)); Q.made = Date.now(); if (p.w) Q.w = even(p.w); if (p.h) Q.h = even(p.h); if (Q.cap) Q.cap = scaleCap(Q.cap, P.w, P.h, Q.w, Q.h); const e = cx.lib.events.find(e => e.projects.includes(P.id)) || cx.event(); cx.push('프로젝트 복제', ev({ ...cx.lib, projects: { ...cx.lib.projects, [Q.id]: Q } }, e.id, x => ({ ...x, projects: [Q.id, ...x.projects] }))); return { project: Q.id }; });
 def('project.delete', '프로젝트 지우기', 'project!:project 프로젝트', (cx, p) => { const P = cx.project(p.project); cx.push('프로젝트 지우기', { ...cx.lib, projects: without(cx.lib.projects, P.id), events: cx.lib.events.map(e => e.projects.includes(P.id) ? { ...e, projects: e.projects.filter(x => x !== P.id) } : e) }); });
 
 /* ---------- 미디어 ---------- */

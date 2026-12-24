@@ -19,6 +19,7 @@ import { Hand } from './ai/hand.js';
 import { bindKeys, onNativeMenu, nativeTemplate } from './ui/menus.js';
 import { installHangul } from './ui/hangul.js';
 import { later, calmButtons } from './ui/dom.js';
+import { SEC } from './model/time.js';
 import { importFiles, startLibrary, startAutosave, closeAll } from './files.js';
 
 const $ = id => document.getElementById(id), bridge = window.md;
@@ -45,13 +46,15 @@ if (bridge.mac || bridge.test) { let was = ''; const send = later(() => { const 
 const title = later(() => bridge.title({ name: app.S?.name || app.doc?.name || '마디', file: app.doc?.path || null, dirty: !!app.doc?.dirty })); app.on('lib state saved view', title);
 
 /* ───────── 파일 끌어다 놓기 ───────── */
-let depth = 0; const files = e => [...(e.dataTransfer?.types || [])].includes('Files'), onChat = e => app.chatOpen && !!e.target.closest?.('#chat'), over = (on, chat) => { document.body.classList.toggle('over', on); document.body.classList.toggle('chatover', on && chat); };
+let depth = 0; const files = e => [...(e.dataTransfer?.types || [])].includes('Files'), onChat = e => app.chatOpen && !!e.target.closest?.('#chat'), over = (on, chat) => { document.body.classList.toggle('over', on); document.body.classList.toggle('chatover', on && chat); if (!on) app.tl?.clear(); };
+/** 타임라인 위라면 놓일 자리를 보여 준다. 길이는 놓기 전에 알 수 없어 3초로 그린다 */
+const aim = e => { const T = app.tl, L = [...e.dataTransfer.items].filter(i => i.kind === 'file'); if (!app.doc || onChat(e) || !T?.inside(e.clientX, e.clientY)) { T?.clear(); return null; } return app.S ? T.aim(e.clientX, e.clientY, { k: 'clips', dur: 3 * SEC, audio: L.length > 0 && L.every(i => i.type.startsWith('audio/')) }) : { how: 'new' }; };
 addEventListener('dragenter', e => { if (!files(e)) return; depth++; over(true, onChat(e)); });
 addEventListener('dragleave', e => { if (files(e) && --depth <= 0) { depth = 0; over(false); } });
-addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true, onChat(e)); });
+addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true, onChat(e)); aim(e); });
 addEventListener('drop', async e => {
-  if (!files(e)) return; e.preventDefault(); depth = 0; over(false); const F = [...e.dataTransfer.files]; if (onChat(e)) return app.chatDrop?.(F); if (!app.doc) return; const tl = !!e.target.closest?.('#tl'), paths = F.map(f => bridge.pathOf(f)).filter(Boolean), at = tl && app.S ? app.tl.aim?.(e) : null; void at;
-  try { const r = await importFiles(app, await bridge.expand(paths)); if (tl && app.S && r?.clips.length) await app.run(app.S.spine.length ? 'edit.connect' : 'edit.append', { clips: r.clips }); } catch (x) { app.fail(x); }
+  if (!files(e)) return; e.preventDefault(); const F = [...e.dataTransfer.files], A = aim(e), event = e.target.closest?.('[data-drop]')?.dataset.drop; depth = 0; over(false); if (onChat(e)) return app.chatDrop?.(F); if (!app.doc) return;
+  try { const r = await importFiles(app, await bridge.expand(F.map(f => bridge.pathOf(f)).filter(Boolean)), event ? { event } : {}); if (A && r?.clips.length) await app.browser.place(r.clips, A, e); } catch (x) { app.fail(x); }
 });
 bridge.onOpen(async list => { await app.started; try { await importFiles(app, await bridge.expand(list)); } catch (e) { app.fail(e); } });
 let leaving = false; bridge.onClose(async () => { if (leaving) return; leaving = true; try { bridge.closeNow(await closeAll(app)); } finally { leaving = false; } });

@@ -35,6 +35,12 @@ export const ANIMS = [['none', '없음'], ['fade', '서서히'], ['rise', '떠�
 export const UNITS = [['all', '한꺼번에'], ['line', '줄마다'], ['word', '낱말마다'], ['char', '글자마다']];
 /** 자막의 처음 모양 */
 export const CAPTION = { t: '', size: 54, w: 600, at: [0, -445], olw: 0, box: true, boxc: '#000000', boxop: 62, pad: 16, round: 8, shop: 0, in: 'none', out: 'none', wrap: 82, lh: 132 };
+/** 표의 값은 1920×1080 화면을 두고 정한 것이다. 다른 크기의 프로젝트에서는 화면에 맞게 키우거나 줄인다 */
+export function fit(p, S) { const kx = S.w / 1920, ky = S.h / 1080, k = S.w >= S.h ? Math.min(kx, ky) : kx * 1.35; if (Math.abs(k - 1) < .01 && Math.abs(kx - 1) < .01 && Math.abs(ky - 1) < .01) return p; const o = { ...TEXT, ...p }, r = { ...p }; for (const q of ['size', 'size2', 'olw', 'shr', 'shd', 'pad', 'round', 'gapy']) r[q] = Math.round(o[q] * k * 10) / 10; r.at = [Math.round(o.at[0] * kx * (S.w >= S.h ? 1 : .94)), Math.round(o.at[1] * ky)]; return r; }
+/** 이 프로젝트에서 쓰는 자막 모양 */
+export const capLook = S => ({ ...fit(CAPTION, S), ...S.cap });
+/** 프로젝트 크기를 바꿀 때, 화소로 적어 둔 자막 모양도 같은 비율로 바꾼다 */
+export function scaleCap(c, w, h, W, H) { if (!c) return c; const k = Math.min(W / w, H / h), r = { ...c }; for (const q of ['size', 'olw', 'shr', 'shd', 'pad', 'round']) if (r[q] != null) r[q] = Math.round(r[q] * k * 10) / 10; if (r.at) r.at = [Math.round(r.at[0] * W / w), Math.round(r.at[1] * H / h)]; return r; }
 
 const seg = globalThis.Intl?.Segmenter ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null, chars = s => seg ? [...seg.segment(s)].map(x => x.segment) : [...s];
 const hex = (h, a = 1) => { const x = parseInt(String(h).replace('#', ''), 16) || 0; return `rgba(${x >> 16},${x >> 8 & 255},${x & 255},${a})`; }, clamp = x => Math.min(1, Math.max(0, x));

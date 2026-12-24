@@ -6,8 +6,9 @@ import { applyFx } from './fx.js';
 import { applyTrans } from './trans.js';
 import { FX, GENS, defaults } from './fxdefs.js';
 import { GEN, drawGL } from './gen.js';
-import { drawText, drawGen, drawShape, still, CAPTION } from './text.js';
+import { drawText, drawGen, drawShape, still, capLook } from './text.js';
 import { fileOf, Backward } from './media.js';
+import { fix } from './steady.js';
 import { stack, srcAt, near } from '../model/eval.js';
 import { place, poseAt, conform } from '../model/pose.js';
 import { val } from '../model/keys.js';
@@ -63,7 +64,7 @@ export class Renderer {
       const base = { w: m.video?.w || C.W, h: m.video?.h || C.H, top: true, m }, fail = e => { this.errors.set(m.id, e); this.onError?.(m, e); C.res.set(l, { ...base, gone: true, why: e?.message, name: m.name }); };
       if (m.kind === 'image') { const g = this.image(m, C); if (g.tex) C.res.set(l, { ...base, tex: g.tex }); else if (C.live) C.late = true; else jobs.push(g.job.then(x => C.res.set(l, { ...base, tex: x.tex }), fail)); return; }
       const sec = srcAt(it, l.t, C.lib, C.fd) / SEC, rate = it.ret ? rateAt(it, l.t) : 1, rev = C.live && rate * C.dir < -.01, e = this.feeds.get(pre + it.id, m, sec, rev), soft = it.ret?.blend && rate > 0 && rate < .95 && !rev;
-      const done = s => { if (!s) return fail(new Error('그 시각의 화면이 없습니다.')); this.put(e, s); const r = { ...base, tex: e.tex, rot: s.rotation }; if (soft) { const n = e.f.out?.[e.f.out.indexOf(s) + 1]; if (n) { const q = Math.min(1, Math.max(0, (sec + e.f.file.t0 - s.timestamp) / Math.max(1e-4, n.timestamp - s.timestamp))); if (q > .02) { this.put(e, n, true); r.next = e.tex2; r.q = q; } } } C.res.set(l, r); };
+      const done = s => { if (!s) return fail(new Error('그 시각의 화면이 없습니다.')); this.put(e, s); const r = { ...base, tex: e.tex, rot: s.rotation, sec: s.timestamp - e.f.file.t0 }; if (soft) { const n = e.f.out?.[e.f.out.indexOf(s) + 1]; if (n) { const q = Math.min(1, Math.max(0, (sec + e.f.file.t0 - s.timestamp) / Math.max(1e-4, n.timestamp - s.timestamp))); if (q > .02) { this.put(e, n, true); r.next = e.tex2; r.q = q; } } } C.res.set(l, r); };
       if (C.live) { const s = e.f.advance(sec, 5) || (C.late = true, e.f.best(sec + (m.t0 || 0))); if (e.f.err && !e.f.healing) fail(e.f.err); else if (s) done(s); return; }
       jobs.push((async () => { try { let s = await e.f.at(sec, C.ahead); if (soft && s) { const s0 = s; await e.f.at(s.timestamp + s.duration + 1e-3 - e.f.file.t0, 0, 2); s = e.f.out.includes(s0) ? s0 : await e.f.at(sec); } done(s); } catch (x) { fail(x); } })());
     };
@@ -85,12 +86,12 @@ export class Renderer {
       const l = layers[i]; if (l.k === 'item') acc = this.item(acc, l, C); else if (l.k === 'adj') acc = this.adjust(acc, l, C);
       else { const a = l.a ? this.item(gl.clear(gl.target(w, h)), l.a, C) : gl.clear(gl.target(w, h)), b = l.b ? this.item(gl.clear(gl.target(w, h)), l.b, C) : gl.clear(gl.target(w, h)), r = applyTrans({ gl, a, b, q: l.p, w, h, k: C.k }, l.tr); gl.draw(COPY, { a: r }, acc, { blend: true }); gl.free(a, b, r); }
     }
-    for (const it of caps || []) if (it.p?.t && C.caps !== false) { const t = this.words('cap' + it.id, { ...CAPTION, ...C.S.cap, ...it.p }, { t: 1e9, left: 1e9, dur: 1 }, w, h, C.k); gl.draw(LAYER, this.where({ M: mat.id(), box: [-C.W / 2, -C.H / 2, C.W / 2, C.H / 2] }, t, C.W, C.H, C, { top: true }), acc, { blend: true }); } return acc;
+    for (const it of caps || []) if (it.p?.t && C.caps !== false) { const t = this.words('cap' + it.id, { ...capLook(C.S), ...it.p }, { t: 1e9, left: 1e9, dur: 1 }, w, h, C.k); gl.draw(LAYER, this.where({ M: mat.id(), box: [-C.W / 2, -C.H / 2, C.W / 2, C.H / 2] }, t, C.W, C.H, C, { top: true }), acc, { blend: true }); } return acc;
   }
   /** 셰이더에 넘길 자리 */
-  where({ M, box }, tex, dw, dh, C, { top = false, rot = 0, op = 1 } = {}) { const F = mat.mul(mat.mul(mat.scale(C.k), mat.move(C.W / 2, C.H / 2)), M); let m = mat.inv(F); if (!m) return null; const [x, y] = mat.at(F, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2); if (m[2] * x + m[5] * y + m[8] < 0) m = m.map(q => -q); return { a: tex, m, uvm: uvOf(dw, dh, top, rot), box, op, ts: [tex.w, tex.h] }; }
+  where({ M, box }, tex, dw, dh, C, { top = false, rot = 0, op = 1, fix = null } = {}) { const F = mat.mul(mat.mul(mat.scale(C.k), mat.move(C.W / 2, C.H / 2)), M); let m = mat.inv(F); if (!m) return null; const [x, y] = mat.at(F, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2); if (m[2] * x + m[5] * y + m[8] < 0) m = m.map(q => -q); const uv = uvOf(dw, dh, top, rot), v = fix && mat.inv(fix); return { a: tex, m, uvm: v ? mat.mul(uv, v) : uv, box, op, ts: [tex.w, tex.h] }; }
   item(acc, l, C) {
-    const { it, t } = l, P = poseAt(it, t); if (P.op <= 0) return acc; const src = this.content(l, C); if (!src) return acc; const W = C.W, H = C.H, L = place(it, t, src.w, src.h, W, H, P), fx = (it.fx || []).filter(f => !f.off && FX[f.kind]); let tex = src.tex, own = src.own, o = { top: src.top, rot: src.rot, op: P.op / 100 }, dw = L.dw, dh = L.dh, box = L.box;
+    const { it, t } = l, P = poseAt(it, t); if (P.op <= 0) return acc; const src = this.content(l, C); if (!src) return acc; const W = C.W, H = C.H, L = place(it, t, src.w, src.h, W, H, P), fx = (it.fx || []).filter(f => !f.off && FX[f.kind]); let tex = src.tex, own = src.own, o = { top: src.top, rot: src.rot, op: P.op / 100, fix: it.stab && src.sec != null ? fix(src.m, it, src.sec, L.dw, L.dh) : null }, dw = L.dw, dh = L.dh, box = L.box;
     if (src.next) { const n = this.gl.target(tex.w, tex.h, 'u8'); this.gl.draw(TWO, { a: tex, b: src.next, q: src.q }, n); if (own) this.gl.free(own); tex = own = n; }
     if (fx.length) { const r = this.effects(tex, { ...L, M: mat.id(), box: [-dw / 2, -dh / 2, dw / 2, dh / 2] }, o, l, C, fx, this.detail(L.M, src, dw, C)); if (own) this.gl.free(own); tex = own = r.tex; if (P.crop === 'trim' && !P.cl && !P.cr && !P.ct && !P.cb) box = [-r.bw / 2, -r.bh / 2, r.bw / 2, r.bh / 2]; dw = r.bw; dh = r.bh; o = { op: o.op }; }
     const U = this.where({ M: L.M, box }, tex, dw, dh, C, o); if (U) acc = this.lay(acc, U, P.blend); if (own) this.gl.free(own); return acc;

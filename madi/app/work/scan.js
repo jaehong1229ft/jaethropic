@@ -7,6 +7,7 @@ import { Renderer } from '../engine/render.js';
 import { Person } from '../engine/person.js';
 import { patch } from '../model/delta.js';
 import { seqOf } from '../model/view.js';
+import { grid, pyramid, motion, pack } from '../engine/steady.js';
 
 const post = (type, o, tr) => self.postMessage({ type, ...o }, tr || []), stop = new Set(); let lib = { media: {}, clips: {}, projects: {} };
 class Halt extends Error { constructor() { super('취소됨'); this.halt = true; } }
@@ -58,10 +59,17 @@ async function scenes(m, a, b, id) {
   const f = await fileOf(m).open(), sink = new MB.VideoSampleSink(f.v), W = 48, H = 27, cv = new OffscreenCanvas(W, H), c = cv.getContext('2d', { willReadFrequently: true }), T = [], d = [], d2 = []; let p = null, q = null, n = 0; const diff = (x, y) => { let s = 0; for (let i = 0; i < x.length; i += 4) s += Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]); return s / (W * H * 3); };
   for await (const s of sink.samples(a + f.t0, b + f.t0)) { try { if (stop.has(id)) throw new Halt(); c.drawImage(s.toCanvasImageSource ? s.toCanvasImageSource() : s, 0, 0, W, H); } finally { s.close(); } const x = c.getImageData(0, 0, W, H).data; T.push(s.timestamp - f.t0); d.push(p ? diff(p, x) : 0); d2.push(q ? diff(q, x) : 0); q = p; p = x; if (++n % 60 === 0) post('part', { id, at: (s.timestamp - f.t0 - a) / Math.max(.1, b - a) }); } return A.cuts(d, d2).map(i => T[i]);
 }
+/** 손떨림 보정에 쓸 움직임. 모든 화면을 작은 회색 그림으로 줄여 앞 화면과 견준다 */
+async function steady(m, a, b, id) {
+  const f = await fileOf(m).open(); if (!f.v) throw new Error('영상이 없는 파일입니다.'); const sink = new MB.VideoSampleSink(f.v), [W, H] = grid(m.video.w, m.video.h), cv = new OffscreenCanvas(W, H), c = cv.getContext('2d', { willReadFrequently: true, alpha: false }), T = [], M = [], g = new Float32Array(W * H); let p = null, was = null, lost = 0, sent = performance.now(); c.imageSmoothingQuality = 'medium';
+  for await (const s of sink.samples(a + f.t0, b + f.t0)) { let t; try { if (stop.has(id)) throw new Halt(); t = s.timestamp - f.t0; s.draw(c, 0, 0, W, H); } finally { s.close(); } const x = c.getImageData(0, 0, W, H).data; for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = x[j] * .299 + x[j + 1] * .587 + x[j + 2] * .114; const q = pyramid(g, W, H); was = p ? motion(p, q, was) : { x: 0, y: 0, a: 0, s: 0, ok: true }; if (!was.ok) lost++; T.push(t); M.push(was); p = q; if (performance.now() - sent > 250) { sent = performance.now(); post('part', { id, at: (t - a) / Math.max(.1, b - a) }); } }
+  if (T.length < 3) throw new Error('화면이 너무 적어 흔들림을 잴 수 없습니다.'); return { seg: pack(T, M, [W, H]), n: T.length, lost };
+}
 const media = id => { const m = lib.media[id]; if (!m || m.gone) throw new Error('파일이 없습니다.'); return m; };
 const JOBS = {
   peaks: q => peaks(media(q.m), q.id), async beats(q) { const m = media(q.m), a = q.a || 0, b = Math.min(q.b ?? m.dur / 705600000, a + 900), x = await mono(m, a, b, 24000, q.id), r = A.beats(x, 24000); return { ...r, beats: r.beats.map(t => t + a), bars: r.bars.map(t => t + a) }; },
   async pcm(q) { const x = await mono(media(q.m), q.a, q.b, q.rate || 16000); return { x, buf: x.buffer }; }, async scenes(q) { const m = media(q.m); if (m.kind !== 'video') return []; return scenes(m, q.a || 0, q.b ?? m.dur / 705600000, q.id); },
+  async steady(q) { return steady(media(q.m), q.a, q.b, q.id); },
   async sync(q) { const a = media(q.a), b = media(q.b), D = 705600000, x = await mono(a, 0, Math.min(600, a.dur / D), 12000), y = await mono(b, 0, Math.min(600, b.dur / D), 12000); return A.offset(x, y, 12000); }, async probe(q) { const f = fileOf({ path: q.path }); try { return await f.probe(); } finally { dropFile(q.path); } },
 };
 self.onmessage = async e => {

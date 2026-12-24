@@ -13,10 +13,11 @@ import { roleOf, ROLES } from '../model/roles.js';
 import { SEC, tc, parseTc, rateName, human } from '../model/time.js';
 import { speedOf } from '../model/speed.js';
 import { BLENDS, FX, TRANS, GENS, defaults } from '../engine/fxdefs.js';
-import { TEXT, CAPTION, ANIMS, UNITS } from '../engine/text.js';
+import { TEXT, CAPTION, capLook, fit, ANIMS, UNITS } from '../engine/text.js';
 import { EQS, BANDS, AFX, AFX_CATS } from '../engine/dsp.js';
 import { clipInfo } from './browser.js';
 import { usage } from '../files.js';
+import { state as steadyState } from '../engine/steady.js';
 
 const KIND = { clip: '클립', title: '타이틀', gen: '생성기', adj: '조정 클립', cap: '자막', gap: '갭', story: '이차 스토리라인' }, ICON = { clip: 'video', title: 'title', gen: 'gen', adj: 'adj', cap: 'caption', gap: 'dots', story: 'timeline' };
 const TABS = { title: ['타이틀', 'text'], gen: ['생성기', 'gen'], cap: ['자막', 'caption'], trans: ['트랜지션', 'transition'], video: ['비디오', 'video'], color: ['색상', 'color'], audio: ['오디오', 'wave'], info: ['정보', 'info'], project: ['프로젝트', 'project'], clip: ['정보', 'info'] };
@@ -48,10 +49,14 @@ function videoTab(app, E) {
     it.type === 'clip' && !it.comp ? sec(app, 'conform', '화면 맞춤', () => h('div.prm', field('방식', pick({ v: P.conform, label: '화면 맞춤', options: [['fit', '맞춤', '전체가 보이게. 비율이 다르면 여백이 생깁니다'], ['fill', '채움', '화면을 가득 채우게. 넘치는 곳은 잘립니다'], ['none', '원본 크기', '원본의 화소 그대로']], on: v => set({ conform: v }, true, 'conform') }))), { open: true }) : null,
     it.type === 'clip' ? speedSec(app, E) : null];
 }
-/** 손떨림 보정. 분석이 끝나면 it.stab에 화면마다 옮길 양이 들어간다 */
+/** 손떨림 보정. 움직임은 원본에 한 번 재어 두고, 클립에는 세기만 적는다 */
 function stabSec(app, E) {
   const s = E.it.stab, m = E.it.media && app.lib.media[E.it.media]; if (!m || m.kind !== 'video') return null;
-  return sec(app, 'stab', '손떨림 보정', () => s ? h('div.stackv', slider({ label: '부드러움', v: s.amt ?? 50, min: 0, max: 100, def: 50, on: (v, d) => slide(app, 'auto.stabSet', { items: E.ids, amt: v }, d, 'stab') }), h('p.faint', `흔들림을 덜려고 화면을 ${Math.max(0, Math.round(((s.zoom || 1) - 1) * 100))}% 키웠습니다.`)) : h('p.faint', '켜면 영상을 분석해 흔들림을 줄입니다. 화면이 조금 커집니다.'), { open: !!s, on: !!s, toggle: v => app.run(v ? 'auto.stab' : 'auto.stabOff', { items: E.ids }) });
+  return sec(app, 'stab', '손떨림 보정', () => s ? h('div.stackv', slider({ label: '부드러움', v: s.amt ?? 50, min: 0, max: 100, def: 50, on: (v, d) => slide(app, 'auto.stabSet', { items: E.ids, amt: v }, d, 'stab') }), stabNote(app, E, m)) : h('p.faint', '켜면 영상을 분석해 흔들림을 줄입니다. 화면이 조금 커집니다.'), { open: !!s, on: !!s, toggle: v => app.run(v ? 'auto.stab' : 'auto.stabOff', { items: E.ids }) });
+}
+function stabNote(app, E, m) {
+  const r = steadyState(m, E.it); if (!r || !r.full) return h('div.stackv', { key: 'n' }, h('p.faint', '클립을 늘린 부분은 아직 재지 않았습니다.'), h('button.btn.sm', { onclick: () => app.run('auto.stab', { items: E.ids }) }, '늘린 부분 재기'));
+  return h('p.faint', { key: 'z' }, `가장자리가 비지 않게 화면을 ${((r.zoom - 1) * 100).toFixed(1).replace('.0', '')}% 키웠습니다.${r.cut ? ' 흔들림이 아주 큰 곳은 다 없애지 못했습니다.' : ''}`);
 }
 function speedSec(app, E) {
   const it = E.it, R = it.ret, one = !R || R.seg.length === 1, r = R ? speedOf(R.seg[0]) * 100 : 100, put = v => app.run('speed.set', { items: E.ids, rate: v }), opt = (k, label, hint) => h('div.prm', { key: k }, field(null, check({ label, hint, v: !!R?.[k], on: v => app.run('speed.opt', { items: E.ids, [k]: v }) })));
@@ -93,8 +98,8 @@ function titleTab(app, E) {
 }
 function genTab(app, E) { const D = GENS[E.it.kind], p = { ...defaults(D), ...E.it.p }; return [sec(app, 'gen', D.name, () => [h('div.prm', { key: 'len' }, field('길이', tcBox(E.it.dur, app.fd, t => app.run('item.length', { items: E.ids, dur: t / SEC }), '길이'))), ...Object.entries(D.p).map(([k, r]) => param(app, null, 'g.' + k, r, p[k], (v, d) => slide(app, 'title.set', { items: E.ids, p: { [k]: v }, label: D.name + ' 고치기' }, d, 'g' + k)))], { reset: () => app.run('title.set', { items: E.ids, p: defaults(D), label: D.name + ' 되돌리기' }) })]; }
 function capTab(app, E) {
-  const S = app.S, it = E.it, C = { ...TEXT, ...CAPTION, ...S.cap }, L = app.L.all.filter(e => e.it.type === 'cap').sort((a, b) => a.abs - b.abs), i = L.findIndex(e => e.it.id === it.id), go = d => { const e = L[i + d]; if (e) { app.pick({ items: [e.it.id] }); app.goto(e.abs); } };
-  return [sec(app, 'words', '글', () => h('div.stackv', text(it.p.t, (v, d) => app.run('cap.set', { item: it.id, text: v, live: !d }), '자막 글', { rows: 3, live: true, id: 'words' }), h('div.row.tight', h('label.xy', h('span', '시작'), tcBox(E.e.abs, S.fd, t => app.run('cap.set', { item: it.id, from: t / SEC }), '시작')), h('label.xy', h('span', '끝'), tcBox(E.e.end, S.fd, t => app.run('cap.set', { item: it.id, to: t / SEC }), '끝'))), h('div.row.tight', h('button.btn.sm', { disabled: i < 1, onclick: () => go(-1) }, '앞 자막'), h('button.btn.sm', { disabled: i >= L.length - 1, onclick: () => go(1) }, '다음 자막'), h('span.grow'), h('span.faint', `${i + 1} / ${L.length}`)))), h('p.faint.pad', { key: 'all' }, '아래 모양은 이 프로젝트의 모든 자막에 똑같이 쓰입니다.'), ...typeView(app, C, (v, d) => slide(app, 'cap.style', { p: v }, d, Object.keys(v)[0]), null, { def: { ...TEXT, ...CAPTION } })];
+  const S = app.S, it = E.it, C = { ...TEXT, ...capLook(S) }, L = app.L.all.filter(e => e.it.type === 'cap').sort((a, b) => a.abs - b.abs), i = L.findIndex(e => e.it.id === it.id), go = d => { const e = L[i + d]; if (e) { app.pick({ items: [e.it.id] }); app.goto(e.abs); } };
+  return [sec(app, 'words', '글', () => h('div.stackv', text(it.p.t, (v, d) => app.run('cap.set', { item: it.id, text: v, live: !d }), '자막 글', { rows: 3, live: true, id: 'words' }), h('div.row.tight', h('label.xy', h('span', '시작'), tcBox(E.e.abs, S.fd, t => app.run('cap.set', { item: it.id, from: t / SEC }), '시작')), h('label.xy', h('span', '끝'), tcBox(E.e.end, S.fd, t => app.run('cap.set', { item: it.id, to: t / SEC }), '끝'))), h('div.row.tight', h('button.btn.sm', { disabled: i < 1, onclick: () => go(-1) }, '앞 자막'), h('button.btn.sm', { disabled: i >= L.length - 1, onclick: () => go(1) }, '다음 자막'), h('span.grow'), h('span.faint', `${i + 1} / ${L.length}`)))), h('p.faint.pad', { key: 'all' }, '아래 모양은 이 프로젝트의 모든 자막에 똑같이 쓰입니다.'), ...typeView(app, C, (v, d) => slide(app, 'cap.style', { p: v }, d, Object.keys(v)[0]), null, { def: { ...TEXT, ...fit(CAPTION, S) } })];
 }
 
 /* ───────── 트랜지션, 정보 ───────── */

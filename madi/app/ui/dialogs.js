@@ -6,12 +6,12 @@ import { dialog, ask, toast } from './pop.js';
 import { typeView, tcBox } from './inspector.js';
 import { SIZES } from '../cmd/library.js';
 import { TRANS } from '../engine/fxdefs.js';
-import { TEXT, CAPTION } from '../engine/text.js';
+import { TEXT, CAPTION, capLook, fit } from '../engine/text.js';
 import { rateFor } from '../engine/scan.js';
 import { ROLES } from '../model/roles.js';
 import { hasVideo } from '../model/doc.js';
 import { RATES, SEC, rateName, human, tc } from '../model/time.js';
-import { FORMATS, sizeFor, exportFile, relink, useLibrary, flush, usage, base } from '../files.js';
+import { FORMATS, sizeFor, exportFile, relink, useLibrary, flush, usage } from '../files.js';
 import { speechState, transcribe as listen, LANGS } from '../speech.js';
 
 const line = o => h('input.num.long', { type: 'text', spellcheck: false, ...o }), wait = p => p.catch(() => null);
@@ -101,7 +101,7 @@ function history(app) { const who = { claude: 'Claude', gpt: 'GPT' }; return dia
 const CAPS = [['검은 상자', { c: '#ffffff', box: true, boxc: '#000000', boxop: 62, olw: 0, shop: 0, w: 600 }], ['테두리', { c: '#ffffff', box: false, olw: 7, olc: '#16181c', shop: 0, w: 700 }], ['그림자', { c: '#ffffff', box: false, olw: 0, shop: 75, shr: 14, shd: 3, w: 600 }], ['노란 글씨', { c: '#f8e08a', box: false, olw: 7, olc: '#16181c', shop: 0, w: 700 }], ['밝은 상자', { c: '#23262c', box: true, boxc: '#ffffff', boxop: 88, olw: 0, shop: 0, w: 600 }]];
 function capStyle(app) {
   if (!app.S) return; app.showTl(); const e = app.L.all.find(e => e.it.type === 'cap' && app.head >= e.abs && app.head < e.end) || app.L.all.find(e => e.it.type === 'cap'); if (e && !(app.head >= e.abs && app.head < e.end)) app.goto(e.abs);
-  const d = dialog({ title: '자막 모양', width: 350, modal: false, at: { x: Math.max(8, innerWidth - 380), y: 70 }, okText: '닫기', cancelText: null, cls: 'capsty', body: () => { const C = { ...TEXT, ...CAPTION, ...app.S.cap }, put = (p, done) => app.slide('cap.style', { p }, Object.keys(p)[0]).then(() => { if (done) app.newDrag(); d.update(); }); return [h('p.faint', e ? '이 프로젝트의 모든 자막에 똑같이 쓰입니다.' : '아직 자막이 없습니다. 정해 두면 앞으로 넣는 자막에 쓰입니다.'), h('div.chips', CAPS.map(([n, p]) => h('button.chip', { key: n, onclick: () => put(p, true) }, n))), ...typeView(app, C, put, null, { def: { ...TEXT, ...CAPTION } })]; } }); return d;
+  const d = dialog({ title: '자막 모양', width: 350, modal: false, at: { x: Math.max(8, innerWidth - 380), y: 70 }, okText: '닫기', cancelText: null, cls: 'capsty', body: () => { const C = { ...TEXT, ...capLook(app.S) }, put = (p, done) => app.slide('cap.style', { p }, Object.keys(p)[0]).then(() => { if (done) app.newDrag(); d.update(); }); return [h('p.faint', e ? '이 프로젝트의 모든 자막에 똑같이 쓰입니다.' : '아직 자막이 없습니다. 정해 두면 앞으로 넣는 자막에 쓰입니다.'), h('div.chips', CAPS.map(([n, p]) => h('button.chip', { key: n, onclick: () => { const k = fit(CAPTION, app.S).size / CAPTION.size, q = { ...p }; for (const n of ['olw', 'shr', 'shd']) if (q[n]) q[n] = Math.round(q[n] * k * 10) / 10; put(q, true); } }, n))), ...typeView(app, C, put, null, { def: { ...TEXT, ...fit(CAPTION, app.S) } })]; } }); return d;
 }
 async function transcribe(app) {
   if (!app.S || !app.end) return app.fail(Object.assign(new Error('타임라인에 말이 든 클립을 넣으세요.'), { soft: true })); const st = await speechState(app), some = app.sel.items.length > 0, s = { what: some ? 'sel' : 'all', lang: 'auto', chars: 18, lines: 1, ...app.prefs.speech }; s.what = some ? 'sel' : 'all';
@@ -130,4 +130,3 @@ const DRAW = [
 const start = app => dialog({ title: '처음 쓰는 법', width: 700, okText: '시작하기', cancelText: null, body: () => [h('div.steps4', DRAW.map(([n, t, svg], i) => h('section', { key: n }, h('div', { html: `<svg viewBox="0 0 148 88" aria-hidden="true">${svg}</svg>` }), h('h3', `${i + 1}. ${n}`), h('p', t)))), h('p.dtext', '오른쪽 위의 Claude나 GPT 단추를 누르면 채팅으로 편집을 맡길 수 있습니다. 예: “말이 없는 곳을 잘라 내고 자막을 달아 줘.” 무엇을 바꿨는지 보여 주고, 한 번에 되돌릴 수 있습니다.')], ok: () => app.setPref('met', true) });
 
 export const DIALOGS = { newProject, newEvent, projectSet, deleteProject, backups, relink: relinkDlg, libraryInfo, export: exportDlg, length, speed, compound, renameItem, pasteAttr, dropAttr, keywords, match, lut, fxPreset, history, capStyle, transcribe, settings, about, start };
-void base;

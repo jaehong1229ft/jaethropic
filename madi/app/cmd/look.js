@@ -1,13 +1,13 @@
 // 보이는 것: 자리와 크기, 효과, 색, 트랜지션, 타이틀과 생성기, 자막, 키프레임
 
-import { def, err, has, list, uid, lim, inner, without, SEC, flick, snapF, layout, durOf } from './core.js';
+import { def, err, has, list, uid, lim, inner, without, SEC, flick, snapF, layout, durOf, lookOf } from './core.js';
 import * as Q from '../model/seq.js';
 import { POSE, conform, kenDefault } from '../model/pose.js';
 import { val, put, keyed, addKey, dropKey, hasKey, nextKey } from '../model/keys.js';
 import { hasVideo, hasAudio, source } from '../model/doc.js';
 import { srtTime } from '../model/time.js';
 import { FX, TRANS, GENS, BLENDS, defaults } from '../engine/fxdefs.js';
-import { TITLES, TEXT, CAPTION } from '../engine/text.js';
+import { TITLES, TEXT, CAPTION, fit, capLook } from '../engine/text.js';
 import { AFX } from '../engine/dsp.js';
 
 const O = { seq: true }, keysOf = o => Object.keys(o).join('|');
@@ -44,7 +44,7 @@ const findFx = (cx, id, k = 'fx') => { for (const e of cx.L.all) { const f = e.i
 def('fx.set', '효과 값', 'fx!:str 효과 번호; p:json 값 {이름: 값}; off:bool 끄기; mask:json 마스크 {shape:{on,at,w,h,rot,round,f,inv}, color:{on,c,tol,soft}}; at:time 키프레임이 있을 때 고칠 자리', (cx, p) => { const [e, f] = findFx(cx, p.fx), t = cx.time(p.at); fine(FX[f.kind], p.p || {}); cx.change(FX[f.kind].name, [e.it.id], (it, e2, S) => { const g = it.fx.find(x => x.id === p.fx), u = inner(e2, t); for (const k in p.p) g.p[k] = put(g.p[k], u, p.p[k], S.fd / 2); if (p.off === true) g.off = 1; if (p.off === false) delete g.off; if (p.mask !== undefined) { if (p.mask) g.m = p.mask; else delete g.m; } }); }, O);
 def('fx.remove', '효과 지우기', 'fx:str 효과 번호(비우면 고른 클립의 효과 모두); items:items 클립들', (cx, p) => { if (p.fx) { const [e] = findFx(cx, p.fx); cx.change('효과 지우기', [e.it.id], it => { it.fx = it.fx.filter(f => f.id !== p.fx); if (!it.fx.length) delete it.fx; }); } else cx.change('효과 모두 지우기', cx.items(p).map(e => e.it.id), it => { delete it.fx; delete it.afx; }); }, O);
 def('fx.move', '효과 순서', 'fx!:str 효과 번호; to!:int 새 자리(0부터)', (cx, p) => { const [e] = findFx(cx, p.fx); cx.change('효과 순서', [e.it.id], it => { const i = it.fx.findIndex(f => f.id === p.fx), [f] = it.fx.splice(i, 1); it.fx.splice(lim(p.to, 0, it.fx.length), 0, f); }); }, O);
-def('fx.copy', '모양 복사', 'item:item 클립', (cx, p) => { const it = cx.items(p)[0].it; cx.app.looks = structuredClone({ x: it.x, fx: it.fx, afx: it.afx, a: it.a, start: it.start, name: it.name }); }, { ...O, ai: false });
+def('fx.copy', '모양 복사', 'item:item 클립', (cx, p) => { const it = cx.items(p)[0].it; cx.app.looks = lookOf(it); }, { ...O, ai: false });
 def('fx.paste', '모양 붙이기', 'items:items 클립들; from:item 이 클립의 모양; what:json=["fx"] 붙일 것 목록: fx(효과와 색), x(자리와 크기), a(소리)', (cx, p) => { const s = p.from ? cx.item(p.from).it : cx.app.looks, W = new Set(list(p.what).length ? list(p.what) : ['fx']); if (!s) throw err('먼저 클립을 복사하세요.'); cx.change('모양 붙이기', cx.items(p).map(e => e.it.id), it => { const again = L => structuredClone(L || []).map(f => ({ ...f, id: uid('f') })); if (W.has('fx') && s.fx) it.fx = [...(it.fx || []), ...again(s.fx)]; if (W.has('x')) { if (s.x) it.x = structuredClone(s.x); else delete it.x; } if (W.has('a')) { if (s.a) it.a = { ...structuredClone(s.a) }; if (s.afx) it.afx = again(s.afx); } }); }, O);
 
 /* ---------- 색 ---------- */
@@ -67,8 +67,6 @@ def('trans.set', '트랜지션 고치기', `trans!:str 트랜지션 번호; kind
 def('trans.remove', '트랜지션 지우기', 'trans:str 번호(비우면 모두)', (cx, p) => { cx.edit('트랜지션 지우기', S => { for (const e of layout(S, true).all) for (const k of ['tin', 'tout']) if (e.it[k] && (!p.trans || e.it[k].id === p.trans)) delete e.it[k]; }); }, O);
 
 /* ---------- 타이틀과 생성기 ---------- */
-/** 표의 값은 1920×1080 화면을 두고 정한 것이다. 다른 크기의 프로젝트에서는 화면에 맞게 키우거나 줄인다 */
-export function fit(p, S) { const kx = S.w / 1920, ky = S.h / 1080, k = S.w >= S.h ? Math.min(kx, ky) : kx * 1.35; if (Math.abs(k - 1) < .01 && Math.abs(kx - 1) < .01 && Math.abs(ky - 1) < .01) return p; const o = { ...TEXT, ...p }, r = { ...p }; for (const q of ['size', 'size2', 'olw', 'shr', 'shd', 'pad', 'round', 'gapy']) r[q] = Math.round(o[q] * k * 10) / 10; r.at = [Math.round(o.at[0] * kx * (S.w >= S.h ? 1 : .94)), Math.round(o.at[1] * ky)]; return r; }
 /** 만들어 낸 항목을 타임라인에 놓는다 */
 function lay(cx, p, make, label) {
   const how = p.how || 'connect', t = how === 'append' ? 0 : cx.time(p.at); let end = 0; const id = cx.edit(label, S => { const it = make(S), at = snapF(t, S.fd); it.dur = snapF(it.dur, S.fd); if (how === 'append') Q.append(S, [it]); else if (how === 'insert') Q.insert(S, at, [it]); else if (how === 'overwrite') Q.overwrite(S, at, [it]); else Q.connect(S, at, [it], cx.lib, p.lane); end = at + it.dur; return it.id; }); if (!cx.ai) { cx.pick({ items: [id], range: null }); if (how === 'insert') cx.app.goto(end); } return { item: id };
@@ -88,7 +86,7 @@ def('cap.add', '자막 넣기', 'text:str 글; at:time 시작; dur:dur=2 길이;
 def('cap.set', '자막 고치기', 'item!:item 자막; text:str 글; from:time 시작; to:time 끝', (cx, p) => { const e = cx.item(p.item), a = cx.time(p.from, e.abs), b = cx.time(p.to, e.end); cx.edit('자막 고치기', S => { const z = layout(S, true).by.get(e.it.id); if (has(p.text) || p.text === '') z.it.p.t = p.text; if (a !== e.abs || b !== e.end) { z.it.dur = Math.max(S.fd, b - a); z.arr.splice(z.arr.indexOf(z.it), 1); Q.attach(S, z.it, a, 0); } }, { merge: p.live ? 'cap:' + e.it.id : null }); }, O);
 def('cap.style', '자막 모양', `p!:json 값: ${TKEYS}. 모든 자막에 쓴다`, (cx, p) => { const S = cx.S; cx.put('자막 모양', { ...S, cap: { ...S.cap, ...p.p } }); }, O);
 def('cap.clear', '자막 모두 지우기', '', cx => { const ids = caps(cx).map(e => e.it.id); if (!ids.length) throw err('자막이 없습니다.'); cx.edit('자막 모두 지우기', S => Q.remove(S, ids)); }, O);
-def('cap.titles', '자막을 타이틀로 바꾸기', '', cx => { const E = caps(cx); if (!E.length) throw err('자막이 없습니다.'); cx.edit('자막을 타이틀로', S => { Q.remove(S, E.map(e => e.it.id)); for (const e of E) Q.attach(S, { id: uid('t'), type: 'title', kind: 'sub', name: '자막 글', start: 0, dur: e.it.dur, p: { ...fit(CAPTION, S), ...S.cap, t: e.it.p.t } }, e.abs, Q.freeLane(S, e.abs, e.end, 1)); }); }, O);
+def('cap.titles', '자막을 타이틀로 바꾸기', '', cx => { const E = caps(cx); if (!E.length) throw err('자막이 없습니다.'); cx.edit('자막을 타이틀로', S => { Q.remove(S, E.map(e => e.it.id)); for (const e of E) Q.attach(S, { id: uid('t'), type: 'title', kind: 'sub', name: '자막 글', start: 0, dur: e.it.dur, p: { ...capLook(S), t: e.it.p.t } }, e.abs, Q.freeLane(S, e.abs, e.end, 1)); }); }, O);
 /** SRT나 VTT 글을 읽는다 */
 export function readSrt(text) { const T = s => { const m = /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(s); return m ? flick((+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + +('.' + m[4])) : null; }, out = []; for (const b of String(text).replace(/\r/g, '').replace(/^\ufeff/, '').split(/\n\s*\n/)) { const L = b.split('\n'), i = L.findIndex(l => l.includes('-->')); if (i < 0) continue; const [x, y] = L[i].split('-->'), a = T(x), z = T(y); if (a != null && z != null) out.push({ a, b: z, t: L.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '').trim() }); } return out; }
 def('cap.import', '자막 파일 가져오기', 'text!:str SRT나 VTT 글', (cx, p) => { const L = readSrt(p.text); if (!L.length) throw err('자막 파일에서 읽을 수 있는 글이 없습니다.'); const ids = cx.edit(`자막 ${L.length}개 가져오기`, S => putCaps(S, L)); return { items: ids.slice(0, 5), n: ids.length }; }, O);

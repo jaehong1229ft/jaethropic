@@ -1,6 +1,6 @@
 // 타임라인 편집 명령: 넣기, 자르기, 지우기, 다듬기, 옮기기, 묶기, 속도, 마커
 
-import { def, err, has, list, uid, lim, inner, without, SEC, flick, snapF, floorF, layout, edit, seqDur, durOf } from './core.js';
+import { def, err, has, list, uid, lim, inner, without, SEC, flick, snapF, floorF, layout, edit, seqDur, durOf, lookOf } from './core.js';
 import * as Q from '../model/seq.js';
 import * as V from '../model/speed.js';
 import { fresh, walk, gap, hasVideo, hasAudio, contains } from '../model/doc.js';
@@ -89,7 +89,7 @@ def('edit.detach', '오디오 분리', 'items:items 클립들', (cx, p) => { con
 /* ---------- 복사와 붙이기 ---------- */
 const refit = (it, fd) => { walk([it], x => { if (x.dur) x.dur = Math.max(fd, snapF(x.dur, fd)); for (const k of ['tin', 'tout']) if (x[k]) x[k].dur = Math.max(2, Math.round(x[k].dur / fd / 2) * 2) * fd; }); return it; };
 export function grab(cx, E) { const ids = new Set(E.map(e => e.it.id)), t0 = Math.min(...E.map(e => e.abs)); return { items: E.filter(e => !(e.owner && ids.has(e.owner.id)) && !(e.story && ids.has(e.story.id))).sort((a, b) => a.abs - b.abs).map(e => ({ it: structuredClone(e.it), off: e.abs - t0, lane: e.lane, prim: !e.owner })), fd: cx.S.fd }; }
-def('edit.copy', '복사', 'items:items 클립들', (cx, p) => { const r = !p.items && cx.sel.range; let E; if (r) { const [T] = edit(cx.S, S => { Q.cutOut(S, r[1], Infinity); Q.cutOut(S, 0, r[0]); }); E = layout(T).all.filter(e => !e.owner); } else E = cx.items(p, { gaps: true, near: false }); cx.app.clipboard = grab(cx, E); }, { ...O, ai: false });
+def('edit.copy', '복사', 'items:items 클립들', (cx, p) => { const r = !p.items && cx.sel.range; let E; if (r) { const [T] = edit(cx.S, S => { Q.cutOut(S, r[1], Infinity); Q.cutOut(S, 0, r[0]); }); E = layout(T).all.filter(e => !e.owner); } else E = cx.items(p, { gaps: true, near: false }); cx.app.clipboard = grab(cx, E); const one = E.find(e => !['gap', 'story', 'cap'].includes(e.it.type)); if (one) cx.app.looks = lookOf(one.it); }, { ...O, ai: false });
 def('edit.cut', '잘라내기', '', async cx => { await cx.app.run('edit.copy', {}, { by: cx.by }); await cx.app.run('edit.delete', {}, { by: cx.by }); }, { ...O, ai: false });
 def('edit.paste', '붙이기', 'at:time 자리; connect:bool=false 연결된 클립으로', (cx, p) => {
   const B = cx.app.clipboard; if (!B?.items?.length) throw err('복사해 둔 클립이 없습니다.'); for (const { it } of B.items) { let bad = false; walk([it], x => { if (x.comp && (x.comp === cx.S.id || contains(cx.lib, x.comp, cx.S.id))) bad = true; if ((x.comp && !cx.lib.clips[x.comp]) || (x.media && !cx.lib.media[x.media])) throw err('복사한 클립의 원본이 이 보관함에 없습니다.'); }); if (bad) throw err('컴파운드 클립을 자기 안에 붙일 수 없습니다.'); }

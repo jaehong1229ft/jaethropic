@@ -37,7 +37,7 @@
 node --test tests/engine.test.mjs tests/ai.test.cjs
 ```
 
-화면은 리눅스에서 `xvfb-run -a`와 `LANG=C.UTF-8`로 돌린다. 셋을 따로 띄우면 동시에 돌려도 된다.
+화면은 리눅스에서 `xvfb-run -n <서로 다른 번호>`와 `LANG=C.UTF-8`로 돌린다. 여럿을 동시에 돌릴 때 `-a`를 쓰거나 같은 순간에 켜면 가끔 켜지다 멈춘다. 번호를 따로 주고 2초씩 띄운다.
 
 ```bash
 GARAK_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tests/app.test.cjs tests/audio.test.cjs tests/chat.test.cjs
@@ -56,6 +56,8 @@ GARAK_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tes
 git archive --prefix=garak/ -o garak.zip HEAD:garak
 ```
 
+사용 안내 페이지: https://claude.ai/artifact/5Y2x4UrGyB4w7cU6hZAFQ7 (slug `24b9d014-a795-4696-a859-d96ebc2a155c`, 소유자만 열 수 있다). 새로 만들지 말고 이것을 고친다. 기능, 단축키, 시험 결과가 바뀌면 함께 고친다.
+
 로고와 큰 파일이 빠져 있어도 된다. 로고는 `~/Library/Application Support/Garak/logos`에 간직한 것을 쓰고, 없으면 사진 앱 겹에 넣어 둔 것을 가져온다. 큰 파일은 `~/Library/Caches/Garak/vendor`에 간직한다.
 
 ## 정해진 디자인
@@ -66,6 +68,8 @@ git archive --prefix=garak/ -o garak.zip HEAD:garak
 ## 걸리기 쉬운 곳
 
 - 한글 입력, 끌기, 초점에서 걸리는 곳은 겹과 같다. `gyeop/CLAUDE.md`의 "걸리기 쉬운 곳"을 함께 읽는다. `hangul.js`, `dom.js`, `main/ai/`는 겹에서 온 것이라 한쪽에서 버그를 고치면 다른 쪽도 본다.
+- 이름을 그 자리에서 고치는 칸(`inline()`)은 옛 이름을 넣고 고른 채로 열지 않는다. 맥을 켠 뒤 처음 치는 한글의 첫 글자를 입력기가 놓친다. 비워 두고 옛 이름을 비쳐 보이기만 한다.
+- `frame`을 듣는 화면은 프로젝트가 닫힌 사이에도 불린다. `app.P`가 있는지 먼저 본다.
 - 이어지는 변화(손잡이, 막대)는 `app.slide()`로 실행한다. `app.run()`을 쓰면 한 번 끌 때 기록이 둘 남는다.
 - 단추 자리를 옮길 때 `#tools`는 창이 아니라 자기 폭에 따라 줄어든다(`container-type`).
 - EQ 띠 번호는 1부터 센다. AI에게도 그렇게 알려 준다.

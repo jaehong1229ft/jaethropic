@@ -15,25 +15,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # xcode-27 실행기는 macOS 27이다. intel이 없는 것은 애플 칩이다.
-        # 인텔 실행기에는 그래픽 장치가 없어서 그림 그리는 방식을 바꿔 준다(angle). 실제 인텔 맥에서는 필요 없다
+        # 모두 애플 칩이고, xcode-27 실행기는 macOS 27이다.
+        # 인텔 실행기는 그래픽 장치가 크롬의 기준에 못 미쳐 앱이 켜지지 않는다. 대신 인텔용 앱을 애플 칩에서 로제타로 돌린다
         include:
-          - { os: macos-15-intel, angle: gl }
-          - { os: macos-26-intel, angle: swiftshader }
+          - { os: macos-15 }
+          - { os: macos-26 }
           - { os: xcode-27 }
+          - { os: macos-15, chip: x86_64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
       GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop
       GYEOP_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
-      GYEOP_ANGLE: ${{ matrix.angle }}
+      GYEOP_ARCH: ${{ matrix.chip || 'arm64' }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
         run: |
           set -o pipefail; mkdir -p /tmp/pw /tmp/shots
-          { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; } 2>&1 | tee /tmp/install.log
+          if [ "$GYEOP_ARCH" = x86_64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
+          { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; file -b "$GYEOP_APP"; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
         run: |

@@ -5,7 +5,6 @@ const path = require('node:path'), { pathToFileURL } = require('node:url');
 const root = path.join(__dirname, '..');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
-if (process.env.GYEOP_ANGLE) app.commandLine.appendSwitch('use-angle', process.env.GYEOP_ANGLE);
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 const only = process.argv.slice(2).find(a => !a.startsWith('-') && !a.endsWith('.cjs')) || '';
 app.whenReady().then(async () => {

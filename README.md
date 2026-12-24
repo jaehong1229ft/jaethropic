@@ -41,6 +41,20 @@ node --test shogi/tests/rules.test.js shogi/tests/clawd.test.js
 
 날씨를 모를 때 쓰는 기온은 서울의 월별 낮 기온을 어림한 값이며 공식 평년값과 대조하지 않았습니다.
 
+## 겹(사진 편집 맥 앱)
+
+`gyeop/` 폴더에 레이어로 사진을 고치는 맥 앱이 있습니다. Claude나 GPT와 대화하면서 같은 문서를 함께 고칩니다. 혼자 쓰려고 새로 만든 앱이며 Adobe, Anthropic, OpenAI와 관계가 없습니다.
+
+macOS 13 이상에서 저장소를 받은 뒤 아래 한 줄을 실행하면 공식 Electron을 받아 그 맥에서 앱을 조립합니다.
+
+```bash
+bash gyeop/install.sh
+```
+
+- 두 회사의 로고는 상표라서 저장소에 넣지 않았습니다. 없으면 단추에 C와 G가 나옵니다.
+- AI 기능에는 Claude Code나 Codex 로그인, 또는 API 키가 필요하고 요금은 각자의 계정에서 나갑니다.
+- 고치는 방법과 시험은 `gyeop/CLAUDE.md`, 쓴 공개 부품의 조건은 `gyeop/LICENSES.md`에 있습니다.
+
 ## 라이선스
 
 MIT License

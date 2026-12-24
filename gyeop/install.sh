@@ -23,6 +23,7 @@ OS="$(sw_vers -productVersion)"
 [ "${OS%%.*}" -ge 13 ] || die "macOS 13 이상이 필요합니다. 지금은 ${OS}입니다."
 ARCH="$(uname -m)"
 [ "$(sysctl -in sysctl.proc_translated 2>/dev/null || true)" = 1 ] && ARCH=arm64      # 로제타로 연 터미널이어도 애플 칩용을 받는다
+ARCH="${GYEOP_ARCH:-${ARCH}}"                                                          # 시험할 때만 쓴다
 case "${ARCH}" in arm64) SUM="${SUM_arm64}";; x86_64) ARCH=x64; SUM="${SUM_x64}";; *) die "모르는 칩입니다: ${ARCH}";; esac
 for f in app/index.html main/main.js package.json LICENSES.md assets/icon.icns; do [ -f "${HERE}/${f}" ] || die "'${f}' 파일이 없습니다. 압축을 끝까지 푼 폴더에서 실행하세요."; done
 if [ ! -f "${HERE}/app/vendor/PretendardVariable.woff2" ] || [ ! -f "${HERE}/app/vendor/vision/magic_touch.tflite" ]; then bash "${HERE}/tools/fetch.sh" || die "인터넷 연결을 확인하고 다시 실행하세요."; fi

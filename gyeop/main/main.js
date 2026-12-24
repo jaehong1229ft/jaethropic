@@ -8,7 +8,7 @@ const { execFile } = require('node:child_process'), { randomUUID } = require('no
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', TEST = process.env.GYEOP_TEST === '1';
 app.setName('겹');
 if (process.env.GYEOP_DATA) app.setPath('userData', process.env.GYEOP_DATA); else app.setPath('userData', path.join(app.getPath('appData'), 'Gyeop'));
-if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); if (process.env.GYEOP_ANGLE) app.commandLine.appendSwitch('use-angle', process.env.GYEOP_ANGLE); }
+if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 

@@ -33,7 +33,7 @@ function install({ getWin, DATA, MAC, TEST }) {
   const close = who => { drop(who); const b = live[who]; delete live[who]; b?.back.close(); };
   async function open(who, cfg) {
     close(who); await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    const { mode, model, effort, system, tools } = cfg, key = mode === 'api' ? await keys.get(who) : null; if (mode === 'api' && !key) throw Object.assign(new Error('API 키가 없습니다.'), { code: 'login' });
+    const { mode, model, effort, system, tools } = cfg, key = mode === 'api' ? await keys.get(who) : null; if (mode === 'api' && !key) throw Object.assign(new Error(await keys.hint(who) ? "저장해 둔 키를 열지 못했습니다. 다시 보내서 맥이 암호를 물으면 맥 로그인 암호를 넣고 '항상 허용'을 누르세요. 그래도 안 되면 AI 연결 설정에서 키를 지우고 다시 넣으세요." : 'API 키가 없습니다.'), { code: 'login' });
     const host = { emit: ev => live[who]?.back === back && send(who, ev), tool: (name, input, signal, id, each) => tool(who, name, input, signal, id, each), confirm: (text, signal) => ask(who, { type: 'confirm', text }, signal).catch(() => false), look: async () => (await tool(who, 'use_screen', { actions: [{ type: 'screenshot' }] }, null, null, true)).steps?.[0]?.image || GRAY };
     const back = new BACK[who][mode]({ host, dir, server, key, model: model || undefined, effort: effort || undefined, system: String(system), tools, base: TEST ? process.env[who === 'claude' ? 'GARAK_CLAUDE_URL' : 'GARAK_OPENAI_URL'] : undefined });
     live[who] = { back, tools, sig: createHash('sha1').update(JSON.stringify([mode, model, effort])).digest('hex') };

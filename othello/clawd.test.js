@@ -25,7 +25,9 @@ assert.equal(C.look(d, { temp: 31, sky: 'clear' }).prop, 'fan');
 assert.equal(C.look(d, { temp: -3, sky: 'snow' }).wear, 'scarf');
 assert.equal(C.look(d, { temp: -3, sky: 'snow' }).air, 'snow');
 assert(C.look(d, { temp: 31, sky: 'rain' }).umbrella);
-assert.equal(C.look(d, { temp: 31, sky: 'clear' }).cup, 'ice');
+// 마실 것: Clawd와 내 잔이 함께 쓰는 값
+for (const [m, temp, sky, id] of [[4, 31, 'clear', 'coffee'], [4, 31, 'rain', 'coffee'], [4, -3, 'snow', 'cocoa'], [1, 12, 'clear', 'cocoa'], [10, 5, 'rain', 'cocoa'], [10, 15, 'snow', 'cocoa'], [7, 22, 'rain', 'yuja'], [4, 15, 'clear', 'green'], [7, 24, 'cloud', 'lemon'], [10, 15, 'clear', 'latte']]) assert.equal(C.look(C.noon(2027, m, 10), { temp, sky }).cup, id, `${m}월 ${temp}도 ${sky}`);
+for (const [id, k] of Object.entries(C.DRINK)) { const look = { ...C.look(d, null), cup: id }, s = C.mine(id) + C.front(look) + C.back(look); assert(!/undefined|NaN/.test(s), id); assert(/[가-힣]/.test(k.name)); }
 assert.equal(C.look(C.noon(2026, 12, 22), null).feel, 'cold');
 
 // 해 뜨고 지는 시각: 고도가 -0.833도인 순간. 서울 2026-12-22 일출 07:43, 일몰 17:17

@@ -7,7 +7,7 @@ var Clawd = (() => {
   const COLOR = {
     c: '#da7758', d: '#b85a3e', k: '#121214', g: '#55555d', m: '#9b9ba4', l: '#d9d9df', w: '#ffffff',
     r: '#d8402f', R: '#98271c', q: '#5e2723', p: '#f5a3b7', y: '#f4c542', o: '#ee8427', n: '#8b5a32', N: '#54371f',
-    t: '#e6c48c', e: '#4d9a55', b: '#66b6e8', B: '#2b57a8',
+    t: '#e6c48c', M: '#f3dfd0', V: '#a3b05c', e: '#4d9a55', b: '#66b6e8', B: '#2b57a8',
   };
   const px = s => !s ? '' : s.split('|').map(p => {
     const [c, x, y, w, h] = p.trim().split(' ');
@@ -83,15 +83,24 @@ var Clawd = (() => {
   };
   // 접어서 벽에 기대 둔 우산
   const UMBRELLA = 'n 70 9 4 2|n 73 11 1 3|n 70 11 2 5|k 68 16 6 5|k 67 21 7 17|g 69 16 1 22|g 72 21 1 17|m 70 38 1 6';
-  // 평소에는 식탁 위에 놓인 잔
-  const MUG = {
-    tea: 'w 10 36 8 8|l 10 42 8 2|N 11 36 6 1|w 8 37 2 1|w 7 38 1 3|w 8 41 2 1',
-    ice: 'l 10 34 8 10|N 11 36 6 7|t 12 36 2 2|t 14 39 2 2|r 15 29 1 7',
+  // 마실 것. 계절과 날씨로 하나를 골라 Clawd의 잔과 내 잔(mine)에 똑같이 담습니다.
+  // pix = Clawd의 잔에 담긴 픽셀 색, top = 위에 띄운 것의 픽셀 색, liq와 edge = 내 잔에 담긴 색
+  const DRINK = {
+    cocoa: { name: '코코아', pix: 'N', top: 'M', liq: '#5b3524', edge: '#7d4c34', slurp: '후루룩', after: '따뜻하다' },
+    yuja: { name: '유자차', pix: 'y', top: 'o', liq: '#e2a83c', edge: '#f0c468', slurp: '후루룩', after: '따뜻하다' },
+    green: { name: '녹차', pix: 'V', liq: '#a3b05c', edge: '#c0ca82', slurp: '호로록', after: '향 좋다' },
+    latte: { name: '카페라테', pix: 'n', top: 't', liq: '#b98658', edge: '#d3a77c', slurp: '호로록', after: '고소하다' },
+    lemon: { name: '레모네이드', cold: true, pix: 'y', liq: '#ecd772', edge: '#f7eaa6', slurp: '쪼로록', after: '새콤하다' },
+    coffee: { name: '아이스커피', cold: true, pix: 'N', liq: '#40281b', edge: '#6b4630', slurp: '쪼로록', after: '시원하다' },
   };
-  const CUP = {
-    tea: 'd 20 37 6 3|d 38 37 6 3|w 26 33 11 8|l 26 39 11 2|N 27 33 9 1|w 37 34 3 1|w 39 35 1 3|w 37 38 3 1',
-    ice: 'd 20 37 7 3|d 37 37 7 3|r 33 27 1 5|l 27 31 10 11|N 28 33 8 7|t 29 33 2 2|t 33 34 2 2|n 30 37 2 2',
-  };
+  const drink = (feel, sky, season) => feel === 'hot' ? 'coffee' : feel === 'cold' || sky === 'snow' ? 'cocoa' : sky === 'rain' ? 'yuja' : { spring: 'green', summer: 'lemon', autumn: 'latte', winter: 'cocoa' }[season];
+  // 평소에는 식탁 위에 놓인 Clawd의 잔
+  const mug = d => d.cold
+    ? `l 10 34 8 10|${d.pix} 11 36 6 7|t 12 36 2 2|t 14 39 2 2|r 15 29 1 7`
+    : `w 10 36 8 8|l 10 42 8 2|${d.pix} 11 36 6 2${d.top === 'M' ? '|M 12 35 2 2|M 15 36 1 1' : d.top ? `|${d.top} 13 36 2 1` : ''}|w 8 37 2 1|w 7 38 1 3|w 8 41 2 1`;
+  const cup = d => d.cold
+    ? `d 20 37 7 3|d 37 37 7 3|r 33 27 1 5|l 27 31 10 11|${d.pix} 28 33 8 7|t 29 33 2 2|t 33 34 2 2|t 30 37 2 2`
+    : `d 20 37 6 3|d 38 37 6 3|w 26 33 11 8|l 26 39 11 2|${d.pix} 27 33 9 2${d.top === 'M' ? '|M 28 32 2 2|M 32 33 2 1' : d.top ? `|${d.top} 30 33 3 1` : ''}|w 37 34 3 1|w 39 35 1 3|w 37 38 3 1`;
 
   // hat·wear·left·right가 옷과 소품, air는 흩날리는 것, note는 Claude에게 알려 주는 지금 차림입니다.
   const OUTFITS = {
@@ -186,17 +195,18 @@ var Clawd = (() => {
     const feel = w ? (w.temp >= 27 ? 'hot' : w.temp <= 9 ? 'cold' : 'mild') : mean >= 25 ? 'hot' : mean <= 9 ? 'cold' : 'mild';
     const sky = w?.sky || '', alt = altitude(+date, w?.lat ?? 37.5, w?.lon ?? 127);
     const phase = alt > 5 ? 'day' : alt > -6 ? 'dusk' : 'night';
+    const season = month < 3 || month === 12 ? 'winter' : month < 6 ? 'spring' : month < 9 ? 'summer' : 'autumn', pour = drink(feel, sky, season);
     const extra = [
       feel === 'cold' && !o.wear && '목도리를 두름', feel === 'hot' && '부채질을 하는 중',
-      sky === 'rain' && '젖은 우산을 옆에 세워 둠', `가끔 ${feel === 'hot' ? '아이스커피' : '따뜻한 차'}를 마심`,
+      sky === 'rain' && '젖은 우산을 옆에 세워 둠', `사용자와 똑같이 ${DRINK[pour].name}를 한 잔씩 놓고 마심`,
     ].filter(Boolean);
     return {
       id, name: o.name, feel, sky, phase, moon: !!o.moon,
-      season: month < 3 || month === 12 ? 'winter' : month < 6 ? 'spring' : month < 9 ? 'summer' : 'autumn',
+      season,
       hat: o.hat || (feel === 'cold' ? 'beanie' : feel === 'hot' ? 'straw' : ''),
       wear: o.wear || (feel === 'cold' ? 'scarf' : ''),
       left: o.left || '', right: o.right || '', yard: o.yard || (sky === 'snow' ? 'snowman' : ''),
-      umbrella: sky === 'rain', prop: feel === 'hot' ? 'fan' : '', cup: feel === 'hot' ? 'ice' : 'tea',
+      umbrella: sky === 'rain', prop: feel === 'hot' ? 'fan' : '', cup: pour,
       air: sky === 'rain' || sky === 'snow' ? sky : o.air || '',
       note: [o.note, ...extra].join(', '),
     };
@@ -209,14 +219,31 @@ var Clawd = (() => {
 <g class="hop">${px('c 22 40 2 4|c 26 40 2 4|c 36 40 2 4|c 40 40 2 4')}
 <g class="bob">${g('armL', 'c 16 32 4 4')}${g('armR', 'c 44 32 4 4')}${px('c 20 24 24 16')}
 <g class="face"></g>${px(WEAR[k.wear])}${px(HAT[k.hat])}${g('prop ' + k.prop, PROP[k.prop])}${k.feel === 'hot' ? g('sweat', 'b 21 25 1 1|b 20 26 3 2') : ''}
-<g class="cup">${px(CUP[k.cup])}</g></g></g>`);
+<g class="cup">${px(cup(DRINK[k.cup]))}</g></g></g>`);
   // 식탁 위: 음식·책·잔, 그리고 Clawd가 놓는 돌
   const shade = (x, w) => `<rect fill="#000" opacity=".42" x="${x}" y="43.4" width="${w}" height="1.6"/>`;
-  const front = k => box(`<g class="near">${k.right ? shade(47, 18) : ''}${px(RIGHT[k.right])}</g><g class="mug">${shade(8, 11)}${px(MUG[k.cup])}</g><g class="stone"></g>`);
+  const front = k => box(`<g class="near">${k.right ? shade(47, 18) : ''}${px(RIGHT[k.right])}</g><g class="mug">${shade(8, 11)}${px(mug(DRINK[k.cup]))}</g><g class="stone"></g>`);
+  // 내 쪽 식탁에 놓인 잔. 판, 주사위처럼 위에서 내려다본 무광 물건으로 그립니다. 마시면 .in이 작아지며 바닥 쪽으로 내려갑니다.
+  const TOPS = {
+    cocoa: '<g fill="#f6ebe1" stroke="#d9c3b2" stroke-width=".8"><rect x="31" y="27" width="11" height="10" rx="3.4" transform="rotate(-14 36 32)"/><rect x="46" y="31" width="11" height="10" rx="3.4" transform="rotate(22 51 36)"/><rect x="36" y="40" width="10" height="9" rx="3.2" transform="rotate(8 41 44)"/></g>',
+    yuja: '<g fill="none" stroke-linecap="round" stroke-width="3.4"><path d="M31 32q8-6 14 0" stroke="#f6d47a"/><path d="M44 44q8 1 12-6" stroke="#c9821f"/><path d="M33 43q3 4 7 3" stroke="#f6d47a"/></g>',
+    green: '', latte: '<path d="M44 49C33 41 31 35 35.5 31.5C39 29 43 31 44 34.5C45 31 49 29 52.5 31.5C57 35 55 41 44 49z" fill="#f3e6d6"/>',
+    lemon: '<circle cx="38" cy="40" r="9.4" fill="#f7e27a" stroke="#e3b92e" stroke-width="2"/><path d="M38 32v16M31 36l14 8M45 36l-14 8" stroke="#fff7cf" stroke-width="1.3"/>', coffee: '',
+  };
+  const ICE = '<g fill="#fff" fill-opacity=".34" stroke="#fff" stroke-opacity=".55"><rect x="43" y="26" width="13" height="12" rx="3" transform="rotate(16 49 32)"/><rect x="28" y="30" width="12" height="11" rx="3" transform="rotate(-20 34 35)"/><rect x="41" y="41" width="12" height="11" rx="3" transform="rotate(-8 47 46)"/></g>';
+  const mine = id => {
+    const d = DRINK[id], cold = d.cold, wet = `<g class="in"><ellipse cx="44" cy="38" rx="26" ry="21.4" fill="${d.edge}"/><ellipse cx="44" cy="38.6" rx="24.4" ry="19.8" fill="${d.liq}"/><g class="tops">${id === 'lemon' ? ICE + TOPS.lemon : cold ? ICE : TOPS[id]}</g></g>`;
+    return `<svg viewBox="0 0 92 88" aria-hidden="true"><defs><linearGradient id="mug"><stop stop-color="#d7d5d1"/><stop offset=".45" stop-color="#f1f0ed"/><stop offset="1" stop-color="#bcb9b4"/></linearGradient><linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9a6a1"/><stop offset="1" stop-color="#e2e0dc"/></linearGradient><clipPath id="well"><ellipse cx="44" cy="38" rx="26.4" ry="21.8"/></clipPath></defs>
+<ellipse cx="50" cy="${cold ? 66 : 64}" rx="33" ry="19" fill="#000" opacity=".34" style="filter:blur(4px)"/>
+${cold ? `<path d="M13.5 38V55C15 71 29 78 44 78S73 71 74.5 55V38z" fill="${d.liq}" opacity=".62"/><path d="M13.5 38V55C15 71 29 78 44 78S73 71 74.5 55V38" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/><path d="M20 52C22 62 27 67 34 70" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/>`
+    : `<path d="M71 40C88 37 91 47 87 55C83 63 73 64 67 61" fill="none" stroke="#b5b2ad" stroke-width="8" stroke-linecap="round"/><path d="M71 38.5C88 35.5 90 45 86 53C82 60 73 61 67 58.5" fill="none" stroke="#efeeeb" stroke-width="6" stroke-linecap="round"/><path d="M13 38C13 60 18 76 44 76S75 60 75 38z" fill="url(#mug)"/>`}
+<ellipse cx="44" cy="38" rx="31" ry="25.6" fill="${cold ? 'rgb(255 255 255/.34)' : '#fbfaf8'}"/><ellipse cx="44" cy="38" rx="26.4" ry="21.8" fill="${cold ? 'rgb(28 28 30/.5)' : 'url(#deep)'}"/><g clip-path="url(#well)">${wet}</g>
+${cold ? '<ellipse cx="44" cy="38" rx="31" ry="25.6" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.2"/><path d="M50 41L68 9" stroke="#0f0f11" stroke-width="5.4" stroke-linecap="round"/><path d="M49.5 39.5L66.5 9.3" stroke="#4b4b50" stroke-width="1.3" stroke-linecap="round"/>' : '<g class="steam" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M36 30q-6-7 0-13t0-13"/><path d="M52 27q-6-7 0-13t0-11"/></g>'}</svg>`;
+  };
   const yard = k => px(YARD[k.yard]);
   const face = f => { const [eyes, rest] = FACES[f] || FACES.calm; return `<g class="eyes">${px(eyes)}</g>${px(rest)}`; };
   const stone = side => px(side === 'koma' ? 'k 10 16 10 6|k 11 22 8 2|k 13 24 4 2|w 13 18 4 3' : side === 1 ? 'k 12 17 6 8|k 11 18 8 6|g 13 18 3 1' : 'm 12 16 6 10|m 10 18 10 6|w 12 17 6 8|w 11 18 8 6');
 
-  return { today, look, back, front, yard, face, stone, altitude, boknal, term, lunar, md, noon, OUTFITS, FACES: Object.keys(FACES), NORMAL };
+  return { today, look, back, front, mine, yard, face, stone, altitude, boknal, term, lunar, md, noon, OUTFITS, FACES: Object.keys(FACES), NORMAL, DRINK };
 })();
 if (typeof module !== 'undefined') module.exports = Clawd;

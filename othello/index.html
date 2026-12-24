@@ -105,6 +105,15 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #play{position:relative;padding-top:calc(var(--s)*8 + 2px)}
 #front{position:absolute;left:calc(var(--cx) - var(--s)*32);top:calc(var(--s)*-44);width:calc(var(--s)*64);height:calc(var(--s)*52);pointer-events:none;z-index:2}
 
+/* 내 잔: Clawd의 잔과 같은 음료. 자리는 seatCup()이 판 옆의 빈 식탁에서 찾고, 없으면 판 아래(.low)에 둡니다. */
+#mine{appearance:none;border:0;padding:0;background:none;position:absolute;width:80px;aspect-ratio:92/88;cursor:pointer;border-radius:16px;touch-action:manipulation}
+#mine svg{display:block;width:100%;height:100%;overflow:visible}
+#play.low{padding-bottom:88px}#play.low #mine{right:4px;bottom:0;left:auto;top:auto}
+#mine .in{transform-origin:44px 44px;transform:translateY(calc(var(--gone,0)*6px)) scale(calc(1 - var(--gone,0)*.4));transition:transform .7s ease-in-out .35s}
+#mine.dry .in>.tops,#mine.dry .steam{opacity:0}#mine.dry .in{transform:translateY(8px) scale(.3)}
+#mine .steam{opacity:.3}#mine .steam path{animation:steam 4.4s ease-in-out infinite}#mine .steam path+path{animation-delay:-2.1s}@keyframes steam{0%{transform:translateY(5px);opacity:0}45%{opacity:1}100%{transform:translateY(-5px);opacity:0}}
+#mine.up svg{animation:lift 1.5s cubic-bezier(.4,0,.3,1)}@keyframes lift{25%,65%{transform:translateY(-9px) rotate(-7deg)}}
+
 /* 판: 선을 새긴 젖빛 유리 한 장. 식탁에 놓인 것을 건너편에서 내려다보는 각도로 눕힙니다. */
 #tilt{width:min(100%,(100vh - var(--s)*44 - 156px)*1.3);min-width:min(100%,430px);margin:auto;container-type:inline-size}
 #lean{perspective:240cqw;perspective-origin:50% 100%;margin-top:-22.5cqw;pointer-events:none}
@@ -224,6 +233,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 }
 @media(min-width:900px) and (min-height:740px){:root{--s:5px}.koma{--s:4px}}
 @media(min-width:900px) and (max-width:1079px){#shob{width:min(100%,560px,max(400px,(100vh - 450px)*.95))}}
+@media(max-width:899px){#mine{width:62px}#play.low{padding-bottom:56px}#play.low #mine{bottom:-14px}}
 @media(max-width:599px){:root{--head:96px}claude-header{flex-wrap:wrap;align-content:center;gap:6px}h1{flex-basis:100%}.mode{flex:1}.mode label{flex:1 1 auto;padding:0 5px;min-height:40px}.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air i{top:var(--y)}}
 </style>
@@ -263,6 +273,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
       </div></div>
       <div id="pplay" class="pty"></div>
       <div id="tilt" class="oth"><div id="lean"><div id="board" role="group" aria-label="오셀로 판. 방향키로 칸을 옮기고 Enter로 둡니다."></div></div></div>
+      <button id="mine" type="button"></button>
     </div>
     <div id="side">
       <section id="pside" class="pty" aria-label="참가자와 진행"></section>
@@ -397,6 +408,7 @@ function dress() {
   $('who').innerHTML = Clawd.back(look);
   $('front').innerHTML = Clawd.front(look);
   $('yard').innerHTML = Clawd.yard(look);
+  pour();
   $('air').innerHTML = View.air(look.air);
   paint(base);
   const w = measured();
@@ -429,8 +441,36 @@ function act(cls, ms) {
   room.classList.add(cls);
   actT = setTimeout(() => room.classList.remove(cls), ms);
 }
+// 내 잔: 음료는 Clawd의 잔(look.cup)과 늘 같습니다. 누르면 한 모금 마시고 Clawd도 함께 마십니다. 네 모금이면 비고, 다시 누르면 채웁니다.
+let mine = '', sips = 0;
+function level() {
+  const b = $('mine'), d = Clawd.DRINK[mine];
+  b.style.setProperty('--gone', sips / 4); b.classList.toggle('dry', sips > 3);
+  b.setAttribute('aria-label', sips > 3 ? `빈 잔. 누르면 ${d.name}를 다시 채웁니다` : `내 ${d.name}. 누르면 Clawd와 함께 한 모금 마십니다`);
+  b.title = d.name;
+}
+function pour() { if (mine === look.cup) return; mine = look.cup; sips = 0; $('mine').innerHTML = Clawd.mine(mine); level(); }
+$('mine').onclick = () => {
+  const b = $('mine');
+  if (sips > 3) { sips = 0; level(); return emo('한 잔 더', 1800); }
+  sips++; b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); level();
+  if (!room.classList.contains('play') && !room.classList.contains('sip')) ACTS.sip('짠');
+};
+// 판을 가리지 않는 자리: 판 왼쪽, 오른쪽, 아래 순서로 찾습니다.
+function seatCup() {
+  const play = $('play'), b = $('mine'), P = play.getBoundingClientRect(), seen = q => [...document.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  const all = seen('#board,.ban,.yplate,.tboard,.dtray>*'), W = 80, H = 77;
+  if (!all.length) return;
+  const ban = { left: Math.min(...all.map(r => r.left)), right: Math.max(...all.map(r => r.right)), top: all[0].top, bottom: Math.max(...all.map(r => r.bottom)) };
+  const full = [ban, ...seen('.seat,.ytray,.dsheet,#side')], y = ban.bottom - H - 4;
+  const free = x => x >= 6 && x + W <= document.documentElement.clientWidth - 6 && full.every(r => x + W + 6 <= r.left || x >= r.right + 6 || y + H <= r.top || y >= r.bottom);
+  const x = [ban.left - W - 22, ban.right + 22, ban.left - W - 10, ban.right + 10].find(free);
+  play.classList.toggle('low', x === undefined);
+  b.style.left = x === undefined ? '' : `${x - P.left}px`; b.style.top = x === undefined ? '' : `${y - P.top}px`;
+}
+new ResizeObserver(seatCup).observe($('play')); addEventListener('resize', seatCup);
 const ACTS = {
-  sip() { act('sip', 3200); face('sip', 3200); emo(look.cup === 'ice' ? '쪼로록' : '후루룩', 2200); setTimeout(() => emo(look.cup === 'ice' ? '시원하다' : '따뜻하다', 1500), 3300); },
+  sip(first) { const d = Clawd.DRINK[look.cup]; act('sip', 3200); face('sip', 3200); emo(first || d.slurp, 2200); setTimeout(() => emo(d.after, 1500), 3300); },
   glance() { act('glance', 2400); },
   hum() { act('cheer', 900); emo('♪', 2000); },
   weather() {
@@ -748,7 +788,7 @@ function undo() {
 
 // 놀이를 오갑니다. 두던 판은 놀이마다 따로 남습니다. 여럿이 하는 놀이는 S와 G를 비워 두고 party.js에 맡깁니다.
 function show(game, d) {
-  cancel(); party?.leave(); clearTimeout(faceT);
+  cancel(); party?.leave(); clearTimeout(faceT); requestAnimationFrame(seatCup);
   C.game = game; for (const k in KEYS) room.classList.toggle('g-' + k, k === game);
   room.classList.toggle('koma', game === 'shogi'); room.classList.toggle('party', MANY.includes(game));
   document.querySelector(`[name=game][value=${game}]`).checked = true;

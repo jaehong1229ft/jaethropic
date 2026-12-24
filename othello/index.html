@@ -37,7 +37,7 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #win{--a:#b4bcc3;--b:#dde1e3;--s0:#dcd9d3;--s1:#c7c4be;--s2:#a7a49f;--s3:#8d8a86;--dk:#6b6864;--wd:#5c6771;--wl:#5c6771;--mt:#6f8769;--mt2:#5f7859;--t0:#b9a79c;--t1:#a8adb1;--t2:#c0c0bd;--t3:#d6d6d3;--b1:#a48f80;--b2:#c9bbae;--g1:#7f9a5f;--g2:#6c8850;--rf:#8fa36c;--leaf:#567a48;--hi:#7a9a5d;--trunk:#5b4a3d;--cl:rgb(255 255 255/.5);--u:calc(var(--s)*.42);
   position:absolute;inset:0;border:5px solid #151517;border-bottom:0;background:linear-gradient(var(--a),var(--b) 72%);overflow:hidden}
 #win.clear{--a:#86b4d3;--b:#e2edf2;--cl:rgb(255 255 255/.75)}
-#win.rain{--a:#727a83;--b:#a3aab0}#win.snow{--a:#a5adb6;--b:#dbdfe4}
+#win.rain{--a:#727a83;--b:#a3aab0}#win.snow{--a:#8b95a1;--b:#c3cad3}
 #win.spring{--leaf:#e3aebb;--hi:#f2cdd6}#win.autumn{--leaf:#b9692f;--hi:#d99a45}
 #win.dusk{--a:#6f7488;--b:#f0b184;--s0:#b3adae;--s1:#979195;--s2:#787379;--s3:#605c65;--dk:#45424b;--wd:#3d434f;--wl:#e3f0dc;--mt:#33433a;--mt2:#2a3831;--t0:#7c6a68;--t1:#6c6d78;--t2:#84828a;--t3:#9d9aa1;--b1:#6b5c58;--b2:#92827b;--g1:#5c7448;--g2:#4a613c;--rf:#6a7d54;--leaf:#33502f;--hi:#4c6b3c;--trunk:#3a302c;--cl:rgb(86 84 104/.55)}
 #win.dusk.spring{--leaf:#a5798a;--hi:#c596a3}#win.dusk.autumn{--leaf:#7f4826;--hi:#a56a35}
@@ -45,7 +45,7 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 #win.night{--a:#090d18;--b:#2b3450;--s0:#666777;--s1:#4f505f;--s2:#3b3c4b;--s3:#2d2e3b;--dk:#1d1e28;--wd:#1b2030;--wl:#ffe0a0;--mt:#0f1519;--mt2:#0b1013;--t0:#2f2d38;--t1:#292c3a;--t2:#333645;--t3:#3e4152;--b1:#2e2a31;--b2:#3f3a42;--g1:#1f2b22;--g2:#18221b;--rf:#29352a;--leaf:#16231a;--hi:#22331f;--trunk:#15120f;--cl:rgb(70 80 112/.28)}
 #win.night.spring{--leaf:#4c3a47;--hi:#6a5060}#win.night.autumn{--leaf:#3d2618;--hi:#573721}
 #win.night.cloud,#win.night.rain,#win.night.snow{--a:#141925;--b:#3a4050}
-#win.snow{--g1:#eef1f4;--g2:#e2e6eb;--rf:#eef1f4;--mt:#8d9a98;--mt2:#7f8d8a}#win.dusk.snow{--g1:#a9abb8;--g2:#9a9cab;--rf:#a9abb8;--mt:#555f63;--mt2:#4a5458}#win.night.snow{--g1:#596175;--g2:#4d5568;--rf:#596175;--mt:#252d38;--mt2:#1f2731}
+#win.snow{--cap:#fff;--g1:#f4f6f8;--g2:#e6eaef;--rf:#f4f6f8;--mt:#a3afb4;--mt2:#93a0a5}#win.dusk.snow{--cap:#dcd6e2;--g1:#c9c4d0;--g2:#b7b2c1;--rf:#c9c4d0;--mt:#6c7280;--mt2:#5f6674}#win.night.snow{--cap:#b4bfd8;--g1:#8d98b2;--g2:#7a859f;--rf:#8d98b2;--mt:#2f394b;--mt2:#283142}
 #view{position:absolute;bottom:0;left:calc(var(--tx) - var(--u)*74);width:calc(var(--u)*160);height:calc(var(--u)*110);overflow:visible}
 #view .s0{fill:var(--s0)}#view .s1{fill:var(--s1)}#view .s2{fill:var(--s2)}#view .s3{fill:var(--s3)}#view .dk{fill:var(--dk)}#view .wd{fill:var(--wd)}#view .wl{fill:var(--wl)}
 #view .t0{fill:var(--t0)}#view .t1{fill:var(--t1)}#view .t2{fill:var(--t2)}#view .t3{fill:var(--t3)}#view .b1{fill:var(--b1)}#view .b2{fill:var(--b2)}
@@ -56,15 +56,18 @@ h1{font-size:clamp(20px,2.6vw,25px);line-height:1.1;margin-right:auto}
 .dusk #view .crown,.night #view .crown{fill:url(#crownlight)}.dusk #view .gap,.night #view .gap{fill:#5b3315}.night #view .logo{fill:#7fe0e4}
 .dusk #view .halo,.night #view .halo{display:inline;fill:url(#halo)}.dusk #view .halo{opacity:.45}
 .dusk #view .lamp,.night #view .lamp{fill:#ffc266}.dusk #view .lamp.white,.night #view .lamp.white{fill:#fff}.dusk #view .lampglow,.night #view .lampglow{display:inline;fill:url(#halo)}
-#view .cap{fill:#fff;display:none}.snow #view .cap{display:inline}.dusk #view .cap{opacity:.75}.night #view .cap{opacity:.5}
+#view .cap{fill:var(--cap)}#view .rime{stroke:var(--cap);stroke-width:.9;fill:none}#win:not(.snow) .cap,#win:not(.snow) .rime{display:none}
 #yard{transform:translate(124px,72px) scale(.62)}
 #orb{position:absolute;left:9%;top:17%;width:26px;height:26px;border-radius:50%;display:none}
 #win.clear.day #orb{display:block;background:#fff;box-shadow:0 0 34px 14px rgb(255 255 255/.6)}
 #win.night #orb{display:block;box-shadow:inset -7px -2px 0 0 #f2efe4}#win.night.rain #orb,#win.night.snow #orb,#win.night.cloud #orb{display:none}
 #win.moon #orb{display:block;width:44px;height:44px;background:#f2efe4;box-shadow:0 0 40px 6px rgb(242 239 228/.35)}
 #air i{position:absolute;top:-6%;left:var(--x);width:5px;height:5px;animation:fall var(--t) linear var(--d) infinite}
-@keyframes fall{to{transform:translate(var(--m,16px),380px)}}
-#air .rain{width:1px;height:17px;background:rgb(255 255 255/.65);--m:-14px}#air .snow{background:#fff;border-radius:1px}#air .petal{background:#efc0cb}#air .leaf{background:#c98544}
+@keyframes fall{to{transform:translate(16px,380px)}}
+.fall{position:absolute;inset:0 -14px}.fall svg{position:absolute;left:0;top:calc(var(--h)*-1);width:100%;height:calc(100% + var(--h));fill:#fff;animation:pour var(--t) linear infinite}.fall.rain{transform:skewX(-7deg)}
+.fall.snow{animation:sway 7s ease-in-out infinite alternate}.fall.snow:nth-child(2){animation-duration:5.4s;animation-direction:alternate-reverse}.fall.snow:nth-child(3){animation-duration:4.3s}
+@keyframes pour{to{transform:translateY(var(--h))}}@keyframes sway{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
+#air .petal{background:#efc0cb}#air .leaf{background:#c98544}
 #win::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(50% - 2px),#151517 0 calc(50% + 2px),transparent 0)}
 .curtain{position:absolute;top:0;bottom:0;width:clamp(26px,8%,58px);background:repeating-linear-gradient(90deg,var(--linen) 0 4px,var(--fold) 9px,var(--linen) 15px);box-shadow:0 0 14px rgb(0 0 0/.25)}
 .curtain:first-of-type{left:-4px}.curtain.r{right:-4px}
@@ -222,7 +225,7 @@ dialog h2{font:700 21px/1.3 "Gowun Batang",serif;margin:0 0 6px}dialog p{margin:
 @media(min-width:900px) and (min-height:740px){:root{--s:5px}.koma{--s:4px}}
 @media(min-width:900px) and (max-width:1079px){#shob{width:min(100%,560px,max(400px,(100vh - 450px)*.95))}}
 @media(max-width:599px){:root{--head:96px}claude-header{flex-wrap:wrap;align-content:center;gap:6px}h1{flex-basis:100%}.mode{flex:1}.mode label{flex:1 1 auto;padding:0 5px;min-height:40px}.koma{--s:2.5px}.koma #table .cols{padding-inline:10px}#say{padding:8px 13px 10px;font-size:15px}#say p{line-height:1.45}#side{padding-top:26px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}#air i{top:var(--y)}}
 </style>
 </head>
 <body>
@@ -394,10 +397,7 @@ function dress() {
   $('who').innerHTML = Clawd.back(look);
   $('front').innerHTML = Clawd.front(look);
   $('yard').innerHTML = Clawd.yard(look);
-  $('air').innerHTML = look.air ? Array.from({ length: look.air === 'rain' ? 44 : 26 }, (_, i) => {
-    const t = look.air === 'rain' ? 0.8 + (i % 5) * 0.1 : 7 + (i * 7 % 5);
-    return `<i class="${look.air}" style="--x:${(i * 37 + 5) % 100}%;--t:${t}s;--d:-${(i * 1.7) % t}s"></i>`;
-  }).join('') : '';
+  $('air').innerHTML = View.air(look.air);
   paint(base);
   const w = measured();
   $('wx').textContent = C.mood ? '직접 고른 날씨' : w ? `${w.place} ${w.temp}° ${SKY[w.sky]}` : MAC ? '날씨 고르기' : C.place ? `${C.place} 날씨 새로 찾기` : '우리 동네 날씨 맞추기';

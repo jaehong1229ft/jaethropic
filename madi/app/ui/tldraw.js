@@ -37,7 +37,7 @@ export function arrange(S, lib, p, viewH) {
 
 /** 소리 부분과 그림 부분을 나눈다. y는 클립의 위쪽 */
 export function split(it, lib, p, y, h) {
-  const bar = p.names || it.type !== 'clip' ? HEAD : 4, ret = it.type === 'clip' && h > 34 && (it.ret || (p.retime && lib.media[it.media]?.kind !== 'image')) ? 13 : 0, y1 = y + bar + ret, room = h - bar - ret; if (it.type !== 'clip' || p.clipMode === 5 || room < 8) return { bar, ret, film: null, wave: null };
+  const bar = p.names || it.type !== 'clip' ? HEAD : 4, ret = it.type === 'clip' && h > 34 && (it.ret || (p.retime && lib.media[it.media]?.kind !== 'image')) ? 13 : 0, y1 = y + bar + ret, room = h - bar - ret; if (!['clip', 'gen'].includes(it.type) || p.clipMode === 5 || room < 8) return { bar, ret, film: null, wave: null };
   const V = hasVideo(it, lib), A = hasAudio(it, lib), k = !V ? 0 : !A ? 1 : FILM[p.clipMode], fh = Math.round(room * k); return { bar, ret, film: fh > 5 ? { y: y1, h: fh } : null, wave: A && room - fh > 5 ? { y: y1 + fh, h: room - fh } : null };
 }
 
@@ -73,7 +73,9 @@ function drawItem(v, q) {
 }
 /** 필름처럼 이어진 작은 화면들. 원본의 시각에 맞춰 놓으므로 앞을 잘라내도 그림이 흔들리지 않는다 */
 function drawFilm(v, q, f, x, W) {
-  const { g, lib, scan } = v, it = q.e.it, m = it.media && lib.media[it.media], c = it.comp && lib.clips[it.comp]; if (!m && !c) return; const vw = m ? m.video.w : c.w, vh = m ? m.video.h : c.h, tw = Math.max(18, Math.round(f.h * Math.min(2.4, Math.max(.4, vw / vh)))), px = v.z / SEC, TD = tw / px, H = f.h > 74 ? 120 : 60;
+  const { g, lib, scan } = v, it = q.e.it, m = it.media && lib.media[it.media], c = it.comp && lib.clips[it.comp];
+  if (it.type === 'gen') { const im = v.gen(it); if (im) { const tw = im.width * f.h / im.height, a = Math.max(0, Math.floor(-x / tw)); for (let X = x + a * tw; X < Math.min(x + W, v.w); X += tw) g.drawImage(im, X, f.y, tw + .5, f.h); } return; }
+  if (!m && !c) return; const vw = m ? m.video.w : c.w, vh = m ? m.video.h : c.h, tw = Math.max(18, Math.round(f.h * Math.min(2.4, Math.max(.4, vw / vh)))), px = v.z / SEC, TD = tw / px, H = f.h > 74 ? 120 : 60;
   const i0 = Math.floor((Math.max(0, -x) / px + it.start) / TD), i1 = Math.floor((Math.min(W, v.w - x) / px + it.start) / TD), Q = 2 ** Math.round(Math.log2(TD / SEC * 2)) / 2; let last = null; const D = m ? srcDur(it, lib) : Infinity;
   for (let i = i0; i <= i1; i++) {
     const X = x + (i * TD - it.start) * px; let t = i * TD; if (it.ret) t = toSrc(it, Math.max(0, t)); else if (t < 0) t = 0; if (D !== Infinity) t = Math.min(t, D - SEC / 30); let b;

@@ -45,10 +45,15 @@ export class Timeline {
 
   /* ---------- 그리기 ---------- */
   get A() { const S = this.app.S; if (!S) return null; const p = this.app.prefs, k = [p.clipH, p.clipMode, p.names, p.retime, this.H].join(); if (this._A && this._S === S && this._k === k && this._m === this.app.lib.media) return this._A; this._S = S; this._k = k; this._m = this.app.lib.media; return this._A = arrange(S, this.app.lib, p, this.H - RULER); }
-  view() { const app = this.app; return { w: this.W, h: this.H, X: this.X, T: this.T, y: this.y, z: this.z, S: app.S, A: this.A, lib: app.lib, prefs: app.prefs, scan: app.scan, sel: new Set(app.sel.items), hover: this.hover, dragging: this.drag?.ids, mark: app.sel.marker, comp: (c, t, hh) => this.comp(c, t, hh) }; }
+  view() { const app = this.app; return { w: this.W, h: this.H, X: this.X, T: this.T, y: this.y, z: this.z, S: app.S, A: this.A, lib: app.lib, prefs: app.prefs, scan: app.scan, sel: new Set(app.sel.items), hover: this.hover, dragging: this.drag?.ids, mark: app.sel.marker, comp: (c, t, hh) => this.comp(c, t, hh), gen: it => this.gen(it) }; }
   paint() { if (!this.app.doc) return; const S = this.app.S; if (S) { const A = this.A, room = Math.max(0, A.total - (this.H - RULER)); if (this.py && this.py[0] === S.id && this.py[1] !== A) this.y = A.prim.y - this.py[2]; if (room && (!this.py || this.py[0] !== S.id)) this.y = A.prim.y + A.prim.h + 24 - (this.H - RULER); this.y = clamp(this.y, 0, room); this.py = [S.id, A, A.prim.y - this.y]; this.x = clamp(this.x, 0, this.maxX()); } this.g1.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); drawBase({ ...this.view(), g: this.g1 }); const total = this.width(), i = this.bar.firstChild, w = this.W / total; this.bar.hidden = !S || w >= 1; i.style.width = Math.max(4, w * 100) + '%'; i.style.left = this.x / total * 100 + '%'; }
   paintTop() { if (!this.app.doc) return; this.g2.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const app = this.app; drawOver({ ...this.view(), g: this.g2, head: app.head, skim: app.skim, range: app.sel.range, edge: app.sel.edge, glow: app.glow, ...this.over }); if (app.glow?.size) { const now = performance.now(); for (const [id, m] of app.glow) if (now - m.t > GLOW) app.glow.delete(id); this.drawTop(); } }
   /** 컴파운드 클립의 작은 화면. 내용이 바뀌면 새로 그린다 */
+  /** 생성기(단색, 그라디언트…)의 작은 그림. 값이 같으면 다시 그리지 않는다 */
+  gen(it) {
+    let e = this.comps.get(it.p); if (e) return e.b; const S = this.app.S, dur = Math.max(it.dur, S.fd * 2); this.comps.set(it.p, e = { b: null });
+    this.app.scan.shot({ seq: { id: 'gen:' + it.id, name: '', w: S.w, h: S.h, fd: S.fd, dur, spine: [{ id: 'g', type: 'gen', kind: it.kind, name: '', start: 0, dur, p: it.p }] }, t: Math.floor(dur / 2 / S.fd) * S.fd, h: 60, w: Math.round(60 * S.w / S.h), bitmap: true }).then(r => { e.b = r.b; this.draw(); }, () => {}); return null;
+  }
   comp(c, t, hh) { let m = this.comps.get(c); if (!m) this.comps.set(c, m = new Map()); const q = Math.round(t / SEC), k = q + '|' + hh; if (m.has(k)) return m.get(k); m.set(k, null); this.app.scan.shot({ view: { kind: 'clip', id: c.id }, t: Math.min(q * SEC, Math.max(0, Q.layout(c).end - c.fd)), h: hh, w: Math.round(hh * c.w / c.h), bitmap: true }).then(r => { m.set(k, r.b); this.draw(); }, () => {}); return null; }
 
   /* ---------- 가리킨 것 찾기 ---------- */

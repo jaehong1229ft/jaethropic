@@ -77,4 +77,4 @@ jobs:
           base64 -i /tmp/w.jpg | tr -d '\n' | fold -w 3800 | awk '{ k = NR <= 10 ? "notice" : NR <= 20 ? "warning" : "error"; if (NR <= 30) printf "::%s title=창%03d::%s\n", k, NR, $0 }'
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'shots-${{ matrix.os }}', path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }
+        with: { name: "shots-${{ matrix.os }}-${{ matrix.chip || 'arm64' }}", path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }

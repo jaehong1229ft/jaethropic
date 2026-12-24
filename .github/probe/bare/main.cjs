@@ -1,3 +1,0 @@
-const { app, BrowserWindow, systemPreferences: P } = require('electron'), M = (process.env.BARE_MODE || '').split(','), off = (...K) => K.forEach(k => P.setUserDefault(k, 'boolean', false));
-if (M.includes('spell')) off('NSAutomaticSpellingCorrectionEnabled'); if (M.includes('predict')) off('NSAutomaticSpellingCorrectionEnabled', 'NSAutomaticInlinePredictionEnabled', 'NSAutomaticTextCompletionEnabled', 'NSAutomaticTextReplacementEnabled');
-app.whenReady().then(() => { const w = new BrowserWindow({ width: 760, height: 640, webPreferences: { sandbox: true, spellcheck: false } }); w.loadFile(__dirname + '/index.html', { hash: M.includes('attrs') ? 'attrs' : '' }); });

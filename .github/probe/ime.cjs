@@ -5,8 +5,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)), help = (...a) => { cons
 const KOR = 'com.apple.inputmethod.Korean.2SetKorean', ABC = 'com.apple.keylayout.ABC', KEY = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2' }, tap = s => help('keys', s.split(' ').flatMap(k => [k + '+', k + '-']).join(' ')), out = [];
 const LISTEN = () => { window.LOG = []; const say = s => LOG.push([Date.now(), s]), where = () => { const a = document.activeElement; return a?.matches?.('input,textarea') ? `[${a.value}|${a.selectionStart},${a.selectionEnd}]` : a?.tagName; }; for (const k of ['keydown', 'keyup', 'beforeinput', 'input', 'compositionstart', 'compositionend', 'focusin', 'focusout', 'pointerdown', 'selectionchange']) addEventListener(k, e => { if (k === 'keyup' && e.key !== 'F24') return; say(k.replace('composition', 'c-') + ':' + (e.key || e.data || '') + (e.isComposing ? '*' : '') + where()); }, true); addEventListener('focus', e => { if (e.target === window) say('창초점'); }); addEventListener('blur', e => { if (e.target === window) say('창초점잃음'); }); };
 let n = 0, D;
-/** 입력기가 처음 보는 앱: 식별자만 바꾼 사본 */
-function copy() { const id = `q${Date.now().toString(36)}${++n}`, to = `/tmp/${id}/Garak.app`; fs.mkdirSync(path.dirname(to)); execFileSync('/bin/cp', ['-Rc', '/Applications/Garak.app', to]); execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIdentifier', '-string', 'local.garak.' + id, to + '/Contents/Info.plist']); execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', to], { stdio: 'pipe' }); const exe = to + '/Contents/MacOS/Garak'; if (!INTEL) return exe; const sh = path.dirname(to) + '/run'; fs.writeFileSync(sh, `#!/bin/bash\nexec "${exe}" --disable-gpu "$@"\n`, { mode: 0o755 }); return sh; } // 깃허브의 인텔 맥에는 쓸 만한 그래픽 장치가 없다
+/** 깃허브의 인텔 맥에는 쓸 만한 그래픽 장치가 없어 소프트웨어로 그린다 */
+function wrap(to) { const exe = to + '/Contents/MacOS/Garak'; if (!INTEL) return exe; const sh = path.join(TMP, 'run'); fs.writeFileSync(sh, `#!/bin/bash\nexec "${exe}" --disable-gpu "$@"\n`, { mode: 0o755 }); return sh; }
 const js = (...a) => D.js(...a), front = async () => { await D.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0]?.focus(); }); await sleep(450); };
 const native = () => fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map(l => [+l.split(' ')[0], '§' + l.slice(l.indexOf(' ') + 1)]) : [];
 const nfc = s => String(s).normalize('NFC'), box = () => D.page.locator('.cbox textarea'), rows = [];
@@ -20,29 +20,28 @@ async function word(name, w, read) {
 /** 채팅을 연결된 것처럼 꾸민다. 진짜 키를 넣으면 사본마다 키체인이 암호를 묻는다 */
 const ready = () => js(() => { app.setPref('ai', { ...app.prefs.ai, mode: { claude: 'api', gpt: 'api' } }); for (const w of ['claude', 'gpt']) app.talks[w].link = { cli: { found: false }, key: '…6789' }; });
 const clean = async () => { tap('124'); await js(() => { const e = document.querySelector('.cbox textarea'); if (e) { e.select(); document.execCommand('delete'); } document.activeElement?.blur?.(); }); await sleep(900); };
-const COND = {
-  '그대로': async () => {},
-  '메뉴 막대를 바꾸지 않음': async () => { await D.app.evaluate(({ ipcMain }) => { ipcMain.removeAllListeners('menu'); }); },
-  '알림 글쇠 없음': async () => { await D.app.evaluate(({ ipcMain }) => { ipcMain.removeAllListeners('nudge'); }); },
-  '둘 다 없음': async () => { await D.app.evaluate(({ ipcMain }) => { ipcMain.removeAllListeners('menu'); ipcMain.removeAllListeners('nudge'); }); },
-};
-async function run(name) {
-  await COND[name](); await ready(); await js(() => app.chat('claude', true)); await sleep(500); await box().click(); await sleep(900); await word(name + ', 처음', '한글', () => box().inputValue()); await clean();
-  for (const ms of [0, 60, 120, 200, 350, 0, 120, 200]) { await box().click(); if (ms) await sleep(ms); await word(`${name}, 누르고 ${ms}ms`, '안녕', () => box().inputValue()); await clean(); }
-  // 사람처럼: 진짜 단축키로 채팅을 열고 바로 친다
-  for (const ms of [0, 250]) { await js(() => { app.closeChat(); document.activeElement?.blur?.(); }); await sleep(900); help('keys', '55+ 58+ 18+ 18- 58- 55-'); if (ms) await sleep(ms); await word(`${name}, 단축키로 열고 ${ms}ms`, '안녕', () => box().inputValue()); await clean(); }
-  // 이름 고치기: 두 번 누르고 바로 친다
-  for (const ms of [0, 200]) { await D.page.locator('.th .nm').first().dblclick(); if (ms) await sleep(ms); await word(`${name}, 이름 누르고 ${ms}ms`, '한글', () => js(() => document.activeElement.value)); tap('36'); await sleep(900); }
+const name1 = () => D.page.locator('.th .nm').first(), val = () => box().inputValue();
+/** 다시 알리는 신호를 일부러 늦춘다. 첫 글쇠는 누른 뒤 100ms쯤에 간다 */
+async function late() {
+  await ready(); await js(() => app.chat('claude', true)); await sleep(500); await box().click(); await sleep(900); await word('준비', '한글', val); await clean();
+  const lag = ms => D.app.evaluate(({ ipcMain, BrowserWindow }, ms) => { ipcMain.removeAllListeners('nudge'); ipcMain.on('nudge', () => setTimeout(() => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' }), ms)); }, ms);
+  for (let i = 0; i < 2; i++) for (const ms of [0, 50, 70, 80, 90, 100, 110, 120, 130, 150, 180, 220, 300]) { await lag(ms); await box().click(); await word(`신호를 ${ms}ms 늦춤`, '안녕', val); await clean(); }
+}
+/** 실패했던 시험의 차례 그대로 */
+async function same(i) {
+  tap('7'); await sleep(350); tap('7'); await sleep(350);
+  for (const w of ['한글', '안녕']) { await name1().dblclick(); await sleep(300); await word(`시험 차례 ${i}, 이름`, w, () => js(() => document.activeElement.value)); tap('36'); await sleep(300); }
+  await D.keys(); await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); const was = await js(() => [document.activeElement.tagName, app.talks.claude.ready, app.talks.claude.checking].join()); await box().click(); await word(`시험 차례 ${i}, 채팅(누르기 전 ${was})`, '안녕', val);
 }
 const finish = () => { const E = s => s.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A').slice(0, 3950), full = [...out.filter(o => !o[0]), ...out.filter(o => o[0])]; console.log(`::error title=요약::${E(rows.join('\n'))}`); full.slice(0, 18).forEach((o, i) => console.log(`::${i < 9 ? 'notice' : 'warning'} title=기록${i + 1}::${E(o[1] + '\n' + o[2])}`)); process.exit(0); };
 setTimeout(() => { rows.push('시간이 다 되어 끊음'); finish(); }, 520000).unref();
 (async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(T, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe' }); execFileSync('/usr/bin/clang', ['-fobjc-arc', '-dynamiclib', '-framework', 'AppKit', path.join(__dirname, 'spy.m'), '-o', SPY], { stdio: 'pipe' }); process.env.SPY_LOG = LOG; console.log(help('input', KOR)); await sleep(500);
-  for (const [i, name] of Object.keys(COND).entries()) {
+  for (const [i, f] of [late, same, same, same, same, same, same].entries()) {
     fs.writeFileSync(LOG, ''); D = await driver();
     try {
-      process.env.GARAK_APP = copy(); await D.launch(path.join(TMP, 'data' + i)); await D.app.evaluate((_, f) => { try { process.dlopen({ exports: {} }, f); } catch { /* 노드 모듈이 아니라는 오류는 괜찮다 */ } }, SPY); await js(async () => { const m = await import('/app/ui/dialogs.js'); await m.build(app, 'none', { name: '시험' }); }); await D.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await js(LISTEN); await sleep(300); await front(); await run(name);
-    } catch (e) { rows.push(`멈춤 ${name}: ${e.message}`.slice(0, 200)); console.log(rows.at(-1)); } await Promise.race([D.end().catch(() => {}), sleep(8000)]); await sleep(400);
+      process.env.GARAK_APP = wrap('/Applications/Garak.app'); await D.launch(path.join(TMP, 'data' + i)); await D.app.evaluate((_, f) => { try { process.dlopen({ exports: {} }, f); } catch { /* 노드 모듈이 아니라는 오류는 괜찮다 */ } }, SPY); await js(async () => { const m = await import('/app/ui/dialogs.js'); await m.build(app, 'none', { name: '시험' }); }); await D.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await js(LISTEN); await sleep(300); await front(); await f(i);
+    } catch (e) { rows.push(`멈춤 ${i}: ${e.message}`.slice(0, 200)); console.log(rows.at(-1)); } await Promise.race([D.end().catch(() => {}), sleep(8000)]); await sleep(900);
   }
   finish();
 })();

@@ -54,7 +54,8 @@ app.work = async (title, fn) => { const el = document.createElement('div'); el.c
 mountTyping(app); mountTop(app, $('top'), $('tools')); new Arrange(app, $('arrange')); mountLive(app, $('arrange')); mountBottom(app, $('bottom')); mountLibrary(app, $('library')); mountInspector(app, $('inspector')); mountLoops(app, $('side')); mountHome(app, $('home'));
 installTalks(app); app.hand = new Hand(app); mountChat(app, $('chat')); bindKeys(app); startAutosave(app);
 app.on('doc', () => closeWins()); app.on('shell', () => { if (app.atHome) closeWins(); }); let n = 0; app.on('working', d => { n = Math.max(0, n + d); document.body.classList.toggle('busy', n > 0); });
-const tick = () => { app.frame++; app.emit('frame'); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+const tick = () => { requestAnimationFrame(tick); app.frame++; app.emit('frame'); }; // 다음 차례를 먼저 잡는다. 한 번 오류가 나도 재생선과 미터가 굳지 않는다
+requestAnimationFrame(tick);
 
 /* ───────── 메뉴 막대 ───────── */
 if (bridge.menu) { let was = ''; const send = later(() => { const t = nativeTemplate(app), k = JSON.stringify(t); if (k !== was) { was = k; bridge.menu(t); } }); app.on('doc state sel prefs saved shell menu transport', send); addEventListener('focusin', send); addEventListener('focusout', send); bridge.onMenu?.(k => onNativeMenu(app, k)); send(); }

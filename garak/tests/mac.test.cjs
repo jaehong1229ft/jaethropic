@@ -37,7 +37,7 @@ test('파인더에서 켜도 Claude Code와 Codex를 찾는다', () => {
 
 test('소리 장치와 처리 속도', async () => {
   await fresh('band'); fact('소리 장치', await js(() => { const c = app.audio.ctx; return c ? [c.state, c.sampleRate, +(c.baseLatency * 1000).toFixed(1), +(c.outputLatency * 1000).toFixed(1)] : '아직 켜지 않음'; })); await front(); await code(49); await D.until(() => app.audio.playing && app.audio.beat > 1); fact('재생 중 장치', await js(() => { const c = app.audio.ctx; return [c.state, c.sampleRate, 'base ms ' + (c.baseLatency * 1000).toFixed(1), 'out ms ' + (c.outputLatency * 1000).toFixed(1)]; })); await code(49); assert.equal(await js(() => app.audio.playing), false, '스페이스로 멈춘다');
-  const f = path.join(TMP, '속도.wav'); await D.answer('save', [f]); const sec = await js(() => app.map.sec(app.P.tracks.flatMap(t => t.regions).reduce((a, r) => Math.max(a, r.b + (r.lp || r.len)), 0))), t = Date.now(); await js(() => app.dlg('export')); await sleep(300); await D.page.locator('.dlg .btn.pri').click(); await D.until(() => [...document.querySelectorAll('.toast')].some(t => /내보냈습니다/.test(t.textContent)), null, 90000); fact('곡 길이(초)와 WAV로 내보내는 데 걸린 시간(초)', [+sec.toFixed(1), +((Date.now() - t) / 1000).toFixed(1)]); assert.ok(fs.statSync(f).size > 1e5); await D.key('Escape');
+  const f = path.join(TMP, '속도.wav'); await D.answer('save', [f]); const sec = await js(() => app.map.sec(app.P.tracks.flatMap(t => t.regions).reduce((a, r) => Math.max(a, r.b + (r.lp || r.len)), 0))), t = Date.now(); await js(() => app.dlg('export')); await sleep(300); await D.page.locator('.dlg .btn.pri').click(); await D.until(() => [...document.querySelectorAll('.toast')].some(t => /내보냈습니다/.test(t.textContent)), null, 90000); fact('곡 길이(초)와 WAV로 내보내는 데 걸린 시간(초)', [+sec.toFixed(1), +((Date.now() - t) / 1000).toFixed(1)]); assert.ok(fs.statSync(path.join(TMP, '속도.mp3')).size > 1e5, '확장자를 형식에 맞춘다');
 });
 
 test('맥의 변환기로 여러 형식을 읽고 쓴다', async () => {
@@ -73,9 +73,11 @@ const korean = async t => { let on; try { on = help('input', 'com.apple.inputmet
 
 test('한글 입력기: 단축키, 트랙 이름, 채팅, 명령 찾기', async t => {
   if (!await korean(t)) return; await fresh(); await D.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await sleep(200); await front(); await type('7'); assert.equal(await js(() => app.prefs.bottom), 'mixer', '한글 상태의 X'); await type('7');
-  await D.page.locator('.th .nm', { hasText: '하나' }).dblclick(); await sleep(300); await type('한글'); await type(ENTER); await sleep(250); fact('트랙 이름', await names()); assert.deepEqual(await names(), ['한글']);
+  // 앱을 처음 켜고 치는 첫 한글이다. 어긋나면 입력기가 보낸 것을 차례대로 남겨 원인을 찾는다
+  await js(() => { window.said = []; for (const k of ['keydown', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend']) addEventListener(k, e => said.push([k.replace('composition', 'c-'), e.key || e.data || '', e.inputType || '', e.target.value ?? '', e.target.selectionStart ?? ''].join('/')), { capture: true, passive: true }); });
+  const got = []; for (let i = 0; i < 2; i++) { await D.page.locator('.th .nm').first().dblclick(); await sleep(300); await type(['한글', '안녕'][i]); await type(ENTER); await sleep(250); got.push((await names())[0]); } fact('트랙 이름', got); if (got[0] !== '한글') (await js(() => said.join(' '))).match(/.{1,400}/gs).slice(0, 6).forEach((x, i) => fact('입력기가 보낸 것 ' + i, x));
   await D.keys(); await D.key('Meta+Alt+Digit1'); await D.wait(900); await front(); const box = D.page.locator('.cbox textarea'), sent = [], want = ['안녕', '한글', '안녕하세요 한글을 적습니다']; await box.click();
-  for (const w of want) { const n = await js(() => app.talks.claude.items.length); await type(w); fact('채팅 칸', await box.inputValue()); await type(ENTER); await D.answered('claude', n); sent.push(await js(n => app.talks.claude.items[n].text, n)); assert.equal(await box.inputValue(), '', '채팅 칸에 남은 글자'); } fact('보낸 말', sent); assert.deepEqual(sent, want);
+  for (const w of want) { const n = await js(() => app.talks.claude.items.length); await type(w); fact('채팅 칸', await box.inputValue()); await type(ENTER); await D.answered('claude', n); sent.push(await js(n => app.talks.claude.items[n].text, n)); assert.equal(await box.inputValue(), '', '채팅 칸에 남은 글자'); } fact('보낸 말', sent); assert.deepEqual(sent, want); assert.deepEqual(got, ['한글', '안녕']);
   await js(() => { app.closeChat(); document.activeElement?.blur?.(); }); await code(35, CMD, SHIFT); await type('안녕'); assert.equal(await js(() => document.querySelector('.palq input')?.value), '안녕'); await type(ESC); if (await js(() => !!document.querySelector('.pal'))) await type(ESC);
 });
 
@@ -94,7 +96,7 @@ test('저장하고, 켜 둔 앱으로 파일을 연다', async () => {
 
 test('끝내기를 취소하면 계속 쓰고, 창을 닫아도 메뉴가 듣는다', async () => {
   await fresh(); await D.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '안 저장한 것' }); await front(); await hit('q', CMD); await sleep(600); assert.equal((await dialogs()).length, 1, '⌘Q 물음'); await code(53); await sleep(400); assert.equal((await dialogs()).length, 0); assert.ok((await names()).includes('안 저장한 것'));
-  await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await sleep(600); await D.page.locator('.dlgwrap button', { hasText: '저장하지 않음' }).click(); await sleep(1200); assert.equal(await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 0, '창이 닫히고 앱은 남는다');
+  await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await sleep(600); await D.page.locator('.dlgwrap button', { hasText: '저장 안 함' }).click(); await sleep(1200); assert.equal(await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 0, '창이 닫히고 앱은 남는다');
   const pid = await D.app.evaluate(() => process.pid), next = D.app.waitForEvent('window', { timeout: 20000 }); osa(`tell application "System Events" to tell (first process whose unix id is ${pid})`, 'set frontmost to true', 'click menu item "새 프로젝트…" of menu 1 of menu bar item "파일" of menu bar 1', 'end tell'); await D.attach(await next); await sleep(700); const d = await dialogs(); assert.equal(d.length, 1, JSON.stringify(d)); await D.key('Escape');
 });
 

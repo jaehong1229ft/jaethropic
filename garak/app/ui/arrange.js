@@ -10,6 +10,7 @@ import { chordName, parseChord, chordAt } from '../music/theory.js';
 import { regionMenu, trackMenu, openEditor } from './menus.js';
 import { maxLen } from '../commands.js';
 import { WHO } from '../ai/names.js';
+import { moved } from './hangul.js';
 
 export { SNAPS };
 export const TOOLS = [['pointer', '포인터', 'pointer', 'T'], ['pencil', '연필', 'pencil', 'P'], ['eraser', '지우개', 'eraser', 'E'], ['scissors', '가위', 'scissors', 'I'], ['glue', '붙이기', 'glue', 'G'], ['mute', '음소거', 'mute', 'M'], ['marquee', '구간 고르기', 'marquee', 'R'], ['fade', '페이드', 'fade', 'A'], ['zoom', '확대', 'zoom', 'Z']];
@@ -187,9 +188,20 @@ export class Arrange {
 }
 /** 창 어디서 떼든 끝나는 끌기. Esc로 그만둔다 */
 export function track(e, move, up) { let last = e; const mv = m => { last = m; move(m); }, end = ok => m => { removeEventListener('pointermove', mv); removeEventListener('pointerup', a); removeEventListener('pointercancel', c); removeEventListener('keydown', k, true); up?.(m || last, ok); }, a = end(true), c = end(false), k = x => { if (x.key === 'Escape') { x.preventDefault(); x.stopImmediatePropagation(); c(last); } }; addEventListener('pointermove', mv); addEventListener('pointerup', a); addEventListener('pointercancel', c); addEventListener('keydown', k, true); }
-/** 이름을 그 자리에서 고친다 */
+/** 이름을 그 자리에서 고친다. 옛 이름을 고른 채로 열면 맥 입력기가 한글 첫 글자를 놓친다(한글 → ㅏㄴ글). 그래서 칸은 비워 두고
+ *  옛 이름은 고른 것처럼 비쳐 보이기만 한다. 글자를 치면 새 이름이 되고, 화살표나 클릭이면 옛 이름을 이어 고친다 */
 let inl = null; const closeInline = () => inl?.(true);
-export function inline(el, v, on) { closeInline(); const b = el.getBoundingClientRect(), i = document.createElement('input'); i.className = 'num long inl'; i.value = v; i.setAttribute('aria-label', '이름'); Object.assign(i.style, { position: 'fixed', zIndex: 80, left: b.left - 5 + 'px', top: b.top - 3 + 'px', width: Math.max(120, b.width + 14) + 'px', height: b.height + 6 + 'px' }); document.body.append(i); i.focus(); i.select(); let done = false; const end = inl = ok => { if (done) return; done = true; inl = null; const x = i.value.trim(); i.remove(); if (ok && x && x !== v) on(x); rest(); }; i.onblur = () => end(true); i.onkeydown = e => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') end(false); }; }
+export function inline(el, v, on) {
+  closeInline(); const b = el.getBoundingClientRect(), i = document.createElement('input'); let old = true, done = false; i.className = 'num long inl old'; i.placeholder = v; i.setAttribute('aria-label', '이름');
+  Object.assign(i.style, { position: 'fixed', zIndex: 80, left: b.left - 5 + 'px', top: b.top - 3 + 'px', width: Math.max(120, b.width + 14) + 'px', height: b.height + 6 + 'px' }); document.body.append(i); i.focus();
+  const fresh = () => { old = false; i.placeholder = ''; i.classList.remove('old'); }, keep = (a, b) => { fresh(); i.value = v; i.setSelectionRange(a, b); moved(); };
+  const end = inl = ok => { if (done) return; done = true; inl = null; const x = old ? v : i.value.trim(); i.remove(); if (ok && x && x !== v) on(x); rest(); };
+  i.oninput = () => { if (old) fresh(); }; i.onpointerdown = () => { if (old) keep(v.length, v.length); }; i.onblur = () => end(true);
+  i.onkeydown = e => {
+    e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') end(false);
+    else if (old) { const n = v.length, k = e.key.toLowerCase(); if (['arrowleft', 'home', 'arrowup'].includes(k)) { e.preventDefault(); keep(0, 0); } else if (['arrowright', 'end', 'arrowdown'].includes(k)) { e.preventDefault(); keep(n, n); } else if (['backspace', 'delete'].includes(k)) { e.preventDefault(); fresh(); } else if ((e.metaKey || e.ctrlKey) && /^Key[ACX]$/.test(e.code)) keep(0, n); }
+  };
+}
 const diat = app => [0, 1, 2, 3, 4, 5, 6].map(i => DIA(app.P.key, i));
 import { diatonic } from '../music/theory.js'; const DIA = (K, i) => chordName(diatonic(K, i, false));
 const hex = c => c.startsWith('#') ? c : '#888888', rgbHex = c => { if (c.startsWith('#')) return c; const m = c.match(/\d+/g).map(Number); return '#' + m.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''); }, mix2 = (a, b, t) => mix(hex(a), hex(b), t);

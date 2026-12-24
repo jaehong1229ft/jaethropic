@@ -52,7 +52,7 @@ kbd { font: 500 11.5px/1 var(--font); color: var(--muted); letter-spacing: .03em
 /* 숫자와 글자 칸 */
 .num { width: 46px; height: 24px; padding: 0 6px; border: 0; border-radius: 5px; background: var(--well); text-align: right; user-select: text; -webkit-user-select: text; cursor: text; font-variant-numeric: tabular-nums; }
 .num:hover { background: color-mix(in srgb, var(--well) 70%, var(--track)); } .num:focus { background: var(--raised); box-shadow: 0 0 0 1.5px var(--me); outline: none; } .num:disabled { color: var(--muted); background: none; }
-.num::placeholder { color: var(--muted); } .num.long, .num.find, .num.rename, .num.hex { text-align: left; } .num.long { width: 100%; height: 28px; } .num.find { width: 100%; height: 26px; } .num.hex { width: 82px; }
+.num::placeholder { color: var(--muted); } .num.long, .num.find, .num.rename, .num.hex { text-align: left; } .num.long { width: 100%; height: 28px; } .num.inl.old { caret-color: transparent; } .num.inl.old::placeholder { color: var(--ink); background: color-mix(in srgb, var(--me) 45%, transparent); } .num.find { width: 100%; height: 26px; } .num.hex { width: 82px; }
 
 /* 막대: 이름, 막대, 숫자 */
 .sl { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 6px; min-height: 24px; } .sl:not(:has(label)) { grid-template-columns: 1fr 48px; }

@@ -65,11 +65,10 @@ for f in app main assets package.json LICENSES.md; do cp -R "${HERE}/${f}" "${R}
 rm -f "${R}/app/assets/icon.icns" "${R}/app/assets/icon.svg"; rm -rf "${R}/app/assets/logos"
 # 단추 로고는 상표라서 저장소에 없다. 이 폴더에 있으면 이 맥에 따로 간직하고, 없으면 간직해 둔 것을 쓴다.
 # 사진 편집 앱 '겹'에 넣어 둔 로고가 이 맥에 있으면 그것을 그대로 가져온다. 어디에도 없으면 단추에 C와 G가 보인다
-KEEP="${HOME}/Library/Application Support/Garak/logos"; OLD="${HOME}/Library/Application Support/Gyeop/logos"; mkdir -p "${KEEP}" "${R}/app/assets/logos"
+KEEP="${HOME}/Library/Application Support/Garak/logos"; OLD="${HOME}/Library/Application Support/Gyeop/logos"; mkdir -p "${KEEP}"
 for n in claude.png gpt.png; do
   if [ ! -f "${HERE}/assets/logos/${n}" ] && [ ! -f "${KEEP}/${n}" ] && [ -f "${OLD}/${n}" ]; then cp "${OLD}/${n}" "${KEEP}/"; fi
   if [ -f "${HERE}/assets/logos/${n}" ]; then cp "${HERE}/assets/logos/${n}" "${KEEP}/"; fi
-  if [ -f "${KEEP}/${n}" ]; then cp "${KEEP}/${n}" "${R}/app/assets/logos/"; fi
 done
 cp "${WORK}/LICENSE" "${R}/LICENSE.electron.txt"; cp "${WORK}/LICENSES.chromium.html" "${R}/"
 

@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { driver, CMD } = require('./drive.cjs'), S = require('./sounds.cjs'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'garak-test-'));
 let D; const via = k => (...a) => D[k](...a), [js, run, key, shot, wait, answer] = ['js', 'run', 'key', 'shot', 'wait', 'answer'].map(via);
 const T = n => js(n => { const t = app.P.tracks.find(t => t.name === n); return t && JSON.parse(JSON.stringify(t)); }, n), names = () => js(() => app.P.tracks.filter(t => !['bus', 'master'].includes(t.kind)).map(t => t.name));
-const got = (id, p) => js(([id, p]) => app.run(id, p, { raise: true }), [id, p]), fresh = async bpm => { await js(async bpm => { const m = await import('/app/ui/dialogs.js'); app.doc && (app.doc.savedAt = app.doc.history[app.doc.hi]); await m.build(app, 'none', { name: '시험', bpm }); }, bpm); await wait(200); };
+const got = (id, p) => js(([id, p]) => app.run(id, p, { quiet: true }), [id, p]), fresh = async bpm => { await js(async bpm => { const m = await import('/app/ui/dialogs.js'); app.doc && (app.doc.savedAt = app.doc.history[app.doc.hi]); await m.build(app, 'none', { name: '시험', bpm }); }, bpm); await wait(200); };
 /** 파일 고르는 창에 미리 답해 두고 가져온다. 앱은 사용자가 고른 파일만 읽을 수 있다 */
 const bring = async (...f) => { await answer('open', f); await js(() => app.audio.seek(0)); await js(() => app.importDialog()); await wait(200); };
 /** 끝난 파일을 앱의 해독기로 다시 읽어 길이와 크기를 본다 */
@@ -39,6 +39,10 @@ it('건반 녹음: 컴퓨터 자판으로 친 것이 음으로 남는다', async
 it('굳히기: 트랙을 소리로 굳히고, 잇고, 거꾸로 돌리고, 늘인다', async () => {
   await fresh(120); await run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '피아노' }); await run('midi.write', { track: '피아노', at: 0, len: 4, notes: [[60, 0, 1, 100], [64, 1, 1, 100], [67, 2, 1, 100]] }); await got('region.bounce', { regions: [(await T('피아노')).regions[0].id] }); await wait(200); const A = await js(() => { const t = app.P.tracks.find(t => t.kind === 'audio'); return { id: t.id, r: t.regions[0].id, n: t.name }; }); assert.ok(A.r); assert.equal((await T('피아노')).mute, true);
   await run('region.set', { region: A.r, rev: true }); await run('region.set', { region: A.r, r: 1.5 }); await run('region.split', { regions: [A.r], at: 2 }); const L = await js(id => app.P.tracks.find(t => t.id === id).regions.map(r => r.id), A.id); assert.equal(L.length, 2); await got('region.join', { regions: L }); await wait(200); assert.equal(await js(id => app.P.tracks.find(t => t.id === id).regions.length, A.id), 1);
+});
+it('빠르기를 절반으로 잘못 읽으면 메뉴에서 두 배로 고친다', async () => {
+  await fresh(100); await bring(path.join(TMP, '드럼 120.wav')); const id = (await T('드럼 120')).regions[0].id, p = D.page; await js(id => { const t = app.P.tracks.find(t => t.regions.some(r => r.id === id)); app.pick({ tracks: [t.id], regions: [id], edit: id }); app.wmode = 'wave'; app.setPref('bottom', 'editor'); }, id); await wait(400); await p.locator('#bottom button', { hasText: /^빠르기$/ }).click(); await p.locator('.menu, .pop', { hasText: 'BPM으로 들립니다' }).first().waitFor(); await shot('tempo-menu');
+  await p.getByText('두 배로 쓰기: 240', { exact: false }).click(); await wait(300); assert.equal(await js(() => app.P.tempo[0].bpm), 240); const r = (await T('드럼 120')).regions[0]; assert.equal(r.sb, 240); await assert.rejects(got('audio.tempo', { region: id, apply: 'song', mul: 9 }), /벗어납니다/);
 });
 it('보컬 분리: 목소리와 반주로 나눈다', async () => {
   await fresh(120); await bring(path.join(TMP, '섞인 곡.wav')); const t0 = Date.now(); await got('audio.stems', { region: (await T('섞인 곡')).regions[0].id, parts: '2' }); assert.deepEqual(await names(), ['섞인 곡', '섞인 곡 나눔', '목소리', '반주']); assert.equal((await T('섞인 곡')).regions[0].mute, true, '원본 조각은 음소거된다'); console.log('# 분리에 걸린 시간', ((Date.now() - t0) / 1000).toFixed(1) + '초(4초짜리 곡)'); await shot('stems');

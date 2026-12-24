@@ -29,7 +29,7 @@ async function driver() {
   D.wait = ms => D.page.waitForTimeout(ms * SLOW); D.js = (f, a) => D.page.evaluate(f, a);
   /** 조건이 맞을 때까지 기다린다. 얼마나 걸릴지 모르는 일에는 wait 대신 이것을 쓴다 */
   D.until = (f, a = null, ms = 20000) => D.page.waitForFunction(f, a, { timeout: ms * SLOW });
-  D.run = (id, p = {}) => D.js(async ([id, p]) => { await app.run(id, p, { raise: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
+  D.run = (id, p = {}) => D.js(async ([id, p]) => { await app.run(id, p, { quiet: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
   D.shot = async n => { if (process.env.GARAK_SHOTS) await D.page.screenshot({ path: path.join(process.env.GARAK_SHOTS, n + '.png') }); };
   /** 트랙 화면의 (박, 몇 번째 트랙, 트랙 안 높이 0~1)을 창 좌표로 바꾼다 */
   D.at = (b, row, up = .3) => D.js(([b, row, up]) => { const A = app.arr, q = A.lanes.getBoundingClientRect(), r = A.R[row]; return [q.left + A.xOf(b), q.top + r.y - A.y + r.h * up]; }, [b, row, up]);

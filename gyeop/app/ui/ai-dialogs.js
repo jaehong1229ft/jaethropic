@@ -62,7 +62,7 @@ export function aiSettings(app, o = {}) {
     const t = T(), k = `${who}-${t.mode}`; if (!t.link) await t.refresh();
     if (!models[k] || (t.mode === 'api' && models[k].key !== t.link?.key)) { const L = await t.ask('models', t.mode).catch(() => []); L.key = t.link?.key; models[k] = L; d.update(); }
   };
-  const ways = t => [['cli', '내 요금제로', `이 맥에 설치한 ${TOOL[who]}를 불러 씁니다. 따로 내는 돈은 없고 요금제의 사용 한도에서 빠집니다.`], ['api', 'API 키로', `${FIRM[who]}에 쓴 만큼 냅니다. 요금제와는 별도입니다.`]].map(([id, n, x]) =>
+  const ways = t => [['cli', '내 요금제로', `이 맥에 설치한 ${TOOL[who]}를 불러 씁니다. 요금제의 사용 한도에서 빠지고, 한도를 넘긴 뒤의 추가 사용을 켜 두지 않았다면 돈이 더 나가지 않습니다.`], ['api', 'API 키로', `${FIRM[who]}에 쓴 만큼 냅니다. 요금제와는 별도입니다.`]].map(([id, n, x]) =>
     h('button', { key: id, role: 'radio', 'aria-checked': String(t.mode === id), class: t.mode === id ? 'on' : '', onclick: () => { put({ mode: { ...app.prefs.ai.mode, [who]: id } }); load(); } }, h('b', n), h('span', x)));
   const body = () => {
     const t = T(), p = app.prefs.ai, s = `${who}-${t.mode}`, L = models[s] || [], cur = p.model[s] || L[0]?.[0] || '', m = L.find(x => x[0] === cur);

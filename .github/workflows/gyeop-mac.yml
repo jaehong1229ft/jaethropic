@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다
+        os: [macos-15-intel, macos-26-intel, macos-15, macos-26, xcode-27]   # xcode-27 실행기는 macOS 27이다. intel이 없는 것은 애플 칩이다
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -42,7 +42,7 @@ jobs:
       - name: 엔진 시험
         if: always()
         run: |
-          set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-arm64.zip /tmp/el
+          set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-*.zip /tmp/el
           cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron tests/run-engine.cjs 2>&1 | tee /tmp/engine.log
       - name: 결과 남기기
         if: always()

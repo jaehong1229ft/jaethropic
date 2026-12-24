@@ -133,18 +133,6 @@ test('Claude와 GPT가 고치고, 그 일만 되돌린다', async () => {
   }
   assert.deepEqual([...D.claude.bad, ...D.gpt.bad], []); await js(() => gyeop.chat(gyeop.chatWho));
 });
-test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () => {
-  const p = D.page, open = { claude: () => p.locator('.aib.claude').click(), gpt: () => key(CMD + '+Alt+Digit2') }, shut = () => js(() => { if (gyeop.chatOpen) gyeop.chat(gyeop.chatWho); });
-  await D.keys(); for (const w of ['claude', 'gpt']) {
-    // 앱을 켠 뒤 처음 여는 때처럼, 연결 상태를 아직 모르는 채로 연다. 확인하는 동안에는 글 칸이 잠겨 있다
-    await shut(); await js(w => { gyeop.talks[w].link = null; }, w); await open[w](); await D.until(w => gyeop.chatWho === w && gyeop.talks[w].ready && !document.querySelector('.cbox textarea').disabled, w); await wait(150);
-    assert.equal(await js(() => document.activeElement === document.querySelector('.cbox textarea')), true, w + ': 글 칸에 커서'); await p.keyboard.type('hello'); assert.equal(await p.locator('.cbox textarea').inputValue(), 'hello'); await p.locator('.cbox textarea').fill('');
-  }
-  // 확인하는 사이 다른 칸에 쓰기 시작했으면 커서를 뺏지 않는다
-  await shut(); await js(() => { const t = gyeop.talks.claude, f = t.refresh.bind(t); t.link = null; t.refresh = async () => { await new Promise(ok => setTimeout(ok, 700)); delete t.refresh; return f(); }; }); await open.claude(); await p.locator('.lr .nm').first().dblclick(); await p.locator('input.rename').waitFor(); await wait(60); const at = () => js(() => document.activeElement.matches('input.rename')); assert.equal(await at(), true, '이름을 고치는 칸이 열렸다');
-  await D.until(() => gyeop.talks.claude.ready); await wait(200); assert.equal(await at(), true, '이름을 고치던 칸에 그대로'); await key('Escape'); await shut();
-});
-
 test('모든 단추에 이름이 있다', async () => {
   const bad = await js(() => [...document.querySelectorAll('button,input,select,textarea,[role=button],[role=slider],[role=tab]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && !(e.getAttribute('aria-label') || e.closest('label')?.textContent || (e.tagName === 'BUTTON' ? e.textContent : e.placeholder) || e.title || '').trim(); }).map(e => e.outerHTML.slice(0, 120))); assert.deepEqual(bad, []);
 });

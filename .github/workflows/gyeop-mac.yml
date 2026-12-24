@@ -3,7 +3,7 @@
 name: 겹 맥 시험
 on:
   push:
-    branches: [claude/trusting-archimedes-ly61yn]
+    branches: [claude/elegant-noether-d88zla]
     paths: ['.github/workflows/gyeop-mac.yml']
   workflow_dispatch:
 permissions:
@@ -16,12 +16,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # xcode-27 실행기는 macOS 27이다. 인텔 실행기는 그래픽 장치가 크롬의 기준에 못 미쳐 화면을 소프트웨어로 그린다
+        # 모두 애플 칩이고, xcode-27 실행기는 macOS 27이다.
+        # 인텔 실행기는 그래픽 장치가 크롬의 기준에 못 미쳐 앱이 켜지지 않는다. 대신 인텔용 앱을 애플 칩에서 로제타로 돌린다
         include:
           - { os: macos-15 }
           - { os: macos-26 }
           - { os: xcode-27 }
-          - { os: macos-15-intel, chip: x86_64, args: '--use-gl=angle --use-angle=swiftshader' }
+          - { os: macos-15, chip: x86_64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -29,7 +30,6 @@ jobs:
       GYEOP_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
       GYEOP_ARCH: ${{ matrix.chip || 'arm64' }}
-      GYEOP_ARGS: ${{ matrix.args }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -42,13 +42,14 @@ jobs:
           # 로고가 있는 폴더로 설치한 뒤에는, 로고가 없는 새 판을 설치해도 남아야 한다. 진짜 로고 대신 앱 아이콘 그림을 쓴다
           L=gyeop/assets/logos; mkdir -p $L; for n in claude gpt; do sips -s format png -Z 256 gyeop/assets/icon.icns --out $L/$n.png >/dev/null; done; cp $L/gpt.png /tmp/gpt.png
           clean() { local n; n=$(xattr -r /Applications/Gyeop.app | grep -c com.apple.quarantine || true); echo "앱에 남은 표시 $n"; [ "$n" = 0 ]; }
+          if [ "$GYEOP_ARCH" = x86_64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
           { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; file -b "$GYEOP_APP"; echo 다시 설치; rm $L/*.png; rmdir $L; mark; if bare git --version; then echo '개발자 도구가 막히지 않았습니다'; exit 1; fi; bare /bin/bash gyeop/install.sh; clean; cmp /tmp/gpt.png /Applications/Gyeop.app/Contents/Resources/app/assets/logos/gpt.png; echo "간직한 로고를 다시 씀"; codesign --verify --deep --strict /Applications/Gyeop.app; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
         run: |
           cd gyeop && set -o pipefail
-          # 소프트웨어로 그리는 인텔 맥은 훨씬 느리다. 핵심 시험만 기다림을 늘려 돌린다
-          if [ "$GYEOP_ARCH" = x86_64 ]; then export GYEOP_SLOW=4; only=(--test-name-pattern='연습용 그림|붓으로|한글을 조합|선택하고|물체를|저장하고|PNG, JPEG|HEIC|사용자가|매크로|Claude와|단추나|단추에|메뉴 막대|갑자기|오류가 없었다'); fi
+          # 로제타로 돌리는 인텔용 앱은 스무 배쯤 느리다(연습용 그림 열기 7초와 146초). 핵심 시험만 기다림을 늘려 돌린다
+          if [ "$GYEOP_ARCH" = x86_64 ]; then export GYEOP_SLOW=4; only=(--test-name-pattern='연습용 그림|붓으로|한글을 조합|선택하고|물체를|저장하고|PNG, JPEG|HEIC|사용자가|매크로|Claude와|단추에|메뉴 막대|갑자기|오류가 없었다'); fi
           node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
         if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
@@ -66,7 +67,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-*.zip /tmp/el
-          cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron $GYEOP_ARGS tests/run-engine.cjs 2>&1 | tee /tmp/engine.log
+          cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron tests/run-engine.cjs 2>&1 | tee /tmp/engine.log
       - name: 결과 남기기
         if: always()
         run: |

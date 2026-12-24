@@ -38,8 +38,7 @@ function keyForm(app, t, redraw) {
     redraw?.();
   };
   const forget = async () => { await t.ask('dropKey'); t.live = false; await t.refresh(); redraw?.(); };
-  if (hint) return [h('div.keyrow', icon('key', 15), h('span', `키 ${hint}`), h('span.grow'), h('button.btn.sm', { onclick: forget }, '키 지우기')),
-    app.bridge.mac ? h('p.faint', "겹을 새 판으로 바꾼 뒤에는 맥이 '겹 Safe Storage'를 쓰겠다며 암호를 한 번 묻습니다. 맥 로그인 암호를 넣고 '항상 허용'을 누르세요.") : null];
+  if (hint) return h('div.keyrow', icon('key', 15), h('span', `키 ${hint}`), h('span.grow'), h('button.btn.sm', { onclick: forget }, '키 지우기'));
   return h('form.stackv', { onsubmit: save },
     h('div.row', h('input.num.long', { type: 'password', 'data-key': who, 'aria-label': `${FIRM[who]} API 키`, placeholder: s.like, autocomplete: 'off', spellcheck: false, oninput: e => { typed[who] = e.target.value.trim(); redraw?.(); } }), h('button.btn.pri', { type: 'submit', disabled: !typed[who] }, '저장')),
     h('p.faint', '키는 macOS 키체인으로 암호화해 이 맥에만 보관합니다. 쓴 만큼 요금이 나갑니다. ', web(app, s.keys, '키 만들기')));

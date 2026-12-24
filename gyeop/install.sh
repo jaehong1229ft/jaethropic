@@ -88,6 +88,4 @@ say "3/3  ${DEST} 폴더에 넣습니다."
 if [ -e "${APP}" ]; then mv "${APP}" "${WORK}/old.app" 2>/dev/null || die "macOS가 예전 겹을 바꾸지 못하게 막았습니다. 응용 프로그램 폴더의 겹을 휴지통에 넣고 다시 실행하세요. 작업 파일은 다른 곳에 있어 지워지지 않습니다."; fi
 mv "${NEW}" "${APP}" || { if [ -e "${WORK}/old.app" ]; then mv "${WORK}/old.app" "${APP}"; fi; die "${DEST} 폴더에 넣지 못했습니다."; }
 say ""; say "겹 ${NUM} 설치를 마쳤습니다. 위치: ${APP}"
-# 서명이 판마다 달라서, 맥은 새 판을 처음 보는 앱으로 여긴다
-if [ -f "${HOME}/Library/Application Support/Gyeop/ai/keys.json" ]; then say "저장해 둔 API 키를 처음 쓸 때 맥이 '겹 Safe Storage' 암호를 묻습니다. 맥 로그인 암호를 넣고 '항상 허용'을 누르세요."; fi
 [ "${GYEOP_NO_OPEN:-}" = 1 ] || open "${APP}"

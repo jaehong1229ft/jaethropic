@@ -46,6 +46,8 @@ export function setSpeed(it, lib, fd, k, t0, t1) {
 }
 /** 보이는 부분이 dur 길이가 되도록 */
 export const fitSpeed = (it, lib, fd, dur) => { const S = segs(it, lib), k = it.dur / dur, old = cuts(S); if (srcDur(it, lib) === Infinity) return false; for (const s of S) s.d = Math.max(1, Math.round(s.d / k)); apply(it, S, old.map((t, n) => [t, cuts(S)[n]]), fd); it.dur = snapF(dur, fd); return true; };
+/** i번째 칸의 길이를 d로. 멈춘 칸이면 멈춰 있는 시간이, 아니면 그 칸의 빠르기가 바뀐다 */
+export function setSeg(it, lib, fd, i, d) { if (!it.ret?.seg[i] || srcDur(it, lib) === Infinity) return false; const S = segs(it, lib), old = cuts(S); S[i].d = Math.max(fd, snapF(d, fd)); apply(it, S, old.map((t, n) => [t, cuts(S)[n]]), fd); return true; }
 /** 거꾸로. 보이는 부분이 그대로 뒤집힌다 */
 export function reverse(it, lib) {
   if (srcDur(it, lib) === Infinity) return false; const S = segs(it, lib), T = S.reduce((q, s) => q + s.d, 0); it.ret = { ...it.ret, seg: S.reverse().map(s => ({ a: s.b, b: s.a, d: s.d })) };

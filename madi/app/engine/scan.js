@@ -28,6 +28,9 @@ export class Scan {
   wave(mid) { let w = this.waves.get(mid); if (w) return w; const m = this.lib.media[mid]; if (!m?.audio || m.audio.ok === false || m.gone) return null; w = { pk: null, lufs: null, peak: 0, done: false }; this.waves.set(mid, w); w.job = this.job('peaks', { m: mid }, p => { w.pk = p.pk; this.tell('wave', mid); }).then(r => { Object.assign(w, r, { done: true }); this.tell('wave', mid); return w; }, e => { w.err = e.message; w.done = true; this.tell('wave', mid); return w; }); return w; }
 }
 
+/** 크기와 초당 장수에 맞는 압축률(비트/초). 품질 60이면 유튜브 권장보다 조금 넉넉하다 */
+export const rateFor = (w, h, fps, codec, q = 60) => Math.round(w * h * Math.min(60, fps) ** .75 * (codec === 'hevc' ? .22 : .36) * 2 ** ((q - 60) / 20));
+
 /** 내보내기 하나. 진행은 part, 끝은 약속으로 */
 export function runExport({ lib, view, o, out, fonts }, part) {
   const w = new Worker('/app/work/export.js', { type: 'module' }); let no; const p = new Promise((ok, bad) => { no = bad; w.onmessage = e => { const m = e.data; if (m.type === 'part' || m.type === 'stage') return part?.(m); w.terminate(); if (m.error) bad(Object.assign(new Error(m.error === 'halt' ? '취소했습니다.' : m.error), { halt: m.error === 'halt' })); else ok(m.r); }; w.onerror = e => { w.terminate(); bad(new Error(e.message || '내보내기 작업자가 멈췄습니다.')); }; });

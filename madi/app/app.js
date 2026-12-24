@@ -1,9 +1,9 @@
 // 앱의 중심. 열린 보관함과 타임라인, 고른 것, 재생선, 설정을 들고 있고 명령을 실행한다.
 
 import { seqDur } from './model/doc.js';
-import { layout } from './model/seq.js';
+import { layout, edit } from './model/seq.js';
 import { seqOf } from './model/view.js';
-import { SEC, snapF, floorF, flick } from './model/time.js';
+import { snapF, floorF } from './model/time.js';
 import { COMMANDS, Ctx } from './commands.js';
 import { toast } from './ui/pop.js';
 
@@ -11,7 +11,7 @@ const KEY = 'madi-prefs';
 const PREFS = {
   still: 4, only: 'all', trans: 'dissolve', transDur: 1, skim: true, skimSound: false, snap: true, vol: 1, quality: 'best', caps: true, over: { title: false, action: false, grid: false },
   sidebar: true, sideTab: 'lib', browser: true, inspector: true, timeline: true, index: false, indexTab: 'clips', fx: '', meters: true, scope: '', sideW: 208, inW: 318, tlH: 372, brW: 0, chatW: 356, indexW: 250, fxW: 300,
-  film: 'film', thumbH: 84, thumbSec: 0, waves: true, sortBy: 'date', filter: 'all', clipH: 82, clipMode: 2, names: true, inTab: 'video', ask: true, exp: {}, myFx: [], last: {},
+  film: 'film', thumbH: 84, thumbSec: 0, waves: true, sortBy: 'date', filter: 'keep', clipH: 82, clipMode: 2, names: true, inTab: 'video', ask: true, exp: {}, myFx: [], last: {},
   ai: { mode: { claude: 'cli', gpt: 'cli' }, model: {}, effort: {}, ask: false, see: true },
 };
 export class App {
@@ -31,7 +31,12 @@ export class App {
     this.halt(); this.offDoc?.(); this.none(); this.doc = doc; this.eventId = doc.state.events[0]?.id; this.offDoc = doc.on((k, was) => { this.sync(); this.tidy(); this.emit(k, was); }); this.sync(); this.emit('lib'); this.emit('sel');
     const m = this.prefs.last[doc.state.id]; if (m?.view && seqOf(doc.state, m.view)) { this.eventId = doc.state.events.find(e => e.id === m.event)?.id || this.eventId; this.openView(m.view, { t: m.head }); } else { const p = Object.values(doc.state.projects)[0]; if (p) this.openView({ kind: 'project', id: p.id }); else this.openView(null); }
   }
-  sync() { this.player?.setLib(this.lib); this.scan?.setLib(this.lib); this.seqMemo = null; }
+  sync() { const f = this.peek; let L = this.lib; if (f) try { L = f(L) || L; } catch (e) { console.error(e); } this.player?.setLib(L); this.scan?.setLib(this.lib); }
+  /** 뷰어에만 다른 모습을 잠깐 보인다(효과 미리 보기, 크롭 전 그림, 전 모습 비교). 저장되는 것은 바뀌지 않는다 */
+  setPeek(fn, who) { if (!fn && this.peekWho !== who) return; this.peek = fn; this.peekWho = fn ? who : null; this.sync(); }
+  /** 지금 타임라인의 클립들을 fn으로 바꾼 보관함. 미리 보기에만 쓴다 */
+  tweak(lib, ids, fn) { const v = this.view, k = v?.kind === 'project' ? 'projects' : 'clips', S = v && lib[k][v.id]; if (!S) return lib; const [T] = edit(S, D => { const L = layout(D, true); for (const id of ids) { const e = L.by.get(id); if (e) fn(e.it, e, D); } }); return T === S ? lib : { ...lib, [k]: { ...lib[k], [v.id]: T } }; }
+  bare(lib, id) { return this.tweak(lib, [id], it => { for (const k of ['crop', 'cl', 'cr', 'ct', 'cb', 'ken']) if (it.x) delete it.x[k]; }); }
   /** 없어진 것을 고른 목록에서 뺀다 */
   tidy() {
     const s = this.sel, lib = this.lib; if (this.view && !seqOf(lib, this.view)) { this.path = this.path.filter(v => seqOf(lib, v)); this.openView(this.path.at(-1) || null, { push: false }); } if (this.show.kind === 'br' && !lib.clips[this.show.id]) this.showTl();
@@ -95,7 +100,12 @@ export class App {
   }
   /** 끄는 동안 이어지는 변화: 같은 이름이면 기록 하나 */
   slide(id, p, key = '') { return this.run(id, p, { merge: 'drag:' + id + ':' + key + ':' + this.dragNo }); }
-  get dragNo() { return this._drag || 0; } newDrag() { this._drag = (this._drag || 0) + 1; }
+  /** 끌어서 고치기. 시작할 때의 타임라인에서 매번 새로 계산하므로, 오래 끌어도 오차가 쌓이지 않는다 */
+  live(label) {
+    const S0 = this.S, k = this.lib.projects[S0.id] ? 'projects' : 'clips', merge = 'live:' + this.newDrag(), view = this.view, put = S => { if (this.lib[k][S0.id] !== S) this.doc.push(label, { ...this.lib, [k]: { ...this.lib[k], [S0.id]: S } }, { merge, view }); }; this.hold('live', '타임라인을 끄는 중');
+    return { S0, set: fn => { const [T, out] = edit(S0, fn); put(T); return out; }, end: ok => { if (!ok) put(S0); if (this.lib[k][S0.id] === S0) this.doc.drop(merge); else if (this.doc.history[this.doc.hi].merge === merge) this.doc.history[this.doc.hi].merge = null; this.release('live'); } };
+  }
+  get dragNo() { return this._drag || 0; } newDrag() { return this._drag = (this._drag || 0) + 1; }
   fail(e) { if (!e?.soft && !/[가-힣]/.test(e?.message || '')) console.error(e); const f = e?.fix; toast(e?.message || String(e), { kind: 'warn', ms: 5200, action: f ? { label: f.label, on: () => f.open ? this.dlg(f.open, f.opts) : this.run(f.id, f.p || {}) } : undefined }); }
   undo() { this.time(-1); } redo() { this.time(1); }
   time(k) { const d = this.doc, i = d.hi + k; if (i < 0 || i >= d.history.length) return toast(k < 0 ? '되돌릴 것이 없습니다' : '다시 실행할 것이 없습니다'); const e = d.history[k < 0 ? d.hi : i]; this.halt(); d.go(i); if (e.view && this.view?.id !== e.view.id && seqOf(this.lib, e.view)) this.openView(e.view); toast((k < 0 ? '되돌림: ' : '다시 실행: ') + e.label, { ms: 1500 }); }
@@ -111,4 +121,3 @@ export class App {
   hold(k, why) { this.holds.set(k, why); } release(k) { this.holds.delete(k); if (!this.holds.size) this.waiters.splice(0).forEach(f => f()); }
   idle(signal) { return this.holds.size ? new Promise((ok, no) => { this.waiters.push(ok); signal?.addEventListener('abort', () => no(new Error('멈춤')), { once: true }); }) : Promise.resolve(); }
 }
-export { SEC, flick };

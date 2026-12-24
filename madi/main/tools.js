@@ -17,7 +17,10 @@ function install({ ipcMain, MAC, CACHE, canRead, canWrite, grant, info, send }) 
     await new Promise((ok, no) => { let err = ''; const c = spawn('/usr/bin/avconvert', ['--source', from, '--preset', preset, '--output', tmp, '--replace', '--progress']); jobs.set(id, c); const read = d => { const t = String(d); err = (err + t).slice(-2000); const m = [...t.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].at(-1); if (m) send('job', id, +m[1] / 100); }; c.stdout.on('data', read); c.stderr.on('data', read); c.on('error', no); c.on('close', n => { jobs.delete(id); if (n === 0 && fs.existsSync(tmp)) ok(); else no(new Error(c.killed ? '취소했습니다.' : 'macOS의 변환 도구가 이 영상을 바꾸지 못했습니다. ' + err.trim().split('\n').at(-1).slice(0, 160))); }); }).catch(async e => { await fsp.rm(tmp, { force: true }); throw e; });
     await fsp.rename(tmp, to); return info(grant(to));
   });
+  /** 내보내기 중간에만 쓰는 임시 파일의 자리. 다 쓰면 drop-file로 지운다 */
+  ipcMain.handle('scratch', async (_, name) => { const p = path.join(CACHE, 'convert', randomUUID().slice(0, 8) + '-' + path.basename(String(name || 'tmp')).replace(/[^\p{L}\p{N}._ -]/gu, '').slice(-60) + '.mp4'); await fsp.mkdir(path.dirname(p), { recursive: true }); canWrite.add(p); canRead.add(p); return p; });
   ipcMain.on('job-stop', (_, id) => jobs.get(id)?.kill());
+  require('./speech.js').install({ ipcMain, CACHE, send });
   ipcMain.handle('drop-file', async (_, p) => { p = path.resolve(p); if (p.startsWith(CACHE + path.sep) || canWrite.has(p)) await fsp.rm(p, { force: true }); });
   /** 다시 만들 수 있는 파일(썸네일, 파형, 프록시)의 크기와 비우기 */
   const sizeOf = async d => { let s = 0; for (const e of await fsp.readdir(d, { withFileTypes: true }).catch(() => [])) { const p = path.join(d, e.name); s += e.isDirectory() ? await sizeOf(p) : (await fsp.stat(p).catch(() => ({ size: 0 }))).size; } return s; };

@@ -13,6 +13,8 @@ import { snapF } from './time.js';
 export function edit(seq, fn) { const S = structuredClone(seq); draft.add(S); const out = fn(S); clean(S); draft.delete(S); return [share(seq, S), out]; }
 const draft = new WeakSet();                                               // 고치는 중인 초안. 자리 계산을 기억해 두지 않는다
 
+export const freshId = it => uid(it.id[0]), hole = d => gap(d);
+
 /* ---------- 자리 계산 ---------- */
 const memo = new WeakMap();
 /** 모든 항목의 자리. { dur, end, all:[{ it, abs, end, arr, i, owner, story, lane }], by:번호로 찾기 } */

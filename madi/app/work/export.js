@@ -6,6 +6,7 @@ import { Renderer } from '../engine/render.js';
 import { Mixer, PER } from '../engine/mix.js';
 import { Person } from '../engine/person.js';
 import { Loudness } from '../engine/dsp.js';
+import { rateFor } from '../engine/scan.js';
 import { seqOf } from '../model/view.js';
 import { seqDur } from '../model/doc.js';
 import { SEC, floorF } from '../model/time.js';
@@ -14,8 +15,6 @@ let halt = false; const post = (type, o) => self.postMessage({ type, ...o });
 /** 파일에 이어 쓰는 통로. 메인 프로세스가 임시 파일에 적는다 */
 const target = id => new MB.StreamTarget(new WritableStream({ async write(c) { const r = await fetch(`/out/${id}?at=${c.position}`, { method: 'POST', body: c.data }); if (!r.ok) throw new Error(await r.text() || '파일에 쓰지 못했습니다.'); } }), { chunked: true, chunkSize: 8 << 20 });
 async function aac() { if (await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 256000 })) return; const m = await import('../vendor/mediabunny-aac-encoder.mjs'); m.registerAacEncoder(); }
-/** 크기와 초당 장수에 맞는 압축률(비트/초). 품질 50이면 유튜브 권장보다 조금 넉넉하다 */
-export const rateFor = (w, h, fps, codec, q = 60) => Math.round(w * h * Math.min(60, fps) ** .75 * (codec === 'hevc' ? .22 : .36) * 2 ** ((q - 60) / 20));
 
 /** 색 표식을 방송 표준(BT.709)으로 적는다. 캔버스에서 뜬 화면은 sRGB로 적히는데, 그러면 맥의 다른 앱에서 원본 영상과 밝기가 달라 보인다.
  *  압축 머리말(SPS) 안의 같은 표식(1, 13, 1)도 함께 고친다. 세 바이트가 비트 단위로 어긋나 있어서 비트로 찾는다 */

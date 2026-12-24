@@ -1,0 +1,25 @@
+// 컴퓨터 자판으로 연주하기. 가운데 줄이 흰 건반, 윗줄이 검은 건반이다.
+
+import { h, icon, render } from './dom.js';
+import { ib, seg } from './controls.js';
+import { noteName, black } from '../music/theory.js';
+import { clamp } from './dom.js';
+import { isDrum } from '../model/project.js';
+import { DRUMS } from '../engine/inst.js';
+
+const MAP = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, Quote: 17 }, down = new Map(), CAP = { Semicolon: ';', Quote: "'" };
+/** 건반 하나를 누르거나 뗀다. 연주에 쓰는 자판이면 true */
+export function typingKey(app, e, on) {
+  const p = app.prefs; if (!on) { const n = down.get(e.code); if (n == null) { if (e.code === 'Tab') { app.audio.cc('pedal', 0); return true; } return false; } down.delete(e.code); app.audio.note(false, n); return true; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return false; if (e.code in MAP) { if (e.repeat || down.has(e.code)) return true; const n = clamp(p.keysOct + MAP[e.code], 0, 127); down.set(e.code, n); app.audio.note(true, n, p.keysVel); return true; }
+  const oct = { KeyZ: -12, KeyX: 12 }[e.code], vel = { KeyC: -12, KeyV: 12 }[e.code]; if (oct) { app.setPref('keysOct', clamp(p.keysOct + oct, 0, 108)); return true; } if (vel) { app.setPref('keysVel', clamp(p.keysVel + vel, 10, 127)); return true; } if (e.code === 'Tab') { app.audio.cc('pedal', 1); return true; } if (['Digit1', 'Digit2'].includes(e.code)) { app.audio.cc('bend', e.code === 'Digit1' ? -2 : 2); setTimeout(() => app.audio.cc('bend', 0), 260); return true; } return false;
+}
+export function mountTyping(app) {
+  let el = null, big = false; const held = new Set(), T = app.typing = { on: false, toggle() { T.on = !T.on; if (T.on) { el = document.createElement('div'); el.className = 'typing'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '자판으로 연주'); document.body.append(el); T.draw(); } else { for (const n of down.values()) app.audio.note(false, n); down.clear(); held.clear(); el?.remove(); el = null; } app.emit('shell'); },
+    draw() {
+      if (!el) return; const p = app.prefs, t = app.audio.live(), dr = t && isDrum(t), dn = new Map(DRUMS), lo = big ? clamp(p.keysOct - 24, 0, 60) : p.keysOct, n = big ? 61 : 18, W = []; for (let i = lo; i < lo + n; i++) if (!black(i)) W.push(i); const caps = Object.fromEntries(Object.entries(MAP).map(([k, v]) => [p.keysOct + v, CAP[k] || k.slice(3)]));
+      const key = (m, b) => h('button', { key: m, class: (b ? 'bk ' : 'wk ') + (held.has(m) ? 'on' : ''), tabIndex: -1, 'aria-label': noteName(m), style: b ? { '--x': W.indexOf(m - 1) + 1 } : null, onpointerdown: e => { e.preventDefault(); const b2 = e.currentTarget.getBoundingClientRect(), v = clamp(Math.round(45 + (e.clientY - b2.top) / b2.height * 82), 1, 127); let q = m; app.audio.note(true, q, v); const mv = x => { const k = document.elementFromPoint(x.clientX, x.clientY)?.closest?.('.wk,.bk'), n = k && +k._v?.key; if (Number.isFinite(n) && n !== q) { app.audio.note(false, q); q = n; app.audio.note(true, q, v); } }, up = () => { app.audio.note(false, q); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); } }, h('span', caps[m] || ''), !b && (m % 12 === 0 || dr) ? h('small', dr ? dn.get(m) || '' : noteName(m)) : null);
+      el.classList.toggle('bigk', big); render(el, h('div.wh', { onpointerdown: e => { if (e.target.closest('button,.seg')) return; const b = el.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top, mv = m => { el.style.left = m.clientX - dx + 'px'; el.style.top = m.clientY - dy + 'px'; el.style.bottom = 'auto'; el.style.transform = 'none'; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); } }, h('b', t ? t.name : '악기 트랙을 고르세요'), seg({ v: big ? '1' : '', options: [['', '자판'], ['1', '건반']], small: true, label: '크기', on: v => { big = !!v; T.draw(); } }), h('span.grow'), h('span.faint', '옥타브'), h('kbd', 'Z'), h('b', noteName(p.keysOct)), h('kbd', 'X'), h('span.faint', '세기'), h('kbd', 'C'), h('b', String(p.keysVel)), h('kbd', 'V'), ib('x', '닫기', () => T.toggle(), { size: 14 })), h('div.pkeys', { style: { '--n': W.length } }, W.map(m => key(m)), Array.from({ length: n }, (_, i) => lo + i).filter(black).filter(m => W.includes(m - 1)).map(m => key(m, true))), big ? null : h('div.pfoot', h('kbd', 'tab'), h('span', '서스테인'), h('kbd', '1'), h('kbd', '2'), h('span', '음 굽히기'), h('span.grow'), app.audio.midiNames.length ? h('span', icon('midi', 13), app.audio.midiNames.join(', ')) : h('span', 'USB 건반을 꽂으면 바로 칠 수 있습니다')));
+    } };
+  app.on('keys', (p, on) => { held[on ? 'add' : 'delete'](p); T.draw(); }); app.on('sel prefs midi doc', () => T.draw()); app.on('shell', () => { if (app.atHome && T.on) T.toggle(); }); addEventListener('blur', () => { for (const n of down.values()) app.audio.note(false, n); down.clear(); });
+}

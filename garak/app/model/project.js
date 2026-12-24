@@ -28,9 +28,11 @@ export function usePatch(t, p) { if (p.inst) t.inst = fullInst(p.inst); t.fx = f
 export const isDrum = t => !!(t.inst && ((t.inst.type === 'sf' && t.inst.p.bank >= 120) || t.inst.type === 'drums' || (t.inst.type === 'sampler' && t.inst.p.mode === 'slice')));
 export const region = (kind, o) => ({ id: uid('r'), kind, b: 0, len: 4, lp: null, name: '', mute: false, ...(kind === 'midi' ? { notes: [], cc: [], off: 0, q: 0, qs: 100, sw: 0, tr: 0, vo: 0 } : kind === 'audio' ? { off: 0, g: 0, fi: 0, fo: 0, rev: false, st: 0, ct: 0, r: 1, follow: false, sb: 0, warp: null, tune: null, takes: null, comp: null } : {}), ...o });
 
+/** 처음부터 걸어 두는 리미터: 소리가 0 dB를 넘어 찌그러지는 것을 막는다. 마스터링을 하면 새 효과로 바뀐다 */
+export const guard = () => fxOf([{ type: 'limiter', p: { gain: 0, ceil: -1 } }]).map(f => ({ ...f, auto: true }));
 export function blank(o = {}) {
   const rev = track('bus', { id: 'bus-room', name: '공간(리버브)', color: '#B4BCC9', icon: 'bus', fx: fxOf([{ type: 'reverb', p: { type: 'hall', decay: 2.4, mix: 100 } }]) }), dly = track('bus', { id: 'bus-echo', name: '메아리(딜레이)', color: '#B4BCC9', icon: 'bus', fx: fxOf([{ type: 'delay', p: { rate: '0.75', ping: true, mix: 100 } }]) });
-  return { v: VERSION, name: '제목 없음', tempo: [{ b: 0, bpm: 120 }], sig: [{ b: 0, n: 4, d: 4 }], key: { root: 0, scale: 'major' }, cycle: { on: false, a: 0, b: 16 }, metro: { on: false, rec: true, count: 1, vol: -8 }, tracks: [rev, dly, track('master', { id: 'master', name: '스테레오 출력', color: '#B4BCC9', out: null })], chords: [], markers: [], scenes: [1, 2, 3, 4, 5, 6].map(i => ({ id: 's' + i, name: '장면 ' + i })), assets: {}, ...o };
+  return { v: VERSION, name: '제목 없음', tempo: [{ b: 0, bpm: 120 }], sig: [{ b: 0, n: 4, d: 4 }], key: { root: 0, scale: 'major' }, cycle: { on: false, a: 0, b: 16 }, metro: { on: false, rec: true, count: 1, vol: -8 }, tracks: [rev, dly, track('master', { id: 'master', name: '스테레오 출력', color: '#B4BCC9', out: null, fx: guard() })], chords: [], markers: [], scenes: [1, 2, 3, 4, 5, 6].map(i => ({ id: 's' + i, name: '장면 ' + i })), assets: {}, ...o };
 }
 const maps = new WeakMap();
 export const mapOf = P => { let m = maps.get(P.tempo); if (!m || m.sig !== P.sig) { m = new TempoMap(P.tempo, P.sig); m.sig = P.sig; maps.set(P.tempo, m); } return m; };

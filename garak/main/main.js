@@ -66,7 +66,8 @@ ipcMain.handle('read', async (_, p) => { p = norm(p); if (!canRead.has(p) && !in
 const why = e => new Error(e.code === 'ENOSPC' ? '디스크 공간이 부족합니다.' : e.code === 'EACCES' || e.code === 'EPERM' ? '이 폴더에 쓸 권한이 없습니다. 다른 위치를 골라 주세요.' : e.message);
 /** 임시 이름으로 다 쓴 뒤 바꿔 놓는다. 쓰다가 꺼져도 예전 파일이 남는다 */
 const put = async (p, bytes) => { const tmp = path.join(path.dirname(p), '.' + path.basename(p) + '.' + randomUUID().slice(0, 8)); try { await fsp.writeFile(tmp, bytes); await fsp.rename(tmp, p); } catch (e) { await fsp.rm(tmp, { force: true }); throw why(e); } };
-ipcMain.handle('write', async (_, p, bytes) => { p = norm(p); if (!canWrite.has(p)) throw new Error('이 위치에는 저장할 수 없습니다. 저장 창에서 위치를 골라 주세요.'); await put(p, bytes); canRead.add(p); });
+// beside: 사용자가 저장 창에서 고른 파일. 그 옆에 같은 이름으로 시작하는 파일들(트랙마다 내보내기)만 함께 쓸 수 있고, 있던 파일은 덮지 않는다
+ipcMain.handle('write', async (_, p, bytes, beside) => { p = norm(p); if (beside && canWrite.has(norm(beside)) && path.dirname(p) === path.dirname(norm(beside)) && path.basename(p).startsWith(path.basename(norm(beside), path.extname(beside))) && path.extname(p) === path.extname(beside)) { const e = path.extname(p), b = p.slice(0, -e.length); for (let i = 2; fs.existsSync(p) && !canWrite.has(p); i++) p = `${b} (${i})${e}`; grant(p, true); } if (!canWrite.has(p)) throw new Error('이 위치에는 저장할 수 없습니다. 저장 창에서 위치를 골라 주세요.'); await put(p, bytes); canRead.add(p); return p; });
 ipcMain.handle('reveal', (_, p) => { p = norm(p); if (canRead.has(p)) shell.showItemInFolder(p); });
 ipcMain.on('grant-drop', (_, p) => { if (typeof p === 'string' && p) grant(p, isPack(p)); });
 

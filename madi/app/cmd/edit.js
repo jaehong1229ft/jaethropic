@@ -19,6 +19,12 @@ function add(cx, p, how) {
   const ids = cx.edit(LABEL[how] || '클립 넣기', S => { suit(cx, S, P.map(x => x[0])); const items = P.map(([c, from, to]) => cx.make(c, S, { from, to, only })), t = snapF(t0, S.fd), D = items.reduce((s, x) => s + x.dur, 0); const out = how === 'append' ? Q.append(S, items, st) : how === 'insert' ? Q.insert(S, t, items) : how === 'overwrite' ? Q.overwrite(S, t, items) : Q.connect(S, t, items, cx.lib, p.lane); end = how === 'append' ? layout(S, true).by.get(out.at(-1)).end : t + D; return out; });
   if (!cx.ai) { cx.pick({ items: ids, range: null }); if (how !== 'connect' && !p.stay && !cx.app.player?.on) cx.app.goto(end); } return { items: ids };
 }
+/** 녹음한 소리를 보관함에 넣고 녹음을 시작한 자리에 연결한다. skip: 파일 앞에서 건너뛸 길이(초) */
+def('lib.voice', '내레이션 녹음', 'info!:json 파일 정보; at!:num 자리(초); skip:num=0 건너뛸 길이(초)', (cx, p) => {
+  const e = cx.event(), m = { id: uid('m'), ...without(p.info, 'folder') }, c = { id: uid('k'), kind: 'media', name: p.info.name.replace(/\.[^.]+$/, ''), media: m.id, added: Date.now(), made: p.info.mtime || Date.now() };
+  cx.push('내레이션 녹음', ev({ ...cx.lib, media: { ...cx.lib.media, [m.id]: m }, clips: { ...cx.lib.clips, [c.id]: c } }, e.id, x => ({ ...x, clips: [...x.clips, c.id] })));
+  const ids = cx.edit('내레이션 녹음', S => Q.connect(S, snapF(flick(p.at), S.fd), [{ ...cx.make(c, S, { from: Math.min(p.skip, m.dur / SEC - .1), only: 'a' }), role: 'dialogue' }], cx.lib)); cx.pick({ items: ids, range: null }); return { items: ids, clip: c.id };
+}, { seq: true, ai: false });
 const src = 'clips:clips 브라우저 클립들(비우면 고른 것); from:num 원본에서 쓸 시작(초); to:num 원본에서 쓸 끝(초); only:both|v|a=both 그림만(v), 소리만(a)';
 def('edit.append', '스토리라인 끝에 추가', src + '; story:item 이차 스토리라인', (cx, p) => add(cx, p, 'append'), O);
 def('edit.insert', '재생선에 삽입', src + '; at:time 넣을 자리. 뒤가 밀린다', (cx, p) => add(cx, p, 'insert'), O);

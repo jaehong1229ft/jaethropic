@@ -13,6 +13,7 @@ import { mountIndex } from './ui/index.js';
 import { FxBrowser } from './ui/fxbrowser.js';
 import { DIALOGS } from './ui/dialogs.js';
 import { AI_DIALOGS } from './ui/ai-dialogs.js';
+import { VOICE_DIALOGS } from './ui/voice.js';
 import { mountChat } from './ui/chat.js';
 import { installTalks } from './ai/chat.js';
 import { Hand } from './ai/hand.js';
@@ -31,7 +32,7 @@ app.fontList = [{ name: 'Pretendard Variable', url: new URL('/app/vendor/Pretend
 app.scan = new Scan(); app.scan.fonts(app.fontList);
 
 /* ───────── 여러 부품이 함께 쓰는 기능 ───────── */
-app.dialogs = { ...DIALOGS, ...AI_DIALOGS };
+app.dialogs = { ...DIALOGS, ...AI_DIALOGS, ...VOICE_DIALOGS };
 app.dlg = (id, o = {}) => { const f = app.dialogs[id]; if (!f) return app.fail(new Error(`'${id}' 창이 없습니다.`)); if (!app.doc) return undefined; try { return f(app, o); } catch (e) { return app.fail(e); } };
 
 /* ───────── 화면 ───────── */

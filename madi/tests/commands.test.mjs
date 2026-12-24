@@ -65,3 +65,12 @@ test('자막은 프로젝트 크기가 달라도 화면 안에 같은 비율로 
   for (const [w, h] of [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920], [720, 1280]]) { const [y, s] = at(w, h); assert.ok(Math.abs(y - CAPTION.at[1] / 1080) < .002, `${w}×${h} 높이 ${y}`); assert.ok(h > w || Math.abs(s - CAPTION.size) < .2, `${w}×${h} 글자 ${s}`); }
   const app = await setup(); await app.run('edit.append', { clips: [app.C[0]] }); await app.run('cap.style', { p: { size: 40, at: [0, -300] } }); const was = [app.S.w, app.S.h]; await app.run('project.set', { w: was[0] * 2, h: was[1] * 2 }); assert.equal(app.S.cap.size, 80); assert.deepEqual(app.S.cap.at, [0, -600]);
 });
+test('내레이션: 녹음한 자리에 놓고, 되돌리기 한 번에 사라진다', async () => {
+  const { cutOut, mono, wav, SR } = await import('../app/voice.js'), app = await setup(); await app.run('edit.append', { clips: [app.C[0]] }); const n = Object.keys(app.lib.clips).length, h = app.doc.hi;
+  const r = await app.run('lib.voice', { info: { path: '/x/내레이션.wav', name: '내레이션.wav', kind: 'audio', dur: 3 * SEC, t0: 0, role: 'dialogue', audio: { ch: 1, rate: SR, ok: true } }, at: 1, skip: .25 }, { merge: 'v' }), e = app.L.by.get(r.items[0]);
+  assert.equal(e.abs, SEC); assert.ok(e.lane < 0); assert.equal(e.it.start, .25 * SEC); assert.equal(e.it.role, 'dialogue'); assert.ok(Math.abs(e.it.dur - 2.75 * SEC) < app.S.fd); assert.equal(app.doc.hi, h + 1, '한 걸음으로 적힌다'); app.doc.go(h); assert.equal(Object.keys(app.lib.clips).length, n); assert.ok(!app.L.by.get(r.items[0]));
+  // 조각 사이의 빈 곳은 비우고, 앞뒤로 넘치는 것은 자른다
+  const [L] = cutOut([{ f: 0, ch: [Float32Array.of(1, 2, 3, 4), Float32Array.of(1, 2, 3, 4)] }, { f: 6, ch: [Float32Array.of(7, 8, 9), Float32Array.of(7, 8, 9)] }], 2, 6); assert.deepEqual([...L], [3, 4, 0, 0, 7, 8]);
+  const a = new Float32Array(700).fill(.5), z = new Float32Array(700); assert.equal(mono(a, z), a, '한쪽만 들어오면 그쪽'); assert.equal(mono(z, a), a); assert.ok(Math.abs(mono(a, a)[9] - .5) < 1e-6);
+  const w = wav(Float32Array.of(0, .5, -.5, 1, -1, 2)), v = new DataView(w.buffer), s = i => { const k = v.getUint8(44 + i * 3) | v.getInt16(45 + i * 3, true) << 8; return k / 8388607; }; assert.equal(w.length, 44 + 18); [0, .5, -.5, 1, -1, 1].forEach((x, i) => assert.ok(Math.abs(s(i) - x) < 1e-6, `${i}번 표본 ${s(i)}`));
+});

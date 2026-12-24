@@ -45,7 +45,7 @@ async function convert(app, path, name) { const id = 'c' + Math.random().toStrin
 
 /* ───────── 가져오기 ───────── */
 /** 파일 하나를 읽어 보고 미디어 정보를 만든다 */
-async function look(app, f) {
+export async function look(app, f) {
   const b = { path: f.path, name: f.name, size: f.size, mtime: f.mtime, folder: f.folder };
   if (PHOTO.test(f.name)) { const proxy = PLAIN.test(f.name) ? null : await app.bridge.toPng(f.path), r = await fetch('/media?p=' + encodeURIComponent(proxy || f.path)); if (!r.ok) throw new Error('파일을 열 수 없습니다.'); const i = await createImageBitmap(await r.blob(), { imageOrientation: 'from-image' }).catch(() => { throw new Error('이 그림은 읽을 수 없습니다.'); }), o = { ...b, kind: 'image', dur: 0, t0: 0, ...(proxy ? { proxy } : {}), video: { w: i.width, h: i.height, rot: 0, fps: 30, ok: true, alpha: /\.(png|webp|gif|avif|psd)$/i.test(f.name) } }; i.close(); return o; }
   let proxy = null, q; try { q = await app.scan.job('probe', { path: f.path }); } catch (e) { if (!app.bridge.mac || SOUND.test(f.name)) throw e; q = { video: { ok: false } }; }

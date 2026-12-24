@@ -1,0 +1,25 @@
+# 임시 실험. 원인을 찾으면 지운다
+name: 가락 실험
+on:
+  push:
+    branches: [claude/trusting-archimedes-ly61yn]
+    paths: ['.github/probe/**', '.github/workflows/garak-probe.yml']
+permissions:
+  contents: read
+concurrency:
+  group: garak-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26, macos-15], part: [0, 1] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env: { NODE_PATH: /tmp/pw/node_modules }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/pw; (cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1)
+          GARAK_NO_OPEN=1 /bin/bash garak/install.sh 2>&1 | tail -1
+          node .github/probe/ime.cjs ${{ matrix.part }}

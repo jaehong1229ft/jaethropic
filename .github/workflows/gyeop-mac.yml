@@ -36,7 +36,7 @@ jobs:
         run: |
           set -o pipefail; mkdir -p /tmp/pw /tmp/shots
           if [ "$GYEOP_ARCH" = x86_64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
-          { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; file -b "$GYEOP_APP"; } 2>&1 | tee /tmp/install.log
+          { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; file -b "$GYEOP_APP"; echo 다시 설치; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
         run: |
@@ -45,13 +45,13 @@ jobs:
           if [ "$GYEOP_ARCH" = x86_64 ]; then export GYEOP_SLOW=4; only=(--test-name-pattern='연습용 그림|붓으로|한글을 조합|선택하고|물체를|저장하고|PNG, JPEG|HEIC|사용자가|매크로|Claude와|단추에|메뉴 막대|갑자기|오류가 없었다'); fi
           node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
-        if: always() && matrix.chip != 'x86_64'
+        if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
         timeout-minutes: 12
         run: |
           cd gyeop && set -o pipefail
           node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: 엔진 시험
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-*.zip /tmp/el
           cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron tests/run-engine.cjs 2>&1 | tee /tmp/engine.log
@@ -62,7 +62,7 @@ jobs:
           note() { [ -n "$2" ] || return 0; printf '::%s title=%s::%s\n' "${3:-notice}" "$1" "$(printf '%s\n' "$2" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
           pass() { grep -E '(✔|✖|﹣|ℹ (pass|fail|skipped)) ' "$1" | sed '/failing tests:/,$d' | cut -c1-140 | head -40; }
           lost() { sed -n '/failing tests:/,$p' "$1" | grep -vE '^ +at (Test|async Test|process|node:)|^$' | cut -c1-240 | sed -n "$2"; }
-          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 14 | cut -c1-160)"
+          note 설치 "$(tr '\r' '\n' < /tmp/install.log | grep -v '#' | tail -n 20 | cut -c1-160)"
           note 시험 "$(pass /tmp/test.log)"
           note 실패 "$(lost /tmp/test.log 1,30p)"
           note 맥시험 "$(pass /tmp/mac.log)"

@@ -80,7 +80,7 @@ codesign --verify --deep --strict "${NEW}" || die "서명 확인에 실패했습
 
 # ---------- 넣기 ----------
 say "3/3  ${DEST} 폴더에 넣습니다."
-if [ -e "${APP}" ]; then mv "${APP}" "${WORK}/old.app"; fi
+if [ -e "${APP}" ]; then mv "${APP}" "${WORK}/old.app" 2>/dev/null || die "macOS가 예전 겹을 바꾸지 못하게 막았습니다. 응용 프로그램 폴더의 겹을 휴지통에 넣고 다시 실행하세요. 작업 파일은 다른 곳에 있어 지워지지 않습니다."; fi
 mv "${NEW}" "${APP}" || { if [ -e "${WORK}/old.app" ]; then mv "${WORK}/old.app" "${APP}"; fi; die "${DEST} 폴더에 넣지 못했습니다."; }
 say ""; say "겹 ${NUM}을 설치했습니다. 위치: ${APP}"
 [ "${GYEOP_NO_OPEN:-}" = 1 ] || open "${APP}"

@@ -147,5 +147,6 @@ test('쓰는 동안 오류가 없었다', () => { assert.deepEqual(D.errors, [])
 
 test('앱이 꺼져 있을 때 파일로 켠다(평소 모드)', async () => {
   await D.quit(); await sleep(1500); const { f } = photo('처음 열기.jpg', 'public.jpeg', 1), rec = path.join(os.homedir(), 'Library/Application Support/Gyeop/recent.json'); execFileSync('/usr/bin/open', ['-a', BUNDLE, f]); let ok = false; for (let i = 0; i < 40 && !ok; i++) { await sleep(500); try { ok = fs.readFileSync(rec, 'utf8').includes('처음 열기.jpg'); } catch { /* 아직 */ } }
-  if (process.env.GYEOP_SHOTS) execFileSync('/usr/sbin/screencapture', ['-x', path.join(process.env.GYEOP_SHOTS, 'screen.png')]); osa('tell application id "local.gyeop.app" to quit'); await sleep(2500); const left = spawnSync('/usr/bin/pgrep', ['-f', 'Gyeop.app/Contents/MacOS/Gyeop'], { encoding: 'utf8' }).stdout.trim(); assert.ok(ok, '최근 파일에 없다'); assert.equal(left, '', '끝내기가 안 됐다');
+  if (process.env.GYEOP_SHOTS) execFileSync('/usr/sbin/screencapture', ['-x', path.join(process.env.GYEOP_SHOTS, 'screen.png')]);
+  const again = spawnSync('/bin/bash', [path.join(__dirname, '../install.sh')], { encoding: 'utf8', env: { ...process.env, GYEOP_NO_OPEN: '1' } }); assert.equal(again.status, 1, '켜져 있을 때는 다시 설치하지 않는다'); assert.match(again.stderr, /겹이 켜져 있습니다/); osa('tell application id "local.gyeop.app" to quit'); await sleep(2500); const left = spawnSync('/usr/bin/pgrep', ['-f', 'Gyeop.app/Contents/MacOS/Gyeop'], { encoding: 'utf8' }).stdout.trim(); assert.ok(ok, '최근 파일에 없다'); assert.equal(left, '', '끝내기가 안 됐다');
 });

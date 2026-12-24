@@ -56,8 +56,8 @@ test('로그인 방식에 따라 요금제인지 쓴 만큼 내는지 가린다'
   };
   try {
     eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}'), [true, 'pro', false]); eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"api_key"}'), [true, null, true]);
-    eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"oauth_token"}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":false,"authMethod":"none"}', 1), [false, null, false]);
-    eq.deepEqual(ask('codex', 'Logged in using ChatGPT'), [true, 'ChatGPT', false]); eq.deepEqual(ask('codex', 'Logged in using an API key - sk-***'), [true, null, true]); eq.deepEqual(ask('codex', 'Not logged in', 1), [false, null, false]);
+    eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"oauth_token"}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":null}'), [true, null, false]); eq.deepEqual(ask('claude', '{"loggedIn":false,"authMethod":"none"}', 1), [false, null, false]);
+    eq.deepEqual(ask('codex', 'Logged in using ChatGPT'), [true, 'ChatGPT', false]); for (const say of ['API key configured - sk-***', 'Logged in using an API key - sk-***']) eq.deepEqual(ask('codex', say), [true, null, true]);   // 앞은 0.180.0, 뒤는 예전 판 eq.deepEqual(ask('codex', 'Not logged in', 1), [false, null, false]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 test('입력 검사', () => { const s = TOOLS[0].schema; eq.equal(check(s, { commands: [{ id: 'a' }] }), null); eq.match(check(s, {}), /commands.*빠졌/); eq.match(check(s, { commands: [] }), /1개 이상/); eq.match(check(s, { commands: [{ id: 3 }] }), /commands\[0\]\.id/); eq.match(check(s, { commands: 'x' }), /array/); });

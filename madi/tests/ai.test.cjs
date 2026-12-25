@@ -3,7 +3,7 @@
 
 const test = require('node:test'), eq = require('node:assert/strict'), http = require('node:http'), Module = require('node:module'), path = require('node:path');
 const load = Module._load; Module._load = function (r, ...a) { return r === 'electron' ? {} : load.call(this, r, ...a); };
-const AI = path.join(__dirname, '../main/ai'), { ClaudeApi } = require(AI + '/claude-api.js'), { OpenAiApi } = require(AI + '/openai-api.js'), { ToolServer } = require(AI + '/mcp.js'), { check, fromClaude, fromOpenAI } = require(AI + '/common.js'), mock = require('./mock-ai.cjs');
+const AI = path.join(__dirname, '../main/ai'), { ClaudeApi } = require(AI + '/claude-api.js'), { OpenAiApi } = require(AI + '/openai-api.js'), { ToolServer } = require(AI + '/mcp.js'), { check, fromClaude, fromOpenAI, explainCli } = require(AI + '/common.js'), mock = require('./mock-ai.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const TOOLS = [
@@ -36,6 +36,12 @@ test('OpenAI API: 안전 확인은 사용자에게 묻는다', async () => { for
 test('OpenAI API: 컴퓨터 도구가 없는 모델은 우리 화면 도구로', async () => { const s = await mock.openai(), h = host(), b = new OpenAiApi({ host: h, tools: TOOLS, system: 's', key: 'sk-test-0123456789abcdef', base: s.url + '/v1' }); eq.deepEqual(await b.turn({ text: '옛모델' }), { stop: 'end' }); eq.equal(h.calls[0][0], 'see_screen'); s.close(); });
 test('OpenAI API: 요금 계산은 확인한 모델만', async () => { const s = await mock.openai(), h = host(), a = new OpenAiApi({ host: h, tools: TOOLS, system: 's', key: 'sk-test-0123456789abcdef', base: s.url + '/v1', model: 'gpt-6.3-astra' }); await a.turn({ text: '안녕' }); eq.ok(Math.abs(h.usd() - (1500 * 8 + 7000 * .4 + 500 * 10 + 90 * 40) / 1e6) < 1e-9, String(h.usd())); const h2 = host(), c = new OpenAiApi({ host: h2, tools: TOOLS, system: 's', key: 'sk-test-0123456789abcdef', base: s.url + '/v1' }); await c.turn({ text: '안녕' }); eq.equal(h2.ev.find(e => e.type === 'usage').usd, null); s.close(); });
 
+test('Claude Code와 Codex가 영어로 알린 까닭을 우리말로', () => {
+  const T = [["You've hit your session limit · resets 3pm", 'claude', 'rate_limit', 'limit'], ['API Error: Request rejected (429) · rate limited', 'claude', null, 'limit'], ['Not logged in · Please run /login', 'claude', 'authentication_failed', 'login'], ['Credit balance is too low', 'claude', 'billing_error', 'billing'], ['API Error: 529 Overloaded', 'claude', 'server_error', 'busy'], ['Prompt is too long', 'claude', 'invalid_request', 'long'],
+    ["You've hit your usage limit.", 'gpt', 'usageLimitExceeded', 'limit'], ['Quota exceeded. Check your plan and billing details.', 'gpt', null, 'limit'], ['stream disconnected before completion', 'gpt', { responseStreamDisconnected: { httpStatusCode: null } }, 'net'], ['', 'gpt', 'unauthorized', 'login'], ['', 'gpt', 'contextWindowExceeded', 'long'], ['', 'gpt', 'modelNotFound', 'model'], ['selected model is at capacity', 'gpt', 'serverOverloaded', 'busy']];
+  for (const [text, who, kind, code] of T) { const r = explainCli(text, who, kind); eq.equal(r.code, code, text + ' ' + JSON.stringify(kind)); eq.match(r.message, /^[^(]*[가-힣]/); eq.ok(r.message.includes(text), '원문도 보인다'); }
+  eq.deepEqual(explainCli('도구가 답하지 않았습니다', 'gpt'), { message: '도구가 답하지 않았습니다' });
+});
 test('도구 서버는 이 앱이 띄운 프로그램만 받는다', async () => {
   const s = new ToolServer(async (who, name) => ({ content: [{ type: 'text', text: who + ':' + name }] })), { url, key } = await s.open('claude', TOOLS), u = new URL(url);
   const post = (h, body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'edit', arguments: {} } }, o = {}) => new Promise((ok, no) => { const r = http.request({ host: '127.0.0.1', port: u.port, path: o.path || '/mcp', method: o.method || 'POST', headers: { 'content-type': 'application/json', ...h } }, x => { let t = ''; x.on('data', d => t += d); x.on('end', () => ok([x.statusCode, t])); }); r.on('error', no); r.end(typeof body === 'string' ? body : JSON.stringify(body)); }), A = { authorization: 'Bearer ' + key };

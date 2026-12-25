@@ -2,7 +2,7 @@
 // 규격: https://developers.openai.com/codex/app-server
 
 const fs = require('node:fs/promises'), path = require('node:path'), { spawn } = require('node:child_process');
-const { find, spell, childEnv, quick } = require('./find.js');
+const { find, spell, childEnv, quick } = require('./find.js'), { explainCli } = require('./common.js');
 
 /** 영상 편집에 필요 없는 기능은 끈다. 특히 셸을 꺼서 컴퓨터의 다른 파일을 읽지 못하게 한다 */
 const FEATURES = { shell_tool: false, unified_exec: false, view_image: false, multi_agent: false, apps: false, plugins: false, image_generation: false, goals: false, browser_use: false, computer_use: false, in_app_browser: false, hooks: false, code_mode: { direct_only_tool_namespaces: ['mcp__madi'] } };
@@ -65,8 +65,8 @@ class Codex {
       case 'item/reasoning/summaryTextDelta': return h.emit({ type: 'think', text: p.delta });
       case 'thread/tokenUsage/updated': { const u = p.tokenUsage?.last; if (u) h.emit({ type: 'usage', in: u.inputTokens || 0, out: u.outputTokens || 0 }); return; }
       case 'account/rateLimits/updated': { const r = p.rateLimits?.primary; if (r?.usedPercent >= 80) h.emit({ type: 'limit', used: r.usedPercent / 100, resets: r.resetsAt ? r.resetsAt * 1000 : null, stop: r.usedPercent >= 100 }); return; }
-      case 'error': { const e = p.error || {}; if (p.willRetry) h.emit({ type: 'status', text: '연결이 불안정해 다시 시도하는 중' }); else this.fault = { message: e.message || 'Codex 오류', code: /unauthorized|401|log ?in/i.test(JSON.stringify(e)) ? 'login' : undefined }; return; }
-      case 'turn/completed': { const t = p.turn || {}; if (this.id && t.id && t.id !== this.id) return; const e = t.error; return this.end(t.status === 'interrupted' || this.stopped ? { stop: 'stopped' } : t.status === 'failed' || this.fault ? { error: this.fault || { message: e?.message || '답을 받지 못했습니다.' } } : { stop: 'end' }); }
+      case 'error': { const e = p.error || {}; if (p.willRetry) h.emit({ type: 'status', text: '연결이 불안정해 다시 시도하는 중' }); else this.fault = explainCli(e.message, 'gpt', e.codexErrorInfo); return; }
+      case 'turn/completed': { const t = p.turn || {}; if (this.id && t.id && t.id !== this.id) return; const e = t.error; return this.end(t.status === 'interrupted' || this.stopped ? { stop: 'stopped' } : t.status === 'failed' || this.fault ? { error: this.fault || explainCli(e?.message, 'gpt', e?.codexErrorInfo) } : { stop: 'end' }); }
     }
   }
   /** Codex가 허락을 구하는 요청: 명령 실행이나 파일 고치기는 모두 거절한다 */

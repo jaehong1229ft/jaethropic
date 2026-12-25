@@ -67,7 +67,8 @@ jobs:
         timeout-minutes: 10
         run: |
           cd madi && set -o pipefail
-          if [ '${{ matrix.part }}' = flow ]; then chat=tests/chat.test.cjs; fi
+          # 진짜 Claude Code와 Codex도 받아 앱에 물려 본다. AI 서버는 가짜라서 계정도 요금도 들지 않는다
+          if [ '${{ matrix.part }}' = flow ]; then chat='tests/chat.test.cjs tests/cli.test.cjs'; mkdir -p /tmp/cli; npm i --prefix /tmp/cli --no-audit --no-fund @anthropic-ai/claude-code @openai/codex 2>&1 | tail -1; export MADI_CLI=/tmp/cli/node_modules/.bin; fi
           node --test --test-concurrency=1 --test-reporter=spec tests/ai.test.cjs tests/*.test.mjs $chat 2>&1 | tee /tmp/ai.log
       - name: 결과 남기기
         if: always()

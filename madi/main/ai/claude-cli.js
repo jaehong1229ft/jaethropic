@@ -2,7 +2,7 @@
 // 한 줄에 JSON 하나씩 주고받는다. 이 앱의 편집 도구는 mcp.js의 서버로 빌려준다.
 
 const fs = require('node:fs/promises'), path = require('node:path'), { spawn } = require('node:child_process'), { randomUUID } = require('node:crypto');
-const { find, spell, childEnv, quick } = require('./find.js');
+const { find, spell, childEnv, quick } = require('./find.js'), { explainCli } = require('./common.js');
 
 class ClaudeCli {
   constructor(o) { Object.assign(this, o); this.wait = new Map(); this.pending = new Set(); this.log = ''; }
@@ -41,13 +41,13 @@ class ClaudeCli {
     if (m.type === 'system' && m.subtype === 'api_retry') return this.host.emit({ type: 'status', text: '연결이 불안정해 다시 시도하는 중' });
     if (m.type === 'rate_limit_event') { const i = m.rate_limit_info || {}; if (i.status && i.status !== 'allowed') this.host.emit({ type: 'limit', used: i.utilization ?? null, resets: i.resetsAt ? i.resetsAt * 1000 : null, stop: i.status === 'rejected' }); return; }
     if (m.type === 'stream_event') { this.stream(m.event); return; }
-    if (m.type === 'assistant' && m.error) { this.fault = { message: m.message?.content?.find(c => c.type === 'text')?.text || String(m.error), code: /auth|login|oauth/i.test(String(m.error)) ? 'login' : undefined }; return; }
+    if (m.type === 'assistant' && m.error) { this.fault = explainCli(m.message?.content?.find(c => c.type === 'text')?.text, 'claude', m.error); return; }
     if (m.type === 'control_response') { this.wait.get(m.response?.request_id)?.(); return; }
     if (m.type !== 'result') return;
     const u = m.usage || {}; this.host.emit({ type: 'usage', in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 });
     if (this.pending.size && !this.stopped) return;                         // 뒤늦게 온 말이 남아 있어 곧 한 번 더 답한다
     const bad = m.is_error && !this.stopped, text = typeof m.result === 'string' ? m.result : '';
-    this.end(this.stopped ? { stop: 'stopped' } : bad || this.fault ? { error: this.fault || { message: text || '답을 받지 못했습니다(' + m.subtype + ').', code: /log ?in|\/login|authenticat|api key/i.test(text) ? 'login' : undefined } } : { stop: 'end' });
+    this.end(this.stopped ? { stop: 'stopped' } : bad || this.fault ? { error: this.fault || (text ? explainCli(text, 'claude') : { message: '답을 받지 못했습니다(' + m.subtype + ').' }) } : { stop: 'end' });
   }
   stream(e) {
     if (e.type === 'content_block_start') { this.kind = e.content_block.type; this.host.emit({ type: 'block', kind: this.kind === 'tool_use' ? 'tool' : this.kind === 'thinking' ? 'note' : 'text' }); }

@@ -49,7 +49,19 @@ function explain(e, who) {
   if (/ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|fetch failed|Connection error|network|terminated|socket/i.test(raw + (e?.cause?.code || ''))) return { message: '인터넷 연결이 끊겼습니다. 연결을 확인하고 다시 보내세요.', code: 'net' };
   return { message: raw };
 }
+/** Claude Code와 Codex가 영어로 알려 온 까닭 → { message, code }. kind는 Codex가 붙여 준 이름표. 한도가 언제 다시 차는지가 원문에 적혀 있으므로 원문도 남긴다 */
+function explainCli(text, who, kind) {
+  const raw = String(text || '').trim().slice(0, 300), all = raw + ' ' + JSON.stringify(kind ?? ''), say = (m, code) => ({ message: raw ? `${m} (${raw})` : m, code }); if (/[가-힣]/.test(raw)) return { message: raw };
+  if (/unauthorized|\b401\b|log(ged)? ?in|authenticat|oauth|api key/i.test(all)) return say(`${who === 'claude' ? 'Claude Code' : 'Codex'}의 로그인이 풀렸습니다. 연결 설정에 적힌 명령으로 다시 로그인하세요.`, 'login');
+  if (/billing|credit balance/i.test(all) && !/quota/i.test(all)) return say('결제 상태 때문에 답을 받지 못했습니다. 그 회사의 계정 화면에서 결제를 확인하세요.', 'billing');
+  if (/limit|\b429\b|quota|usage credits/i.test(all) && !/context/i.test(all)) return say('사용 한도에 닿았습니다. 한도가 다시 찬 뒤에 보내거나, 연결 설정에서 API 키로 바꾸세요.', 'limit');
+  if (/contextWindow|context (window|length)|too long|too large/i.test(all)) return say('대화가 너무 길어졌습니다. 새 대화를 시작하세요.', 'long');
+  if (/modelNotFound|model.*(not (exist|found|support|available)|access)/i.test(all)) return say('이 모델을 쓸 수 없습니다. AI 설정에서 다른 모델을 고르세요.', 'model');
+  if (/overload|internalServer|server_error|capacity|\b5\d\d\b/i.test(all)) return say('AI 서버가 바쁩니다. 잠시 뒤에 다시 보내세요.', 'busy');
+  if (/ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|fetch failed|connect|network|timed? ?out|offline/i.test(all)) return say('인터넷 연결이 끊겼습니다. 연결을 확인하고 다시 보내세요.', 'net');
+  return { message: raw || '답을 받지 못했습니다.' };
+}
 const pause = (ms, signal) => new Promise(ok => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
 /** 사용자의 말 한 번에 도구를 이만큼 쓰면 멈추고 묻는다. API는 쓴 만큼 돈이 나가기 때문이다 */
 const ROUNDS = 60;
-module.exports = { check, fromClaude, fromOpenAI, explain, pause, ROUNDS };
+module.exports = { check, fromClaude, fromOpenAI, explain, explainCli, pause, ROUNDS };

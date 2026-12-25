@@ -115,8 +115,13 @@ export function mountChat(app, host) {
   app.chat = (who, stay) => {
     if (app.chatOpen && app.chatWho === who && !stay) { app.chatOpen = false; host.hidden = true; app.emit('shell'); app.rest?.(); return; }
     if (box && app.chatWho) app.talks[app.chatWho].draft = box.value; app.chatOpen = true; app.chatWho = who; if (app.prefs.sideR) app.setPref('sideR', ''); host.hidden = false; toastClear(); stick = true; sr = ''; app.emit('shell'); paint(); const t = talk(), enter = () => box?.focus({ preventScroll: true });
-    // 연결을 확인하는 동안에는 글 칸이 잠겨 있다. 확인이 끝나면 다시 그려서 푼 뒤 커서를 넣는다. 그사이 다른 칸에 쓰고 있으면 뺏지 않는다
-    if (!t.ready) t.refresh().then(() => { if (!app.chatOpen || talk() !== t) return; paint(); if (!document.activeElement?.matches('input, textarea')) enter(); }); enter();
+    // 연결을 확인하는 동안에는 글 칸이 잠겨 있다. 확인이 끝나면 다시 그려서 푼 뒤 커서를 넣는다.
+    // 그사이 다른 곳을 눌렀거나 다른 칸, 메뉴, 대화상자로 옮겨 갔으면 뺏지 않는다
+    if (!t.ready) {
+      let left = false; const away = e => { if (e.target !== window && !host.contains(e.target)) left = true; }, on = ['pointerdown', 'focusin']; for (const k of on) addEventListener(k, away, true);
+      t.refresh().then(() => { for (const k of on) removeEventListener(k, away, true); if (!app.chatOpen || talk() !== t) return; paint(); if (!left) enter(); });
+    }
+    enter();
   };
   app.closeChat = () => { if (app.chatOpen) app.chat(app.chatWho); };
   app.chatDrop = files => { const L = [...files], P = L.filter(f => f.type.startsWith('image/')); if (P.length) attach(P); if (P.length < L.length) toast('채팅에는 그림만 붙일 수 있습니다. 소리는 트랙에 놓으세요', { kind: 'warn' }); };

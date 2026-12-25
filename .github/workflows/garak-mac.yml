@@ -1,10 +1,10 @@
 # 가락을 실제 macOS에 설치해 보고 시험한다. 공개 저장소라 요금이 없다.
-# 기본 브랜치에 합친 뒤에는 Actions 화면에서 손으로 실행한다. 그 전에는 작업 브랜치에서 이 파일을 고쳐 올릴 때만 돈다
+# 기본 브랜치에 합친 뒤에는 Actions 화면에서 손으로 실행한다. 그 전에는 작업 브랜치에서 가락이나 이 파일을 고쳐 올릴 때 돈다
 name: 가락 맥 시험
 on:
   push:
     branches: [claude/trusting-archimedes-ly61yn]
-    paths: ['.github/workflows/garak-mac.yml']
+    paths: ['.github/workflows/garak-mac.yml', 'garak/**', '!garak/*.md']
   workflow_dispatch:
 permissions:
   contents: read

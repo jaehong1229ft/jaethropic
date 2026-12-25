@@ -33,8 +33,15 @@ test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () =
     await js(w => { app.closeChat(); app.talks[w].link = null; }, w); await open[w](); await D.until(w => app.chatWho === w && app.talks[w].ready && !document.querySelector('.cbox textarea').disabled, w); await D.wait(150);
     assert.equal(await js(() => document.activeElement === document.querySelector('.cbox textarea')), true, w + ': 글 칸에 커서'); await p.keyboard.type('hello'); assert.equal(await p.locator('.cbox textarea').inputValue(), 'hello'); await p.locator('.cbox textarea').fill('');
   }
-  // 확인하는 사이 다른 칸에 쓰고 있으면 커서를 뺏지 않는다
-  await js(() => { app.closeChat(); const t = app.talks.claude, f = t.refresh.bind(t); t.link = null; t.refresh = async () => { await new Promise(ok => setTimeout(ok, 500)); delete t.refresh; return f(); }; }); await open.claude(); await D.run('track.new', { kind: 'inst', name: '하나' }).catch(() => {}); await p.locator('.th .nm').first().dblclick(); await D.until(() => app.talks.claude.ready); await D.wait(200); assert.equal(await js(() => document.activeElement.classList.contains('inl')), true, '이름을 고치던 칸에 그대로'); await D.key('Escape');
+  // 확인하는 사이 다른 칸에 쓰거나, 대화상자나 메뉴를 열거나, 트랙을 눌렀으면 커서를 뺏지 않는다
+  const slowly = async () => { await js(() => { app.closeChat(); document.activeElement?.blur(); const t = app.talks.claude, f = t.refresh.bind(t); t.link = null; t.refresh = async () => { delete t.refresh; await new Promise(ok => { window.checked = ok; }); return f(); }; }); await D.key(CMD + '+Alt+Digit1'); await D.wait(80); };
+  const taken = async () => { await js(() => checked()); await D.until(() => app.talks.claude.ready && !document.querySelector('.cbox textarea').disabled); await D.wait(200); return js(() => !!document.activeElement.closest('.cbox')); };
+  await D.run('track.new', { kind: 'inst', name: '하나' });
+  await slowly(); assert.equal(await taken(), true, '아무것도 하지 않았으면 글 칸으로');
+  await slowly(); await p.locator('.th .nm').first().dblclick(); await D.wait(100); assert.equal(await taken(), false, '이름을 고치던 칸에 그대로'); await D.key('Escape');
+  await slowly(); await D.key(CMD + '+Shift+p'); await p.locator('.pal input').waitFor(); await D.wait(100); assert.equal(await taken(), false, '명령 찾기에 그대로'); await p.keyboard.type('mix'); assert.equal(await p.locator('.pal input').inputValue(), 'mix'); await D.key('Escape');
+  await slowly(); await js(async () => { const m = await import('/app/ui/ai-dialogs.js'); m.aiSettings(app, 'gpt'); }); await D.wait(200); assert.equal(await taken(), false, '연 대화상자에 그대로'); await D.key('Escape');
+  await slowly(); await p.locator('.th').first().click({ position: { x: 4, y: 4 } }); await D.wait(60); assert.equal(await taken(), false, '트랙을 눌렀으면 그대로'); await js(() => app.closeChat());
 });
 
 test('명령이 틀리면 고쳐서 다시 하게 까닭을 알려 준다', async () => {

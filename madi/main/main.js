@@ -132,7 +132,7 @@ ipcMain.on('nudge', () => win?.webContents.sendInputEvent({ type: 'keyUp', keyCo
 let side = null;
 ipcMain.handle('ime-renew', async () => {
   const w = win; if (!MAC || !w?.isFocused()) return false; const room = w.contentView, back = () => { if (w.isDestroyed()) return; w.webContents.focus(); if (side) room.removeChildView(side); };
-  if (!side) { side = new WebContentsView({ webPreferences: { sandbox: true } }); side.setBackgroundColor('#00000000'); side.setBounds({ x: 0, y: 0, width: 1, height: 1 }); room.addChildView(side); await side.webContents.loadURL('about:blank'); } else room.addChildView(side);
+  if (!side) { side = new WebContentsView({ webPreferences: { sandbox: true, spellcheck: false } }); side.setBackgroundColor('#00000000'); side.setBounds({ x: 0, y: 0, width: 1, height: 1 }); room.addChildView(side); await side.webContents.loadURL('about:blank'); } else room.addChildView(side);
   if (!w.isFocused()) { room.removeChildView(side); return false; } side.webContents.focus(); await new Promise(ok => setTimeout(ok, 40)); if (w.isDestroyed()) return false; if (w.isFocused()) back(); else w.once('focus', back); return true;
 });
 ipcMain.on('title', (_, t) => win?.setTitle(String(t)));
@@ -171,6 +171,7 @@ app.on('window-all-closed', () => { if (!MAC || quitting) app.quit(); });
 app.on('activate', () => { if (!win && app.isReady()) createWindow(); });
 app.whenReady().then(() => {
   protocol.handle('app', serve); app.setAccessibilitySupportEnabled(true);   // Claude 컴퓨터 사용이나 스카이다이브가 단추 이름을 읽을 수 있게 한다
+  session.defaultSession.setSpellCheckerEnabled(false); // 켜 두면 리눅스에서 맞춤법 사전을 바깥에서 받으려 한다
   const OK = ['local-fonts', 'clipboard-sanitized-write', 'pointerLock', 'media', 'speaker-selection', 'fullscreen']; session.defaultSession.setPermissionRequestHandler((_, perm, ok) => ok(OK.includes(perm))); session.defaultSession.setPermissionCheckHandler((_, perm) => OK.includes(perm));
   if (MAC && !app.isPackaged) try { app.dock?.setIcon(path.join(ROOT, 'assets', 'icon.png')); } catch { /* 아이콘 없음 */ }
   try { require('./ai/index.js').install({ getWin: () => win, DATA, ROOT, MAC, TEST, external }); } catch (e) { console.error('AI 연결을 준비하지 못함', e); }

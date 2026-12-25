@@ -66,6 +66,8 @@ git archive --prefix=madi/ -o madi.zip HEAD:madi
 
 로고와 큰 파일이 빠져 있어도 된다. 로고는 `~/Library/Application Support/Madi/logos`에 간직한 것을 쓰고, 없으면 겹이나 가락에 넣어 둔 것을 가져온다. 큰 파일은 `~/Library/Caches/Madi/`에 간직한다.
 
+사용 안내 페이지: https://claude.ai/artifact/QtMrQ61oZGbps8KUfprqA4 (slug `c16df8c5-4c27-45cf-8ea7-1827dd7132e5`, 소유자만 열 수 있다). 새로 만들지 말고 이것을 고친다. 기능, 단축키, 잰 값이 바뀌면 함께 고친다.
+
 ## 정해진 디자인
 
 - 어두운 테마 하나만 있다. 차가운 회색 바탕, 얇은 선, 무광. 전통풍, 장난감 같은 모양은 사용자가 싫어한다.

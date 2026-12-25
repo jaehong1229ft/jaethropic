@@ -133,7 +133,7 @@ let side = null;
 ipcMain.handle('ime-renew', async () => {
   const w = win; if (!MAC || !w?.isFocused()) return false; const room = w.contentView, back = () => { if (w.isDestroyed()) return; w.webContents.focus(); if (side) room.removeChildView(side); };
   if (!side) { side = new WebContentsView({ webPreferences: { sandbox: true } }); side.setBackgroundColor('#00000000'); side.setBounds({ x: 0, y: 0, width: 1, height: 1 }); room.addChildView(side); await side.webContents.loadURL('about:blank'); } else room.addChildView(side);
-  if (!w.isFocused()) { back(); return false; } side.webContents.focus(); await new Promise(ok => setTimeout(ok, 40)); if (w.isDestroyed()) return false; if (w.isFocused()) back(); else w.once('focus', back); return true;
+  if (!w.isFocused()) { room.removeChildView(side); return false; } side.webContents.focus(); await new Promise(ok => setTimeout(ok, 40)); if (w.isDestroyed()) return false; if (w.isFocused()) back(); else w.once('focus', back); return true;
 });
 ipcMain.on('title', (_, t) => win?.setTitle(String(t)));
 ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));

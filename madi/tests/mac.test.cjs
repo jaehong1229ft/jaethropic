@@ -170,12 +170,24 @@ test('한글 입력기: 단축키, 이름, 타이틀, 채팅, 명령 찾기', as
   await js(() => { app.closeChat(); document.activeElement?.blur?.(); }); await tap('cmd shift p'); await type('자막'); assert.equal(await js(() => document.querySelector('.palq input')?.value), '자막'); fact('자막으로 찾은 명령', await js(() => [...document.querySelectorAll('.pal .pl')].slice(0, 5).map(x => x.textContent))); await type(ESC); if (await js(() => !!document.querySelector('.pal'))) await type(ESC);
 });
 
+/** 읽은 글과 받아쓴 글을 맞대어 틀린 글자의 비율과, 낱말 안을 잘못 띄운 곳을 찾는다 */
+function compare(ref, got) {
+  const list = s => { const L = []; let gap = false; for (const c of s.toLowerCase()) if (/\s/.test(c)) gap = true; else if (!/[.,?!]/.test(c)) { L.push({ c, gap }); gap = false; } return L; }, A = list(ref), B = list(got), far = Array.from({ length: A.length + 1 }, (_, i) => Array.from({ length: B.length + 1 }, (_, j) => i && j ? 0 : i + j));
+  for (let i = 1; i <= A.length; i++) for (let j = 1; j <= B.length; j++) far[i][j] = Math.min(far[i - 1][j - 1] + (A[i - 1].c !== B[j - 1].c), far[i - 1][j] + 1, far[i][j - 1] + 1);
+  const cuts = [], word = (from, to) => B.slice(Math.max(0, from), to).map(x => x.c).join(''); let i = A.length, j = B.length, next = false; // 뒤에서부터 되짚는다. next는 바로 뒤 글자도 맞았는지
+  while (i && j) {
+    if (A[i - 1].c === B[j - 1].c && far[i][j] === far[i - 1][j - 1]) { if (next && B[j].gap && !A[i].gap) cuts.unshift(word(j - 3, j) + '|' + word(j, j + 3)); next = true; i--; j--; }
+    else { next = false; if (far[i][j] === far[i - 1][j - 1] + 1) { i--; j--; } else if (far[i][j] === far[i - 1][j] + 1) i--; else j--; }
+  }
+  return { wrong: far[A.length][B.length] / A.length, cuts };
+}
 test('말을 받아써서 자막을 만든다(진짜 모델)', { timeout: 420000 }, async t => {
   // 맥에 든 목소리로 말소리를 만들어 넣고, 나온 자막이 읽은 글과 얼마나 같은지 잰다. 사람이 말한 것보다 알아듣기 쉽다
-  const voices = execFileSync('/usr/bin/say', ['-v', '?'], { encoding: 'utf8' }), ko = /^Yuna/m.test(voices), text = ko ? ['오늘은 강가를 천천히 걸었습니다.', '날씨가 맑아서 사진을 많이 찍었습니다.', '저녁에는 따뜻한 국수를 먹었습니다.'] : ['Today I walked slowly by the river.', 'The weather was clear so I took many pictures.', 'In the evening I ate a warm bowl of noodles.']; run('/usr/bin/say', ...(ko ? ['-v', 'Yuna'] : []), '-r', '170', '-o', at('말.aiff'), text.join(' [[slnc 900]] ')); run('/usr/bin/afconvert', '-f', 'WAVE', '-d', 'LEI16@48000', '-c', '1', at('말.aiff'), at('말.wav')); if (fs.statSync(at('말.wav')).size < 3e5) { t.skip('이 맥에는 목소리가 없다'); return; }
-  const [c] = await D.media(at('말.wav')); await fresh(c); const t0 = Date.now(), ok = await js(async () => (await import('/app/speech.js')).getModel(app)); assert.ok(ok, '모델을 내려받는다'); const t1 = Date.now(); await D.run('auto.captions', { lang: ko ? 'ko' : 'en', chars: 18, lines: 1 }); const L = await js(() => app.L.all.filter(e => e.it.type === 'cap').map(e => [+(e.abs / 705600000).toFixed(2), +(e.end / 705600000).toFixed(2), e.it.text ?? e.it.p?.t ?? '']));
-  const bare = s => s.replace(/[\s.,?!]/g, '').toLowerCase(), a = bare(text.join('')), b = bare(L.map(x => x[2]).join('')); let row = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = next; } const wrong = row[b.length] / a.length;
-  fact('받아쓰기', { 목소리: ko ? 'Yuna' : '기본', 내려받기초: +((t1 - t0) / 1000).toFixed(1), 소리초: +(await js(() => app.end / 705600000)).toFixed(1), 받아쓰기초: +((Date.now() - t1) / 1000).toFixed(1), 틀린글자율: +wrong.toFixed(3) }); fact('자막', L); assert.ok(L.length >= 3, JSON.stringify(L)); assert.ok(wrong < .2, `틀린 글자 ${(wrong * 100).toFixed(0)}%`);
+  const voices = execFileSync('/usr/bin/say', ['-v', '?'], { encoding: 'utf8' }), ko = /^Yuna/m.test(voices), text = ko ? ['오늘은 강가를 천천히 걸었습니다.', '날씨가 맑아서 사진을 많이 찍었습니다.', '저녁에는 따뜻한 국수를 먹었습니다.', '시험 기간이라 도서관에 사람이 정말 많네요.', '이 버튼을 누르면 화면이 밝아집니다.', '다음 영상에서는 여행 가방을 싸 볼게요.'] : ['Today I walked slowly by the river.', 'The weather was clear so I took many pictures.', 'In the evening I ate a warm bowl of noodles.'];
+  run('/usr/bin/say', ...(ko ? ['-v', 'Yuna'] : []), '-r', '170', '-o', at('말.aiff'), text.join(' [[slnc 900]] ')); run('/usr/bin/afconvert', '-f', 'WAVE', '-d', 'LEI16@48000', '-c', '1', at('말.aiff'), at('말.wav')); if (fs.statSync(at('말.wav')).size < 3e5) { t.skip('이 맥에는 목소리가 없다'); return; }
+  const [c] = await D.media(at('말.wav')); await fresh(c); const t0 = Date.now(), ok = await js(async () => (await import('/app/speech.js')).getModel(app)); assert.ok(ok, '모델을 내려받는다'); const t1 = Date.now(); await D.run('auto.captions', { lang: ko ? 'ko' : 'en', chars: 18, lines: 1 }); const t2 = Date.now(), L = await js(() => app.L.all.filter(e => e.it.type === 'cap').map(e => [+(e.abs / 705600000).toFixed(2), +(e.end / 705600000).toFixed(2), e.it.text ?? e.it.p?.t ?? '']));
+  const { wrong, cuts } = compare(text.join(' '), L.map(x => x[2]).join(' '));
+  fact('받아쓰기', { 목소리: ko ? 'Yuna' : '기본', 내려받기초: +((t1 - t0) / 1000).toFixed(1), 소리초: +(await js(() => app.end / 705600000)).toFixed(1), 받아쓰기초: +((t2 - t1) / 1000).toFixed(1), 틀린글자율: +wrong.toFixed(3), 낱말안을띄운곳: cuts }); fact('자막', L); assert.ok(L.length >= 3, JSON.stringify(L)); assert.ok(wrong < .2, `틀린 글자 ${(wrong * 100).toFixed(0)}%`); assert.ok(cuts.length <= 1, `낱말 안을 띄운 곳: ${cuts.join(', ')}`);
 });
 
 test('화면 읽기 기능이 단추 이름을 읽는다', async t => {

@@ -9,7 +9,11 @@ const fs = require('node:fs'), path = require('node:path'), { spawnSync } = requ
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
 const SLOW = +process.env.MADI_SLOW || 1;      // 느린 곳에서는 기다리는 시간을 이만큼 늘린다
 
-const live = new Set(), sleep = ms => new Promise(ok => setTimeout(ok, ms)); // live는 띄워 둔 앱의 프로세스
+const live = new Set(), sleep = ms => new Promise(ok => setTimeout(ok, ms)), limit = ms => new Promise(ok => setTimeout(ok, ms * SLOW).unref()); // live는 띄워 둔 앱의 프로세스, limit는 기다릴 한계
+/** 이 시험이 띄운 프로그램들의 번호 */
+const children = () => spawnSync('pgrep', ['-P', String(process.pid)], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(Number);
+/** 이어지지 못한 앱을 끄면 Playwright 안에서 "Process failed to launch!"가 뒤늦게 터진다. 다시 띄우면 되는 일이므로 시험의 실패로 세지 않게 흘려보낸다 */
+let hushed = false; const hush = () => { if (hushed) return; hushed = true; const emit = process.emit; process.emit = function (name, e) { return name === 'unhandledRejection' && /failed to launch/.test(e?.message) || emit.apply(this, arguments); }; };
 /** 맥의 확인 창(키체인 암호, 권한)이 앱을 붙잡으면 시험도 끝없이 기다린다. 시험 하나가 sec초를 넘기면 화면을 찍고 띄운 앱을 모두 꺼서, 어느 시험이 멈췄는지 남긴다 */
 function guard(test, sec = 150) {
   let clock; test.afterEach(() => clearTimeout(clock)); test.beforeEach(t => { clock = setTimeout(() => {
@@ -22,10 +26,13 @@ async function driver() {
   /** 앱을 띄운다. 설정과 보관함은 시험용 폴더에 둔다 */
   D.launch = async (data, { w = 1440, h = 900, env: more, exe = process.env.MADI_APP } = {}) => {
     const env = { ...process.env, MADI_TEST: '1', MADI_DATA: data, MADI_CLAUDE_URL: claude.url, MADI_OPENAI_URL: gpt.url + '/v1', ...more };
-    // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 끄고 다시 띄운다
+    // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 이번에 띄운 것을 끄고 다시 띄운다
+    const how = exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env };
     for (let n = 1; ; n++) {
-      D.app = await _electron.launch(exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env }); const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p));
-      if (await Promise.race([D.app.evaluate(() => true).catch(() => false), sleep(10000 * SLOW)])) break; D.app.process().kill('SIGKILL'); if (n === 3) throw new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
+      const old = new Set(children()), up = await Promise.race([_electron.launch(how).catch(e => e), limit(25000)]); D.app = up?.evaluate ? up : null;
+      if (D.app) { const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p)); if (await Promise.race([D.app.evaluate(() => true).catch(() => false), limit(10000)])) break; }
+      hush(); for (const id of children()) if (!old.has(id)) try { process.kill(id, 'SIGKILL'); } catch { /* 이미 꺼졌다 */ }
+      if (n === 3) throw up instanceof Error ? up : new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
     }
     if (process.env.MADI_LOG) { D.app.process().stdout.on('data', b => process.stdout.write('[앱] ' + b)); D.app.process().stderr.on('data', b => process.stdout.write('[앱] ' + b)); }
     await D.attach(await D.app.firstWindow()); await D.size(w, h);

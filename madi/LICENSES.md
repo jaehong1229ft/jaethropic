@@ -26,6 +26,8 @@
 
 **말 받아쓰기 모델(앱에 넣지 않고, 처음 쓸 때 사용자가 내려받는다).** SenseVoice Small(2024-07-17, FunAudioLLM/Alibaba)을 sherpa-onnx가 바꾼 파일이고, 조건은 받은 폴더의 LICENSE가 가리키는 FunASR 모델 조건(https://github.com/modelscope/FunASR?tab=readme-ov-file#license)이다. 말하는 곳을 찾는 Silero VAD(https://github.com/snakers4/silero-vad)는 MIT다. 혼자 쓰는 데에는 문제가 없지만, 이 모델을 넣어 앱을 나눠 주거나 팔 계획이 생기면 그 조건을 먼저 읽는다.
 
+**띄어쓰기 점수표(`main/spacing.bin`).** `tools/spacing/`으로 이 저장소에서 만들었다. 가르친 글의 문장은 들어 있지 않고 글자 조각마다 점수만 있다. 가르친 글은 KorNLI와 KorSTS(kakaobrain, CC BY-SA 4.0, https://github.com/kakaobrain/KorNLUDatasets), UD_Korean-Kaist와 UD_Korean-GSD(CC BY-SA 4.0, https://github.com/UniversalDependencies), 한국어 위키백과를 문장으로 정리한 kowikitext(CC BY-SA 3.0, https://github.com/lovit/kowikitext), Chatbot_data(Youngsook Song, MIT, https://github.com/songys/Chatbot_data), NSMC(CC0 1.0, https://github.com/e9t/nsmc)다. NSMC의 띄어쓰기는 Kiwi(https://github.com/bab2min/Kiwi)로 고쳐 썼다. 가르친 글의 조건을 따라 이 점수표도 CC BY-SA 4.0으로 둔다. 시험 문장 `tools/spacing/sentences.txt`의 300개는 직접 쓴 60개, Chatbot_data에서 고른 120개, KorNLI에서 고른 120개다.
+
 **공개된 방법을 보고 직접 짠 계산.** 소리 필터는 Robert Bristow-Johnson의 Audio EQ Cookbook, 소리 크기 재기는 ITU-R BS.1770, 손떨림 보정의 화면 맞추기는 Lucas-Kanade 계열의 역합성 정렬(Baker와 Matthews, 2004)을 따랐다. 코드는 가져오지 않았다.
 
 Claude 로고는 Anthropic, OpenAI 로고는 OpenAI의 상표다. 이 저장소에는 넣지 않았고, 단추에 두 서비스를 가리키는 데에만 쓴다. Final Cut Pro와 ProRes는 Apple Inc.의 상표다. 마디는 Apple, Anthropic, OpenAI가 만들거나 보증한 앱이 아니다.

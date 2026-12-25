@@ -16,13 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # flow는 앱의 사용 흐름과 AI 연결, mac은 맥에서만 되는 시험. 설치가 15초라 나눠서 함께 돌리는 편이 빠르다
         # 인텔 맥에는 쓸 만한 그래픽 장치가 없어 화면을 소프트웨어로 그린다. 애플 칩 macOS 15는 배정이 자주 밀린다
         include:
-          - { os: macos-15 }
-          - { os: macos-26 }
-          - { os: macos-15-intel, chip: x86_64, args: --use-gl=angle --use-angle=swiftshader }
+          - { os: macos-15, part: mac }
+          - { os: macos-26, part: mac }
+          - { os: macos-15, part: flow }
+          - { os: macos-26, part: flow }
+          - { os: macos-15-intel, part: flow, chip: x86_64, args: --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 42
+    timeout-minutes: 32
     env:
       MADI_APP: /Applications/Madi.app/Contents/MacOS/Madi
       MADI_SHOTS: /tmp/shots
@@ -48,6 +51,7 @@ jobs:
             bare /bin/bash madi/install.sh; clean; cmp /tmp/gpt.png "$KEEP/gpt.png"; echo "간직한 로고를 다시 씀"; cmp /tmp/claude.png "$KEEP/claude.png"; echo "겹의 로고를 가져옴"; codesign --verify --deep --strict /Applications/Madi.app; plutil -extract NSMicrophoneUsageDescription raw /Applications/Madi.app/Contents/Info.plist; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 사용 흐름 시험
+        if: matrix.part == 'flow'
         timeout-minutes: 14
         run: |
           cd madi && set -o pipefail
@@ -55,13 +59,13 @@ jobs:
           if [ "$MADI_ARCH" = x86_64 ]; then export MADI_SLOW=4; only=(--test-name-pattern='처음 켜면|영상을 만들어|⌘N으로|자르고, 지우고|다시 켜면'); fi
           node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
-        if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
+        if: matrix.part == 'mac'
         timeout-minutes: 18
         run: |
           cd madi && set -o pipefail
           node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결과 계산 시험
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'flow' }}
         timeout-minutes: 10
         run: |
           cd madi && set -o pipefail
@@ -92,9 +96,10 @@ jobs:
       - name: 창 그림 남기기
         if: always()
         run: |
-          [ -f /tmp/shots/window.png ] || exit 0
-          sips -s format jpeg -s formatOptions 45 -Z 1100 /tmp/shots/window.png --out /tmp/w.jpg >/dev/null; ls -l /tmp/w.jpg
+          # 시험이 멈췄으면 그때의 화면을, 아니면 앱의 창을 남긴다
+          f=/tmp/shots/stuck.png; [ -f $f ] || f=/tmp/shots/window.png; [ -f $f ] || exit 0
+          sips -s format jpeg -s formatOptions 45 -Z 1100 $f --out /tmp/w.jpg >/dev/null; ls -l $f /tmp/w.jpg
           base64 -i /tmp/w.jpg | tr -d '\n' | fold -w 3800 | awk '{ k = NR <= 10 ? "notice" : NR <= 20 ? "warning" : "error"; if (NR <= 30) printf "::%s title=창%03d::%s\n", k, NR, $0 }'
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ matrix.os }}-${{ matrix.chip || 'arm64' }}", path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }
+        with: { name: "shots-${{ matrix.os }}-${{ matrix.part }}", path: /tmp/shots, retention-days: 1, if-no-files-found: ignore }

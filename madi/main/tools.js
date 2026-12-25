@@ -20,7 +20,7 @@ function install({ ipcMain, MAC, CACHE, canRead, canWrite, grant, info, send }) 
     await fsp.rename(tmp, to); return info(grant(to));
   });
   /** 내보내기 중간에만 쓰는 임시 파일의 자리. 다 쓰면 drop-file로 지운다 */
-  ipcMain.handle('scratch', async (_, name) => { const p = path.join(CACHE, 'convert', randomUUID().slice(0, 8) + '-' + path.basename(String(name || 'tmp')).replace(/[^\p{L}\p{N}._ -]/gu, '').slice(-60) + '.mp4'); await fsp.mkdir(path.dirname(p), { recursive: true }); canWrite.add(p); canRead.add(p); return p; });
+  ipcMain.handle('scratch', async (_, name) => { const p = path.join(CACHE, 'convert', randomUUID().slice(0, 8) + '-' + path.basename(String(name || 'tmp')).replace(/[^\p{L}\p{N}._ -]/gu, '').slice(-60) + '.mov'); await fsp.mkdir(path.dirname(p), { recursive: true }); canWrite.add(p); canRead.add(p); return p; });
   ipcMain.on('job-stop', (_, id) => jobs.get(id)?.kill());
   require('./speech.js').install({ ipcMain, CACHE, send });
   ipcMain.handle('drop-file', async (_, p) => { p = path.resolve(p); if (p.startsWith(CACHE + path.sep) || canWrite.has(p)) await fsp.rm(p, { force: true }); });

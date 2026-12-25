@@ -79,12 +79,13 @@ export const sizeFor = (S, short) => { if (!short) return [S.w & ~1, S.h & ~1]; 
 /** o: { fmt, short, q, fps, a, b, caps, srt, view, to } */
 export async function exportFile(app, o) {
   const F = FORMATS[o.fmt], view = o.view || app.view, S = seqOf(app.lib, view), lib = app.lib, [w, h] = sizeFor(S, o.short), to = o.to || await app.bridge.saveDialog({ name: o.name || S.name, ext: F.ext }); if (!to) return null; await flush(app); const t0 = performance.now(), name = base(to);
-  // ProRes는 크롬이 만들지 못한다. 높은 화질로 한 번 만든 뒤 맥의 변환기(avconvert)로 바꾼다. 앞 단계가 전체의 6할쯤 걸린다
+  // ProRes는 크롬이 만들지 못한다. 높은 화질로 한 번 만든 뒤 맥의 변환기(avconvert)로 바꾼다. 앞 단계가 전체의 6할쯤 걸린다.
+  // 이때 소리는 압축하지 않는다. AAC는 끝에 꼬리가 붙는데, 소리가 그림보다 길면 변환기가 마지막 화면을 한 장 더 붙인다
   const mid = F.preset ? await app.bridge.scratch(name) : to, part = F.preset ? .6 : 1, r = await app.work(`내보내는 중: ${name}`, async (on, sig) => {
     const show = (at, text) => { on(at, text); app.bridge.progress(at); }, id = await app.bridge.out.open(mid); let q = null, made = null, was = 0;
     try {
       try {
-        const j = runExport({ lib, view, out: id, fonts: app.fontList || [], o: { kind: F.kind, ext: F.preset ? 'mp4' : F.ext, codec: F.codec || 'avc', w, h, fd: o.fps, a: o.a, b: o.b, q: F.preset ? 92 : o.q ?? 60, audio: 'aac', caps: o.caps !== false, off: app.off, title: S.name } }, m => { was = m.at ?? was; show(was * part, m.text || (m.left != null ? left(m.left) : '')); });
+        const j = runExport({ lib, view, out: id, fonts: app.fontList || [], o: { kind: F.kind, ext: F.preset ? 'mov' : F.ext, codec: F.codec || 'avc', w, h, fd: o.fps, a: o.a, b: o.b, q: F.preset ? 92 : o.q ?? 60, audio: F.preset ? 'pcm-s24' : 'aac', caps: o.caps !== false, off: app.off, title: S.name } }, m => { was = m.at ?? was; show(was * part, m.text || (m.left != null ? left(m.left) : '')); });
         sig.addEventListener('abort', j.stop); q = await j;
       } finally { made = await app.bridge.out.close(id, !!q); }
       if (F.preset) { const jid = 'x' + Date.now(), off = app.bridge.onJob((k, at) => { if (k === jid) show(part + at * (1 - part), 'ProRes로 바꾸는 중'); }); sig.addEventListener('abort', () => app.bridge.stopJob(jid)); try { await app.bridge.avconvert({ id: jid, from: made.path, to, preset: F.preset }); } finally { off(); app.bridge.dropFile(made.path); } }

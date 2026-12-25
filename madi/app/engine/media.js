@@ -20,7 +20,7 @@ export class MediaFile {
       this.input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.CustomSource({ prefetchProfile: 'fileSystem', maxCacheSize: 48 << 20,
         getSize: async () => { const r = await fetch(urlOf(this.path), { method: 'HEAD' }); if (!r.ok) throw Object.assign(new Error(r.status === 404 ? '파일이 없습니다.' : '파일을 열 수 없습니다.'), { gone: r.status === 404 }); return +r.headers.get('x-size'); },
         read: async (a, b) => { const r = await fetch(urlOf(this.path), { headers: { range: `bytes=${a}-${b - 1}` } }); if (!r.ok) throw new Error('파일을 읽다가 멈췄습니다.'); return new Uint8Array(await r.arrayBuffer()); } }) });
-      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores(); const cs = await this.v?.getColorSpace().catch(() => null); this.hdr = ['hlg', 'pq'].includes(cs?.transfer) ? cs.transfer : null; return this;
+      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores(); const cs = await this.v?.getColorSpace().catch(() => null); this.hdr = ['hlg', 'pq'].includes(cs?.transfer) ? cs.transfer : null; if (this.hdr) this.way = await wayOf(); return this;
     })().catch(e => { this.opening = null; throw e; });
   }
   close() { this.input?.dispose?.(); this.pcm = null; }
@@ -41,12 +41,28 @@ export class MediaFile {
   sound() { return this.pcm ||= new Pcm(this); }
 }
 
-/** 10·12비트 화면(ProRes, 카메라 원본). 브라우저가 8비트 색으로 바꿀 때 파랑이 어두워지므로, 밝기(Y)와 색차(U, V) 값을 그대로 들고 있다가 GPU에서 색으로 바꾼다(gl.js planes) */
+/** 프로그램으로 푼 화면(ProRes, 10비트 원본, 전용 장치가 없는 압축). 밝기(Y)와 색차(U, V) 값을 그대로 들고 있다가 GPU에서 색으로 바꾼다(gl.js planes).
+ *  브라우저에 맡기면 10비트에서는 파랑이 어두워지고, 8비트에서는 맨 아랫줄이 초록으로 물든다. 전용 장치가 푼 화면은 꺼내 오는 데 시간이 걸리므로 브라우저에 맡긴다 */
 class Deep {
   constructor(s, b, layout, pool) { this.b = b; this.pool = pool; this.layout = layout; this.format = s.format; this.colorSpace = s.colorSpace; this.rotation = s.rotation; this.timestamp = s.timestamp; this.duration = s.duration; this.w = s.codedWidth; this.h = s.codedHeight; }
   close() { if (this.b && this.pool.length < 8) this.pool.push(this.b); this.b = null; }
 }
 async function deep(s, pool) { const n = s.allocationSize(), i = pool.findIndex(b => b.length === n), b = i < 0 ? new Uint8Array(n) : pool.splice(i, 1)[0]; try { return new Deep(s, b, await s.copyTo(b), pool); } finally { s.close(); } }
+
+/** 해독기를 만드는 부품. bare면 HDR 화면의 색을 브라우저가 바꾸다가 밝은 곳을 잘라 버리지 않게, SDR이라고 적어 신호 그대로 받는다 */
+function sinkOf(v, o, bare) { const s = new MB.VideoSampleSink(v, o); if (bare) s._track = Object.create(v, { getDecoderConfig: { value: async () => { const c = await v.getDecoderConfig(); return { ...c, colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: c.colorSpace?.matrix || 'bt2020-ncl', fullRange: !!c.colorSpace?.fullRange } }; } } }); return s; }
+
+/** 전용 장치가 푼 HDR 화면이 GPU에 어떻게 올라가는지: 'f16'과 'u8'은 신호 그대로(16비트, 8비트), null은 브라우저가 이미 색을 바꾼 것.
+ *  맥의 해독기는 SDR이라고 적어 준 것을 무시하고 파일 안의 표식을 쓰는데, 그 화면을 브라우저가 어떻게 다루는지는 표준에 없다. 값을 아는 색 판(신호 .65의 회색)을 한 번 풀어 재 보고 정한다 */
+let way = null; const wayOf = () => way ||= Promise.race([measure().catch(() => 'u8'), new Promise(ok => setTimeout(ok, 4000, 'u8'))]);
+async function measure() {
+  const r = await fetch('/app/engine/hlg.mp4'), i = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.BufferSource(await r.arrayBuffer()) }), s = await sinkOf(await i.getPrimaryVideoTrack(), {}, true).getSample(.1), f = s.toVideoFrame(), g = new OffscreenCanvas(1, 1).getContext('webgl2'), tex = g.createTexture(), want = .6495;
+  try {
+    g.getExtension('EXT_color_buffer_float'); g.bindTexture(g.TEXTURE_2D, tex); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.bindFramebuffer(g.FRAMEBUFFER, g.createFramebuffer());
+    const off = deep => { const v = deep ? new Float32Array(4) : new Uint8Array(4); g.texImage2D(g.TEXTURE_2D, 0, deep ? g.RGBA16F : g.RGBA8, g.RGBA, deep ? g.HALF_FLOAT : g.UNSIGNED_BYTE, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); g.readPixels(140, 45, 1, 1, g.RGBA, deep ? g.FLOAT : g.UNSIGNED_BYTE, v); return g.getError() ? 1 : Math.abs(v[1] / (deep ? 1 : 255) - want); };
+    return off(true) < .001 ? 'f16' : off(false) < .02 ? 'u8' : null;
+  } finally { f.close(); s.close(); i.dispose(); g.getExtension('WEBGL_lose_context')?.loseContext(); }
+}
 
 /** 화면을 차례로 푸는 창구. 앞으로 조금씩 나아갈 때 가장 빠르고, 멀리 뛰면 가까운 온전한 화면(키프레임)부터 다시 푼다.
  * plain이면 브라우저가 색을 바꾼 화면을 그대로 준다(작은 그림에 쓴다) */
@@ -56,9 +72,8 @@ export class Frames {
     if (this.dec) return; if (this.opening) return this.opening;
     return this.opening = (async () => { await this.file.open(); if (!this.file.v) throw new Error('그림이 없는 파일입니다.'); this.sink = this.source(); this.packets = new MB.EncodedPacketSink(this.file.v); await this.fresh(); })().finally(() => { this.opening = null; });
   }
-  /** 해독기. HDR 파일은 브라우저가 밝은 곳을 잘라 버리지 않게, 색을 바꾸지 않은 신호로 받는다(SDR이라고 적어 둔다) */
-  source() { const v = this.file.v, s = new MB.VideoSampleSink(v, this.soft ? { hardwareAcceleration: 'prefer-software' } : {}); if (this.file.hdr && !this.plain) s._track = Object.create(v, { getDecoderConfig: { value: async () => { const c = await v.getDecoderConfig(); return { ...c, colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: c.colorSpace?.matrix || 'bt2020-ncl', fullRange: !!c.colorSpace?.fullRange } }; } } }); return s; }
-  async fresh() { try { this.dec?.close(); } catch { /* 오류로 이미 닫힘 */ } const g = ++this.gen; this.fed = null; this.eof = false; this.start = -Infinity; this.line = Promise.resolve(); const old = () => g !== this.gen || this.skip || this.dead, d = await this.sink._createDecoder(s => { if (old()) return s.close(); if (this.plain || !/P1[02]$/.test(s.format) || s.colorSpace.matrix === 'rgb') return this.take(s); this.line = this.line.then(() => deep(s, this.pool)).then(f => old() ? f.close() : this.take(f)).catch(e => { if (!old()) { this.err = e; this.ring(); } }); }, e => { if (g !== this.gen || this.dead) return; this.err = e; this.ring(); }); if (this.dead) return d.close(); this.dec = d; d.onDequeue = () => this.ring(); }
+  source() { return sinkOf(this.file.v, this.soft ? { hardwareAcceleration: 'prefer-software' } : {}, this.file.hdr && !this.plain); }
+  async fresh() { try { this.dec?.close(); } catch { /* 오류로 이미 닫힘 */ } const g = ++this.gen; this.fed = null; this.eof = false; this.start = -Infinity; this.line = Promise.resolve(); const old = () => g !== this.gen || this.skip || this.dead, d = await this.sink._createDecoder(s => { if (old()) return s.close(); if (this.plain || !/^I4/.test(s.format) || s.colorSpace.matrix === 'rgb') return this.take(s); this.line = this.line.then(() => deep(s, this.pool)).then(f => old() ? f.close() : this.take(f)).catch(e => { if (!old()) { this.err = e; this.ring(); } }); }, e => { if (g !== this.gen || this.dead) return; this.err = e; this.ring(); }); if (this.dead) return d.close(); this.dec = d; d.onDequeue = () => this.ring(); }
   ring() { const w = this.waiting; this.waiting = []; for (const f of w) f(); }
   wait(ms = 4000) { return new Promise(ok => { const t = setTimeout(ok, ms, 'late'); this.waiting.push(() => { clearTimeout(t); ok(); }); }); }
   take(s) { let i = this.out.length; while (i && this.out[i - 1].timestamp > s.timestamp) i--; this.out.splice(i, 0, s); if (++this.good > 60) this.tried = 0; this.trim(); this.ring(); }

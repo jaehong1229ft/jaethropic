@@ -88,7 +88,7 @@ export class App {
   wire(player) {
     this.player = player; player.volume(this.prefs.vol); const put = t => { if (this.show.kind === 'br') this.bhead.set(this.show.id, t); else this.head = t; };
     player.listen('time', m => { put(m.t); this.emit('head'); }); player.listen('state', m => { this.skim = this.bskim = null; if (!m.on) { put(m.t); this.remember(); } this.bridge.awake?.(m.on); this.emit('play'); this.emit('head'); }); player.listen('ended', m => { player.on = false; put(m.t); this.emit('play'); this.emit('head'); });
-    player.listen('bad', m => this.emit('bad', m)); player.listen('fault', m => console.error('재생 작업자', m.text));
+    player.listen('bad', m => this.emit('bad', m)); player.listen('fault', m => { console.error('재생 작업자', m.text); if (/WebGL2/.test(m.text) && !this.noGpu) { this.noGpu = true; this.fail(new Error('그래픽 장치를 쓸 수 없어 영상을 그리지 못합니다. 맥을 다시 켜 보세요.')); } });
   }
   setRoles(off, solo) { this.off = off; this.solo = solo; const L = this.L; this.player?.roles(off, solo && L ? this.sel.items.filter(id => L.by.has(id)) : []); this.emit('roles'); }
 

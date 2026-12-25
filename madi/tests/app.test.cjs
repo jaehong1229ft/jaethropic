@@ -5,7 +5,7 @@
 //   맥     MADI_APP=/Applications/Madi.app/Contents/MacOS/Madi NODE_PATH=$(npm root -g) node --test tests/app.test.cjs
 //   화면을 그림으로 남기려면 MADI_SHOTS=<폴더>
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { driver, CMD, MAC } = require('./drive.cjs'), M = require('./media.cjs'), TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-test-'))), DATA = path.join(TMP, 'data'), SEC = 705600000;
+const { driver, guard, CMD, MAC } = require('./drive.cjs'), M = require('./media.cjs'), TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-test-'))), DATA = path.join(TMP, 'data'), SEC = 705600000;
 let D, C = {}; const via = k => (...a) => D[k](...a), [js, run, key, shot, wait, answer, line, at] = ['js', 'run', 'key', 'shot', 'wait', 'answer', 'line', 'at'].map(via), f = n => path.join(TMP, n);
 const facts = [], fact = (k, v) => { facts.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`); if (process.env.MADI_SHOTS) fs.writeFileSync(path.join(process.env.MADI_SHOTS, 'facts-app.txt'), facts.join('\n') + '\n'); };
 /** 타임라인을 "이름@시작+길이/층"으로 줄여 쓴다 */
@@ -16,7 +16,7 @@ const drag = async (a, b, n = 6) => { const m = D.page.mouse; await m.move(...a)
 const fresh = async (clips = [C.blue, C.coral]) => { for (let i = 0; i < 3 && await js(() => !!document.querySelector('.dlg')); i++) await key('Escape'); await run('project.new', { name: '시험', w: 640, h: 360, fps: '30' }); if (clips.length) await run('edit.append', { clips }); await js(() => { app.pick({ items: [], clips: [], range: null }); app.goto(0); app.setFocus('tl'); app.tl.fit(); if (app.tool !== 'select') { app.tool = 'select'; app.emit('tool'); } }); await wait(250); };
 const near = (a, b, d, why) => assert.ok(Math.abs(a - b) <= d, `${why || ''} ${a} ≠ ${b}(±${d})`);
 
-test.before(async () => { D = await driver(); await D.launch(DATA); }, { timeout: 120000 });
+guard(test); test.before(async () => { D = await driver(); await D.launch(DATA); }, { timeout: 120000 });
 test.after(async () => { await D.end(); await D.sweep(TMP); });
 test.afterEach(() => { const E = D.errors.splice(0); assert.deepEqual(E, [], '화면 코드에서 난 오류'); });
 
@@ -61,6 +61,14 @@ const PATCH = {
   hlg: [[0, 0, 0], [61, 61, 61], [137, 137, 137], [194, 194, 194], [229, 229, 229], [249, 249, 249], [255, 255, 255], [255, 255, 255], [239, 0, 36], [0, 231, 0], [0, 44, 211], [222, 156, 128], [188, 117, 102], [0, 136, 205], [16, 16, 16], [231, 226, 0]],
   pq: [[0, 0, 0], [44, 44, 44], [180, 180, 180], [249, 249, 249], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 131, 78], [248, 81, 62], [0, 105, 255], [5, 5, 5], [255, 248, 0]],
 };
+test('영상의 가장자리 줄도 색이 맞다', async () => {
+  // 높이가 16의 배수가 아닌 영상은 압축할 때 여백이 붙는다. 여백의 색이 마지막 줄에 섞이면 화면 끝에 초록 줄이 보인다
+  const bad = []; for (const [w, h, fmt] of [[640, 360, 'h264'], [360, 632, 'h264'], ...(MAC ? [[1280, 720, 'h264'], [640, 360, 'hevc'], [640, 360, 'prores']] : [])]) {
+    const n = f(`가장자리 ${w} ${fmt}.${fmt === 'prores' ? 'mov' : 'mp4'}`); await M.film(D, n, { sec: .5, w, h, c: '#d06a5a', fmt }); const [c] = await D.media(n), p = await M.pixels(D, .2, { view: { id: c }, w, h }), px = (x, y) => [...p.d.slice((y * w + x) * 4, (y * w + x) * 4 + 3)], far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    for (let k = 1; k < 8; k++) { const x = Math.round(w * k / 8), y = Math.round(h * k / 8); for (const [side, a, b] of [['위', px(x, 0), px(x, 3)], ['아래', px(x, h - 1), px(x, h - 4)], ['왼쪽', px(0, y), px(3, y)], ['오른쪽', px(w - 1, y), px(w - 4, y)]]) if (far(a, b) > 14) bad.push([w, fmt, side, k, a.join(), b.join()]); }
+  }
+  assert.deepEqual(bad, []);
+});
 test('10비트, HDR, 투명한 영상의 색이 맞다', async () => {
   const L = ['sdr10.mov', 'sdr10.webm', 'hlg.webm', 'pq.webm', ...(MAC ? ['sdr10.mp4', 'hlg.mp4', 'pq.mp4'] : [])], got = await D.media(...L.map(n => path.join(__dirname, 'files', n))), bad = [], far = {};
   for (const [i, n] of L.entries()) { const W = PATCH[n.split('.')[0]], cols = W.length / 2, p = await M.pixels(D, .06, { view: { id: got[i] }, w: 160, h: 90 }); far[n] = 0; W.forEach((w, k) => { const x = Math.round((k % cols + .5) * 160 / cols), y = k < cols ? 22 : 67, o = (y * 160 + x) * 4, c = [...p.d.slice(o, o + 3)], d = Math.max(...c.map((v, j) => Math.abs(v - w[j]))); far[n] = Math.max(far[n], d); if (d > 4) bad.push([n, k, c.join(), w.join()]); }); }
@@ -76,6 +84,15 @@ test('타이틀과 자막을 넣고 보관함에 남긴다', async () => {
   await fresh(); await go(1); if (MAC) await key('Control+t'); else await run('title.add', { kind: 'basic', text: '제목', at: 1, dur: 4 }); assert.equal((await line()).filter(x => x[0] === 'title').length, 1); await undo(); const lit = async t => { const p = await M.pixels(D, t, { w: 320, h: 180 }); let n = 0; for (let i = 180 * .7 * 320 * 4 | 0; i < p.d.length; i += 4) if (Math.min(p.d[i], p.d[i + 1], p.d[i + 2]) > 200) n++; return n; }, n0 = await lit(2);
   await run('cap.add', { list: [[1, 3, '안녕하세요'], [3.2, 5, '둘째 자막입니다']] }); assert.ok(await lit(2) > n0 + 40, '자막이 화면 아래에 보인다'); await answer('save', [f('자막.srt')]); await js(async () => (await import('/app/files.js')).exportCaptions(app)); await wait(300); assert.equal(fs.readFileSync(f('자막.srt'), 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '').trim(), '1\n00:00:01,000 --> 00:00:03,000\n안녕하세요\n\n2\n00:00:03,200 --> 00:00:05,000\n둘째 자막입니다'); await go(2); await wait(400); await shot('caption');
 });
+test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', async () => {
+  // 맥을 켠 뒤 이 앱에서 처음 치는 한글은 첫소리가 조합 없이 들어온다. 실제 입력기가 보내는 순서(mac.test.cjs의 told로 적은 것)를 그대로 흉내 낸다
+  const ime = await D.page.context().newCDPSession(D.page), put = text => ime.send('Input.insertText', { text }), mark = (text, over) => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }), told = async (...L) => { for (const x of L) { await mark(x[0]); await mark(x.at(-1)); await put(x.at(-1)); } }, got = {};
+  await fresh(); const id = (await ids())[0], name = async (n, f) => { await js(id => { app.pick({ items: [id] }); app.dlg('renameItem'); }, id); await wait(300); await f(); await key('Enter'); if (await js(() => !!document.querySelector('.dlgwrap'))) await key('Enter'); got[n] = await js(id => app.L.by.get(id).it.name, id); };
+  await name('다음 글쇠가 첫소리를 덮는다', async () => { await put('ㅎ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄴ', 'ㄱ그글'); }); await name('받침이 둘', async () => { await put('ㄷ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); });
+  await name('첫 글자만 조합 없이', async () => { await put('ㅎ'); await js(() => document.activeElement.setSelectionRange(0, 1)); await put('하'); await told('ㄴ', 'ㄱ그글'); }); await name('보통 때', () => told('ㅎ하한', 'ㄱ그글'));
+  await ime.detach(); assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글' });
+});
+
 test('소리: 크기 맞추기, 말 없는 곳 자르기, 박자 찾기', async () => {
   await fresh([C.blue]); const peak = await js(async () => { const e = app.L.all[0]; return (await app.run('auto.level', { items: [e.it.id] }, { quiet: true })) || 0; }); fact('크기 맞추기', peak); assert.notEqual(await js(() => app.L.all[0].it.a?.vol ?? 0), 0, '음량이 바뀐다');
   await run('project.new', { name: '말', w: 640, h: 360, fps: '30' }); await run('edit.append', { clips: [C.talk] }); await run('auto.silence', {}); const L = await line(), sum = L.reduce((s, x) => s + x[3], 0); fact('말 없는 곳을 자른 뒤', L.map(x => x.slice(2, 4))); assert.equal(L.length, 3, JSON.stringify(L)); assert.ok(sum > 4.3 && sum < 5.6, '남은 길이 ' + sum);

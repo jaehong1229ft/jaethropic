@@ -6,7 +6,7 @@
 //   주의   시험하는 동안 키보드와 마우스를 건드리지 않는다. 입력기가 바뀐다. 진짜 마이크는 시험하지 않는다(크롬의 가짜 마이크를 쓴다).
 //          받아쓰기 모델 약 163MB를 한 번 내려받는다. 마지막 시험은 앱을 평소처럼 켜므로 내 보관함에 시험용 영상이 하나 남는다.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync, spawnSync } = require('node:child_process');
-const { driver, MAC } = require('./drive.cjs'), M = require('./media.cjs');
+const { driver, guard, MAC } = require('./drive.cjs'), M = require('./media.cjs');
 if (!MAC || !process.env.MADI_APP) { test('맥에서만 하는 시험', { skip: true }, () => {}); return; }
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-mac-'))), DATA = path.join(TMP, 'data'), HELP = path.join(TMP, 'help'), BUNDLE = process.env.MADI_APP.replace(/\/Contents\/MacOS\/.*$/, ''), at = n => path.join(TMP, n);
@@ -25,7 +25,7 @@ const fresh = async (...clips) => { for (let i = 0; i < 4 && (await dialogs()).l
 const watch = async (sec, t = 0) => { await js(t => { app.goto(t); window.seen = []; window.unsee?.(); window.unsee = app.player.listen('time', m => seen.push([performance.now(), m.t / app.S.fd, m.drops])); return app.player.play({ t }); }, t); await sleep(sec * 1000); return js(() => { app.halt(); unsee(); const n = seen.length; return n < 2 ? { 초당: 0 } : { 초당: +((n - 1) / (seen[n - 1][0] - seen[0][0]) * 1000).toFixed(1), 건너뜀: seen[n - 1][2] }; }); };
 const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 240000 });
 
-test.before(async () => {
+guard(test, 240); test.before(async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); [sound] = await D.media(M.wav(at('박자.wav'), M.beat(120, 6)));
   const ms = await M.film(D, at('산책.mp4'), { sec: 4, w: 1280, h: 720, sound }); fact('720p 4초를 H.264로 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); [film] = await D.media(at('산책.mp4')); await front();
 }, { timeout: 420000 });
@@ -64,13 +64,25 @@ test('내보낸 파일의 소리와 그림이 맞는다', async () => {
     let af = null; try { run('/usr/bin/afconvert', '-f', 'WAVE', '-d', 'LEI16@48000', '-c', '1', f, w); const b = fs.readFileSync(w), o = b.indexOf('data') + 8; af = top(new Int16Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + b.length - (b.length - o) % 2))); } catch { /* 영상 파일은 읽지 못할 수 있다 */ }
     out[fmt] = { '앱(ms)': +((mine[0] - 2) * 1000).toFixed(2), '퀵타임(ms)': +((qt - 2) * 1000).toFixed(2), 'afconvert(ms)': af == null ? null : +((af - 2) * 1000).toFixed(2), 길이: +mine[1].toFixed(4) }; if (Math.abs(mine[0] - 2) > .004) bad.push([fmt, '앱', mine[0]]); if (Math.abs(qt - 2) > .012) bad.push([fmt, '퀵타임', qt]); if (Math.abs(mine[1] - 4) > .002 && !['m4a', 'mp3'].includes(fmt)) bad.push([fmt, '길이', mine[1]]);
   }
-  fact('2초에 낸 소리가 늦는 정도', out); assert.deepEqual(bad, []);
+  fact('2초에 낸 소리가 늦는 정도', out);
+  if (bad.some(b => b[0] === 'prores')) { // 무엇이 길이를 늘리는지 가린다: 소리의 형식인지, 변환기인지
+    const tries = {}; for (const [n, from, ...more] of [['h264', '딱 h264.mp4'], ['h264, 길이를 줌', '딱 h264.mp4', '--duration', '4'], ['mov', '딱 mov.mov']]) try { run('/usr/bin/avconvert', '--source', at(from), '--preset', 'PresetAppleProRes422LPCM', '--output', at(`길이 ${n}.mov`), '--replace', ...more); const [c] = await D.media(at(`길이 ${n}.mov`)); tries[n] = await js(c => app.lib.media[app.lib.clips[c].media].dur / 705600000, c); } catch (e) { tries[n] = String(e.stderr || e.message).trim().slice(-160); }
+    fact('ProRes의 길이', tries); fact('변환기 설명', spawnSync('/usr/bin/avconvert', ['--help'], { encoding: 'utf8', timeout: 20000 }).stdout.replace(/\s+/g, ' ').slice(0, 1500));
+  }
+  assert.deepEqual(bad, []);
 });
 
-test('아이폰 방식의 HDR을 맥은 어떻게 바꾸나(견주어 보기)', async () => {
-  // 앱의 색은 app.test.cjs가 본다. 여기서는 맥의 변환기가 같은 색 판을 SDR로 바꾼 값을 남겨 견준다
-  const out = {}; for (const n of ['hlg', 'pq']) { const f = at(n + ' 맥이 바꿈.mp4'); try { run('/usr/bin/avconvert', '--source', path.join(__dirname, 'files', n + '.mp4'), '--preset', 'Preset960x540', '--output', f, '--replace'); const [c] = await D.media(f), p = await M.pixels(D, .1, { view: { id: c }, w: 160, h: 90 }); out[n] = Array.from({ length: 16 }, (_, k) => { const o = ((k < 8 ? 22 : 67) * 160 + 10 + k % 8 * 20) * 4; return [...p.d.slice(o, o + 3)].join(','); }).join(' '); } catch (e) { out[n] = String(e.stderr || e.message).trim().slice(-200); } }
-  fact('맥이 바꾼 HDR', out); fact('해독기가 주는 HDR 화면의 표식', await js(async p => { const { MediaFile } = await import('/app/engine/media.js'), f = new MediaFile(p).frames(), s = await f.at(.1), r = [s.format, s.colorSpace?.transfer, s.colorSpace?.primaries, s.colorSpace?.matrix, s.constructor.name]; f.close(); return r; }, path.join(__dirname, 'files/hlg.mp4')).catch(e => e.message));
+test('아이폰 방식의 HDR 영상', async () => {
+  // 색 판의 색은 app.test.cjs가 본다. 여기서는 맥의 압축기가 만든 HDR 영상도 맞는지 보고, 전용 장치가 푼 화면이 GPU에 어떻게 올라가는지(8비트, 16비트, 2D 캔버스)와 그 시간을 적어 둔다
+  const F = ['hlg', 'pq', 'hlg4k'].map(n => path.join(__dirname, 'files', n + '.mp4')); await D.media(...F);
+  fact('전용 장치가 푼 HDR 화면', await js(async L => {
+    const { MediaFile } = await import('/app/engine/media.js'), g = new OffscreenCanvas(1, 1).getContext('webgl2'), tex = g.createTexture(), out = {}; g.getExtension('EXT_color_buffer_float'); g.bindTexture(g.TEXTURE_2D, tex); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.bindFramebuffer(g.FRAMEBUFFER, g.createFramebuffer());
+    for (const p of L) { const file = new MediaFile(p), fr = file.frames(), v = (await fr.at(.1)).toVideoFrame(), W = v.displayWidth, H = v.displayHeight, q = out[p.split('/').at(-1)] = { 정한방식: file.way, 모양: v.format, 표식: v.colorSpace.transfer }, row = f => Array.from({ length: 8 }, (_, k) => f(Math.round((k + .5) * W / 8), H >> 2));
+      for (const [n, deep] of [['8비트', false], ['16비트', true]]) { const at = (x, y) => { const o = deep ? new Float32Array(4) : new Uint8Array(4); g.readPixels(x, y, 1, 1, g.RGBA, deep ? g.FLOAT : g.UNSIGNED_BYTE, o); return deep ? +(o[1] * 255).toFixed(1) : o[1]; }, up = () => { g.texImage2D(g.TEXTURE_2D, 0, deep ? g.RGBA16F : g.RGBA8, g.RGBA, deep ? g.HALF_FLOAT : g.UNSIGNED_BYTE, v); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); at(1, 1); }; up(); const t = performance.now(); for (let i = 0; i < 8; i++) up(); q[n + ' ms'] = +((performance.now() - t) / 8).toFixed(1); q[n] = row(at).join(' '); }
+      const c = new OffscreenCanvas(W, H).getContext('2d'); c.drawImage(v, 0, 0); q['2D'] = row((x, y) => c.getImageData(x, y, 1, 1).data[1]).join(' '); v.close(); fr.close(); } return out; }, F));
+  const greys = async f => { const [c] = await D.media(f), p = await M.pixels(D, .1, { view: { id: c }, w: 160, h: 90 }); return [await js(c => app.lib.media[app.lib.clips[c].media].video.hdr, c), ...Array.from({ length: 8 }, (_, k) => p.d[(22 * 160 + 10 + k * 20) * 4 + 1])]; }, out = {}, make = (n, from, preset) => { run('/usr/bin/avconvert', '--source', from, '--preset', preset, '--output', at(n), '--replace'); return at(n); };
+  out['맥이 만든 HDR'] = await greys(make('아이폰 HDR.mov', F[2], 'PresetHEVCHighestQuality')); for (const n of [0, 1]) out['맥이 SDR로 바꾼 ' + ['HLG', 'PQ'][n]] = await greys(make(`맥이 바꿈 ${n}.mp4`, F[n], 'Preset960x540'));
+  fact('HDR 색 판의 회색 여덟 칸', out); const [hdr, ...g] = out['맥이 만든 HDR'], want = [0, 61, 137, 194, 229, 249, 255, 255]; assert.equal(hdr, true, '맥의 압축기가 HDR로 남긴다'); assert.ok(g.every((v, i) => Math.abs(v - want[i]) <= 5), `${g} ≠ ${want}`);
 });
 
 test('맥이 만든 영상, 소리, 사진을 읽는다', async () => {
@@ -114,14 +126,15 @@ const rename = async (D, id, w) => { await D.js(id => { app.pick({ items: [id] }
 const retitle = async (D, w) => { const { item } = await D.run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await D.js(id => app.pick({ items: [id] }), item); await sleep(300); await D.page.locator('#insp textarea').first().click(); await sleep(150); await tap('cmd a'); await type(w); await sleep(300); return D.js(id => app.L.by.get(id).it.p.t, item); };
 
 test('처음 보는 앱에서 치는 첫 한글', { timeout: 240000 }, async t => {
-  // 입력기는 앱마다 따로 기억한다. 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. 골라 둔 글 위에 치는 때, 받침이 둘인 글자, 빈 칸을 하나씩 본다
+  // 입력기는 앱마다 따로 기억한다. 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. 골라 둔 글 위에 치는 때, 받침이 둘인 글자, 빈 칸을 하나씩 본다.
+  // 베낀 앱은 이름도 다르게 준다. 같은 이름이면 키체인의 같은 칸을 쓰는데, 서명이 다른 앱이 그 칸을 열면 맥이 암호를 묻는 창을 띄우고 앱을 멈춘다
   if (!await korean(t)) return; const got = {}, want = { 이름: '한글', '이름(겹받침)': '닭과 값', 타이틀: '한글', 채팅: '닭과 값' };
   for (const [i, k] of Object.keys(want).entries()) {
-    const to = at(`베낀 마디 ${i}.app`), T = await driver(); run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.madi.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
-    try { await T.launch(at('베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Madi') }); await T.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); }); await T.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); await T.run('title.gen', { kind: 'solid', at: 0, dur: 2, how: 'append' }); await T.js(() => document.activeElement?.blur?.()); await sleep(700); await listen(T);
+    const to = at(`베낀 마디 ${i}.app`), MADI_NAME = '마디 시험 ' + i, T = await driver(); run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.madi.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
+    try { await T.launch(at('베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Madi'), env: { MADI_NAME } }); await T.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); }); await T.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); await T.run('title.gen', { kind: 'solid', at: 0, dur: 2, how: 'append' }); await T.js(() => document.activeElement?.blur?.()); await sleep(700); await listen(T);
       if (k.startsWith('이름')) got[k] = await rename(T, await T.js(() => app.L.all[0].it.id), want[k]); else if (k === '타이틀') got[k] = await retitle(T, want[k]); else { await T.keys(); await T.js(() => app.chat('claude', true)); await T.until(() => app.talks.claude.ready); await sleep(500); await T.page.locator('.cbox textarea').click(); await type(want[k]); await tap('left'); got[k] = await T.page.locator('.cbox textarea').inputValue(); }
       if (got[k] !== want[k]) await told(T, k);
-    } finally { await T.end(); } }
+    } finally { await T.end(); spawnSync('/usr/bin/security', ['delete-generic-password', '-s', MADI_NAME + ' Safe Storage']); } }
   fact('처음 치는 한글', got); await front(); assert.deepEqual(got, want);
 });
 

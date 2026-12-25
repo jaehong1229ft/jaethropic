@@ -1,14 +1,14 @@
 // 앱 안에서 Claude, GPT와 이야기하며 영상을 고치는 시험. 두 AI는 이 컴퓨터 안의 가짜 서버가 대신하므로 요금이 나가지 않는다.
 // 띄우는 법은 app.test.cjs 맨 위에 있다. 진짜 AI가 얼마나 잘하는지는 여기서 알 수 없다.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { driver, order, ROOT, CMD } = require('./drive.cjs'), M = require('./media.cjs'), TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-test-'))), KEY = { claude: 'sk-ant-test-0123456789', gpt: 'sk-test-0123456789abcdef' };
+const { driver, order, guard, ROOT, CMD } = require('./drive.cjs'), M = require('./media.cjs'), TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'madi-test-'))), KEY = { claude: 'sk-ant-test-0123456789', gpt: 'sk-test-0123456789abcdef' };
 let D, clip; const via = k => (...a) => D[k](...a), [js, run, key, shot, wait, talk] = ['js', 'run', 'key', 'shot', 'wait', 'talk'].map(via);
 const brief = async () => (await D.line()).map(x => `${x[1]}@${x[2]}+${x[3]}${x[4] ? '/' + x[4] : ''}`).join(' '), ids = () => js(() => app.L.all.filter(e => !e.owner).map(e => e.it.id));
 const acts = who => js(w => app.talks[w].items.at(-1).parts?.filter(p => p.kind === 'act').map(p => [p.tool, p.state, String(p.err || p.lines?.find(l => l.err)?.err || '')]) || app.talks[w].items.at(-1), who);
 const open = async who => { if (await js(w => app.chatOpen && app.chatWho === w, who)) return; await key(`${CMD}+Alt+Digit${who === 'claude' ? 9 : 0}`); await D.until(w => app.chatWho === w && app.talks[w].ready, who); await wait(150); };
 const fresh = async () => { await run('project.new', { name: '시험', w: 640, h: 360, fps: '30' }); for (const c of ['#4f6fd0', '#d06a5a', '#4aa386']) await run('title.gen', { kind: 'solid', how: 'append', dur: 3, p: { c } }); await run('edit.append', { clips: [clip] }); await js(() => { app.pick({ items: [], clips: [], range: null }); app.goto(0); app.tl.fit(); }); await wait(200); };
 
-test.before(async () => { D = await driver(); await D.launch(path.join(TMP, 'data')); [clip] = await D.media(M.wav(path.join(TMP, '박자.wav'), M.beat(120, 6))); await fresh(); }, { timeout: 120000 });
+guard(test); test.before(async () => { D = await driver(); await D.launch(path.join(TMP, 'data')); [clip] = await D.media(M.wav(path.join(TMP, '박자.wav'), M.beat(120, 6))); await fresh(); }, { timeout: 120000 });
 test.after(async () => { await D.end(); await D.sweep(TMP); });
 test.afterEach(() => { const E = D.errors.splice(0); assert.deepEqual(E, [], '화면 코드에서 난 오류'); assert.deepEqual([...D.claude.bad.splice(0), ...D.gpt.bad.splice(0)], [], 'AI 회사의 규칙에 어긋난 요청'); });
 

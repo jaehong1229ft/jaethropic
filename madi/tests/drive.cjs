@@ -5,10 +5,17 @@
 //   MADI_SHOTS     화면을 그림으로 남길 폴더
 //   MADI_SLOW      느린 곳에서 기다리는 시간을 몇 배로 할지
 //   MADI_LOG=1     앱이 콘솔에 쓰는 말을 모두 보여 준다
-const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
+const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
 const SLOW = +process.env.MADI_SLOW || 1;      // 느린 곳에서는 기다리는 시간을 이만큼 늘린다
 
+const live = new Set(), sleep = ms => new Promise(ok => setTimeout(ok, ms)); // live는 띄워 둔 앱의 프로세스
+/** 맥의 확인 창(키체인 암호, 권한)이 앱을 붙잡으면 시험도 끝없이 기다린다. 시험 하나가 sec초를 넘기면 화면을 찍고 띄운 앱을 모두 꺼서, 어느 시험이 멈췄는지 남긴다 */
+function guard(test, sec = 150) {
+  let clock; test.afterEach(() => clearTimeout(clock)); test.beforeEach(t => { clock = setTimeout(() => {
+    console.log(`멈춤: '${t.name}'이 ${sec * SLOW}초 안에 끝나지 않아 앱을 끈다`); if (MAC && process.env.MADI_SHOTS) spawnSync('/usr/sbin/screencapture', ['-x', path.join(process.env.MADI_SHOTS, 'stuck.png')], { timeout: 10000 }); for (const p of live) p.kill('SIGKILL');
+  }, sec * 1000 * SLOW); });
+}
 /** Claude와 GPT는 이 컴퓨터 안의 가짜 서버가 대신한다(요금이 나가지 않는다) */
 async function driver() {
   const claude = await mock.anthropic(), gpt = await mock.openai(), D = { claude, gpt, errors: [], ROOT, MAC, CMD, app: null, page: null };
@@ -17,7 +24,7 @@ async function driver() {
     const env = { ...process.env, MADI_TEST: '1', MADI_DATA: data, MADI_CLAUDE_URL: claude.url, MADI_OPENAI_URL: gpt.url + '/v1', ...more };
     // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 끄고 다시 띄운다
     for (let n = 1; ; n++) {
-      D.app = await _electron.launch(exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env });
+      D.app = await _electron.launch(exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env }); const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p));
       if (await Promise.race([D.app.evaluate(() => true).catch(() => false), sleep(10000 * SLOW)])) break; D.app.process().kill('SIGKILL'); if (n === 3) throw new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
     }
     if (process.env.MADI_LOG) { D.app.process().stdout.on('data', b => process.stdout.write('[앱] ' + b)); D.app.process().stderr.on('data', b => process.stdout.write('[앱] ' + b)); }
@@ -29,9 +36,8 @@ async function driver() {
     D.page = page; page.setDefaultTimeout(10000 * SLOW); page.on('pageerror', e => D.errors.push(e.stack || String(e))); page.on('console', m => { if (process.env.MADI_LOG) console.log('[화면]', m.type(), m.text()); if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
     await page.waitForFunction(() => window.app?.ready, null, { timeout: 15000 * SLOW });
   };
-  const sleep = ms => new Promise(ok => setTimeout(ok, ms));
-  /** 앱을 끄고, 완전히 끝날 때까지 기다린다 */
-  D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); await D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(5000)]); };
+  /** 앱을 끄고, 완전히 끝날 때까지 기다린다. 답이 없으면 강제로 끈다 */
+  D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(8000 * SLOW).then(() => c.kill('SIGKILL') && gone)]); };
   D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
@@ -57,4 +63,4 @@ async function driver() {
 }
 /** 가짜 AI에게 '이 도구들을 이 순서로 써라'라고 시키는 글 */
 const order = calls => `{{${JSON.stringify(calls)}}}`;
-module.exports = { driver, order, ROOT, MAC, CMD };
+module.exports = { driver, order, guard, ROOT, MAC, CMD };

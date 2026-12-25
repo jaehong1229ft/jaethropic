@@ -6,7 +6,7 @@ const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require
 const { randomUUID } = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', TEST = process.env.MADI_TEST === '1';
-app.setName('마디'); nativeTheme.themeSource = 'dark';
+app.setName(TEST && process.env.MADI_NAME || '마디'); nativeTheme.themeSource = 'dark';
 if (process.env.MADI_DATA) app.setPath('userData', process.env.MADI_DATA); else app.setPath('userData', path.join(app.getPath('appData'), 'Madi'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('disable-component-update');
 if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); app.commandLine.appendSwitch('use-fake-device-for-media-stream'); app.commandLine.appendSwitch('use-fake-ui-for-media-stream'); }

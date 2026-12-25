@@ -45,18 +45,18 @@ export class GL {
     g.drawArrays(g.TRIANGLES, 0, 3); return dst;
   }
   get blank() { if (this.none?.s === this.stamp) return this.none.t; const g = this.g, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); this.param(); this.none = { s: this.stamp, t }; return t; }
-  /** 화면, 그림, 캔버스를 텍스처로 올린다. t를 주면 그 자리에 다시 올린다 */
-  upload(src, t = null, { flip = true, premul = true } = {}) {
-    const g = this.g; if (t?.fbo) { this.drop(t); t = null; } if (!t || t.stamp !== this.stamp) t = { tex: g.createTexture(), stamp: this.stamp, own: true }; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.tex); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, flip); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, src); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); this.param();
+  /** 화면, 그림, 캔버스를 텍스처로 올린다. t를 주면 그 자리에 다시 올린다. deep이면 16비트로 받는다 */
+  upload(src, t = null, { flip = true, premul = true, deep = false } = {}) {
+    const g = this.g; if (t?.fbo) { this.drop(t); t = null; } if (!t || t.stamp !== this.stamp) t = { tex: g.createTexture(), stamp: this.stamp, own: true }; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.tex); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, flip); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul); g.texImage2D(g.TEXTURE_2D, 0, deep ? g.RGBA16F : g.RGBA8, g.RGBA, deep ? g.HALF_FLOAT : g.UNSIGNED_BYTE, src); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); this.param();
     t.w = src.displayWidth || src.width; t.h = src.displayHeight || src.height; return t;
   }
   /** 간직해 둘 16비트 그림. 크기가 같으면 쓰던 것에 다시 그린다 */
   keep(t, w, h) { if (t?.fbo && t.stamp === this.stamp && t.w === w && t.h === h) return t; this.drop(t); t = this.target(w, h); this.live.delete(t); t.stamp = this.stamp; return t; }
-  /** 10·12비트 화면(media.js Deep)을 색으로 바꾼다. 위쪽 줄이 텍스처의 첫 줄이다 */
+  /** 밝기와 색차로 나뉜 화면(media.js Deep)을 색으로 바꾼다. 위쪽 줄이 텍스처의 첫 줄이다 */
   planes(s, t, hdr) {
-    const g = this.g, n = s.format.endsWith('2') ? 12 : 10, sub = s.format.includes('420') ? [2, 2] : s.format.includes('422') ? [2, 1] : [1, 1], P = this.pl?.stamp === this.stamp ? this.pl : this.pl = { stamp: this.stamp }, c = s.colorSpace, [kr, kb] = { 'bt2020-ncl': [.2627, .0593], smpte170m: [.299, .114], bt470bg: [.299, .114] }[c.matrix] || [.2126, .0722], k = 2 ** (n - 8), full = c.fullRange, U = { sub, kr, kb, alpha: s.layout.length > 3 ? 1 : 0, hdr: KIND[hdr] || 0, ry: full ? [1 / (2 ** n - 1), 0] : [1 / (219 * k), 16 * k], rc: full ? [1 / (2 ** n - 1), 2 ** (n - 1)] : [1 / (224 * k), 128 * k], ra: 1 / (2 ** n - 1) };
-    s.layout.forEach((l, i) => { const co = i === 1 || i === 2, w = co ? Math.ceil(s.w / sub[0]) : s.w, h = co ? Math.ceil(s.h / sub[1]) : s.h; let p = P[i]; g.activeTexture(g.TEXTURE0); if (p?.w !== w || p?.h !== h) { if (p) g.deleteTexture(p.tex); p = P[i] = { tex: g.createTexture(), w, h }; g.bindTexture(g.TEXTURE_2D, p.tex); g.texStorage2D(g.TEXTURE_2D, 1, g.R16UI, w, h); this.param(g.NEAREST); } else g.bindTexture(g.TEXTURE_2D, p.tex);
-      g.pixelStorei(g.UNPACK_ALIGNMENT, 2); g.pixelStorei(g.UNPACK_ROW_LENGTH, l.stride / 2); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RED_INTEGER, g.UNSIGNED_SHORT, new Uint16Array(s.b.buffer, s.b.byteOffset + l.offset, l.stride / 2 * (h - 1) + w)); U['p' + i] = p; });
+    const g = this.g, n = +(/P(1\d)$/.exec(s.format)?.[1] || 8), z = n > 8 ? 2 : 1, sub = s.format.includes('420') ? [2, 2] : s.format.includes('422') ? [2, 1] : [1, 1], P = this.pl?.stamp === this.stamp ? this.pl : this.pl = { stamp: this.stamp }, c = s.colorSpace, [kr, kb] = { 'bt2020-ncl': [.2627, .0593], smpte170m: [.299, .114], bt470bg: [.299, .114] }[c.matrix] || [.2126, .0722], k = 2 ** (n - 8), full = c.fullRange, U = { sub, kr, kb, alpha: s.layout.length > 3 ? 1 : 0, hdr: KIND[hdr] || 0, ry: full ? [1 / (2 ** n - 1), 0] : [1 / (219 * k), 16 * k], rc: full ? [1 / (2 ** n - 1), 2 ** (n - 1)] : [1 / (224 * k), 128 * k], ra: 1 / (2 ** n - 1) };
+    s.layout.forEach((l, i) => { const co = i === 1 || i === 2, w = co ? Math.ceil(s.w / sub[0]) : s.w, h = co ? Math.ceil(s.h / sub[1]) : s.h; let p = P[i]; g.activeTexture(g.TEXTURE0); if (p?.w !== w || p?.h !== h || p?.z !== z) { if (p) g.deleteTexture(p.tex); p = P[i] = { tex: g.createTexture(), w, h, z }; g.bindTexture(g.TEXTURE_2D, p.tex); g.texStorage2D(g.TEXTURE_2D, 1, z > 1 ? g.R16UI : g.R8UI, w, h); this.param(g.NEAREST); } else g.bindTexture(g.TEXTURE_2D, p.tex);
+      g.pixelStorei(g.UNPACK_ALIGNMENT, z); g.pixelStorei(g.UNPACK_ROW_LENGTH, l.stride / z); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RED_INTEGER, z > 1 ? g.UNSIGNED_SHORT : g.UNSIGNED_BYTE, new (z > 1 ? Uint16Array : Uint8Array)(s.b.buffer, s.b.byteOffset + l.offset, l.stride / z * (h - 1) + w)); U['p' + i] = p; });
     g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.pixelStorei(g.UNPACK_ROW_LENGTH, 0); return this.draw(PLANES, U, this.keep(t, s.w, s.h));
   }
   /** HDR 신호 그대로 올라온 그림을 SDR로 */

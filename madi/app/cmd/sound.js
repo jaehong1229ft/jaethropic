@@ -89,7 +89,7 @@ def('auto.syncItem', '아래 소리를 위 영상에 맞추기', 'item!:item 맞
 
 /* ---------- 받아쓰기 ---------- */
 def('auto.captions', '말을 받아써서 자막 만들기', 'items:items 클립들(비우면 말소리 전부); lang:auto|ko|en|ja|zh=auto 언어; chars:int=18 한 줄 글자 수; lines:int=1 줄 수(1이나 2)', async (cx, p) => { cx.watch();
-  const ids = has(p.items) ? cx.items(p, { near: false }).map(e => e.it.id) : null, V = voices(cx.S, cx.lib, ids); if (!V.size) throw err(ids ? '고른 클립에 소리가 없습니다.' : '타임라인에 소리가 든 클립이 없습니다.'); if (cx.ai && !(await speechState(cx.app)).have) throw err('받아쓰기 모델(약 157MB)이 아직 없습니다. 사용자가 편집 > 자막 > 말을 받아써서 자막 만들기에서 한 번 내려받아야 합니다. 사용자에게 알리세요.'); if (!await getModel(cx.app) || !await hear(cx.app, V, { lang: p.lang || 'auto', by: cx.by })) return;
+  const ids = has(p.items) ? cx.items(p, { near: false }).map(e => e.it.id) : null, V = voices(cx.S, cx.lib, ids); if (!V.size) throw err(ids ? '고른 클립에 소리가 없습니다.' : '타임라인에 소리가 든 클립이 없습니다.'); const st = cx.ai && await speechState(cx.app); if (st && !st.have) throw err(`받아쓰기 모델(약 ${st.mb}MB)이 아직 없습니다. 사용자가 편집 > 자막 > 말을 받아써서 자막 만들기에서 한 번 내려받아야 합니다. 사용자에게 알리세요.`); if (!await getModel(cx.app) || !await hear(cx.app, V, { lang: p.lang || 'auto', by: cx.by })) return;
   const L = captions(spoken(cx.S, cx.app.lib, ids ? { items: ids } : {}), { chars: lim(p.chars ?? 18, 6, 60), rows: p.lines === 2 ? 2 : 1 }); if (!L.length) return { n: 0, note: '알아들을 수 있는 말이 없습니다.' };
   const got = cx.edit(`받아쓴 자막 ${L.length}개`, S => { const old = layout(S, true).all.filter(e => e.it.type === 'cap' && L.some(c => c.a < e.end && e.abs < c.b)).map(e => e.it.id); if (old.length) Q.remove(S, old); return putCaps(S, L); }); return { n: got.length, items: got.slice(0, 5) };
 }, O);

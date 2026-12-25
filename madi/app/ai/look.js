@@ -98,7 +98,7 @@ export async function listen(app, who, { clip, from, to, words = true, signal } 
     out.push(`- ${T.c ? '' : it.id + ' '}${Q(it.name, 40)} ${sec(e.from)}~${sec(e.to)}초, ${ROLES[roleOf(it, lib, 'a')]?.name || ''}, 원본 전체의 크기 ${w.lufs > -70 ? r2(w.lufs) : '무음'} LUFS, 가장 큰 곳 ${r2(20 * Math.log10(Math.max(1e-5, w.peak)))}dB, 음량 ${vol}${m.beats ? `, ${Math.round(m.beats.bpm)} BPM` : ''}${Z.length ? `, 조용한 곳(${db}dB 아래) ` + Z.slice(0, 24).map(z => `${back(z[0])}~${back(z[1])}`).join(' ') + (Z.length > 24 ? ` 외 ${Z.length - 24}곳` : '') : ', 0.6초 넘게 조용한 곳 없음'}`);
   }
   if (words !== false) {
-    if (!(await speechState(app)).have) out.push('말한 내용: 받아쓰기 모델(약 157MB)이 아직 없습니다. 사용자가 편집 > 자막 > 말을 받아써서 자막 만들기에서 한 번 내려받으면 그 뒤로 말한 내용을 글로 볼 수 있습니다. 필요하면 사용자에게 알리세요.');
+    const st = await speechState(app); if (!st.have) out.push(`말한 내용: 받아쓰기 모델(약 ${st.mb}MB)이 아직 없습니다. 사용자가 편집 > 자막 > 말을 받아써서 자막 만들기에서 한 번 내려받으면 그 뒤로 말한 내용을 글로 볼 수 있습니다. 필요하면 사용자에게 알리세요.`);
     else { const V = voices(T.S, lib, T.c ? E.map(e => e.it.id) : null); if (!V.size) out.push('말한 내용: 소리가 든 클립이 없습니다.'); else { await hear(app, V, { lang: app.prefs.speech?.lang || 'auto', by: who }); check(signal); const S = T.c ? seqOf(app.lib, T.view) : app.S, W = lines(spoken(S, app.lib).filter(w => w.b > a && w.a < b)); out.push('말한 내용(시작~끝초, 기계가 받아써서 틀린 낱말이 있을 수 있음):', W.slice(0, 400).map(l => `${sec(l.a)}~${sec(l.b)} ${Q(l.t, 200)}`).join('\n') || '(말이 없음)'); if (W.length > 400) out.push(`(나머지 ${W.length - 400}줄은 줄였습니다. from과 to로 좁혀 보세요)`); } }
   }
   return { text: out.join('\n') };

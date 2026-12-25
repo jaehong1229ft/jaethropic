@@ -6,7 +6,7 @@ const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require
 const { execFile } = require('node:child_process'), { randomUUID } = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', TEST = process.env.GYEOP_TEST === '1';
-app.setName('겹');
+app.setName(TEST && process.env.GYEOP_NAME || '겹');
 if (process.env.GYEOP_DATA) app.setPath('userData', process.env.GYEOP_DATA); else app.setPath('userData', path.join(app.getPath('appData'), 'Gyeop'));
 if (TEST) { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);

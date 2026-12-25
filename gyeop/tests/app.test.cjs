@@ -30,6 +30,29 @@ test('맥 입력기가 갈라 놓은 첫 글자를 다시 모은다', async () =
   }
   assert.deepEqual(out, [['한글', 3], ['한글', 4], ['값도', 4], ['하나도', 3], ['ㅋㅋ', 2]], '치는 동안에는 글자 수가 그대로이고, 끝내면 완성형이 된다'); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
+test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', async () => {
+  // 옛 글이 골라진 채로 열리는 칸에 맥을 켠 뒤 처음 치면, 첫소리가 조합 없이 들어오고 다음 글쇠의 조합이 그것을 덮는다. 실제 입력기가 보내는 순서(mac.test.cjs의 told로 적은 것)를 그대로 흉내 낸다
+  const ime = await D.page.context().newCDPSession(D.page), put = text => ime.send('Input.insertText', { text }), mark = (text, over) => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }), told = async (...L) => { for (const x of L) { await mark(x[0]); await mark(x.at(-1)); await put(x.at(-1)); } }, got = {};
+  const nm = D.page.locator('.lr .nm').first(), two = async () => { await put('ㄷ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); }, name = async (n, f) => { await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await f(); await key('Enter'); got[n] = (await layers()).at(-1).name; };
+  await run('file.new', { w: 900, h: 600 }); await js(() => gyeop.setTool('move')); await name('다음 글쇠가 첫소리를 덮는다', async () => { await put('ㅎ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄴ', 'ㄱ그글'); }); await name('받침이 둘', two);
+  await name('첫 글자만 조합 없이', async () => { await put('ㅎ'); await js(() => document.activeElement.setSelectionRange(0, 1)); await put('하'); await told('ㄴ', 'ㄱ그글'); }); await name('보통 때', () => told('ㅎ하한', 'ㄱ그글'));
+  await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await put('ㅂ'); await mark('ㅕ', [0, 1]); await put('ㅕ'); await mark('ㄹ'); await click(450, 300); got['한 글자를 치고 바깥을 누른다'] = (await layers()).at(-1).name;
+  // 캔버스의 글을 모두 골라 새로 치고, 빈 자리에도 친다. 빈 자리에 네 글쇠로 치는 첫 글자(닭)는 입력기가 세는 글자 수를 맞추느라 보이지 않는 글자(U+2060)를 품는다. 메뉴 막대로 끝내면 글쇠도 누름도 오지 않지만, 그 글자가 문서에 남으면 안 된다
+  const canvas = async (n, y, f) => { await click(80, y); await f(); const v = await js(() => document.activeElement.value); await js(() => gyeop.finish(true)); got[n] = (await layers()).at(-1).text; return v.length + (v.includes('\u2060') ? '+' : ''); }, typing = []; await key('t');
+  typing.push(await canvas('캔버스의 고른 글', 90, async () => { await D.page.keyboard.insertText('옛 글'); await key(`${CMD}+a`); await two(); })); typing.push(await canvas('캔버스의 빈 자리', 300, async () => { await put('ㄷ'); await told('ㅏ', 'ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); }));
+  await canvas('첫 글자를 조합하다가 같은 글의 앞에 이어 쓴다', 420, async () => { await put('ㅂ'); await mark('ㅕ'); await put('ㅕ'); await mark('ㄹ'); await click(82, 412); await told('안'); });
+  await ime.detach(); assert.deepEqual(typing, ['6', '7+'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글', '한 글자를 치고 바깥을 누른다': '별', '캔버스의 고른 글': '닭과 값', '캔버스의 빈 자리': '닭과 값', '첫 글자를 조합하다가 같은 글의 앞에 이어 쓴다': '안별' }); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {
+  // 맥에서만 필요한 일이라, 본체에 부탁하는 때와 부탁하면 안 되는 때만 본다(hangul.js 3번)
+  await D.keys(); await run('file.new', { w: 900, h: 600 }); const ime = await D.page.context().newCDPSession(D.page), mark = text => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }), put = text => ime.send('Input.insertText', { text }), box = D.page.locator('.cbox textarea'), now = () => js(() => [document.activeElement.className, document.querySelector('.textkey')?.value]);
+  await D.app.evaluate(({ ipcMain }) => { global.renewed = 0; ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => { global.renewed++; return false; }); }); const n = () => D.app.evaluate(() => global.renewed);
+  await key('t'); await click(80, 90); await mark('ㄱ'); await mark('가'); await put('가'); await mark('값'); await wait(150); assert.equal(await n(), 0, '치는 동안'); await click(82, 82); await wait(300); assert.equal(await n(), 1, '같은 글의 다른 자리를 눌렀다'); assert.deepEqual(await now(), ['textkey', '가값'], '조합하던 글자가 남고 이어서 쓴다');
+  await mark('안'); await D.page.locator('.aib.claude').click(); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await n(), 2, '단추를 눌러 채팅으로 옮겨 갔다'); assert.equal((await now())[1].length, 3);
+  await mark('녕'); await put('녕'); await wait(150); await click(84, 82); await wait(300); assert.equal(await n(), 2, '입력기가 끝낸 뒤에 옮겨 갔다'); assert.equal(await box.inputValue(), '녕');
+  await mark('다'); await js(() => gyeop.finish(true)); await click(80, 300); await wait(300); assert.equal(await n(), 3, '조합하던 칸이 사라졌다(메뉴 막대로 글쓰기를 끝낸 때)'); await key('Escape');
+  await ime.detach(); await box.fill(''); await js(() => { gyeop.chat('claude'); gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
 test('레이어 이름을 고치고, 있던 글을 눌러 이어 쓴다', async () => {
   await run('file.new', { w: 900, h: 600 }); await key('t'); await click(80, 90); await D.page.keyboard.insertText('한글'); await key('Escape'); await click(80, 300); await D.page.keyboard.insertText('둘째'); await key('Escape');
   const nm = D.page.locator('.lr .nm').first(), ren = D.page.locator('input.rename'); await nm.dblclick(); await ren.waitFor(); await wait(60); assert.deepEqual(await js(() => { const a = document.activeElement; return [a.className, a.value, a.selectionStart, a.selectionEnd]; }), ['num rename', '둘째', 0, 2], '두 번 누르면 이름 칸이 열리고 모두 골라진다');

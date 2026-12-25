@@ -2,17 +2,35 @@
 //   GYEOP_APP       설치한 앱의 실행 파일(맥)
 //   GYEOP_ELECTRON  Electron 실행 파일(리눅스). 이때는 이 폴더의 코드를 바로 띄운다
 //   GYEOP_SHOTS     화면을 그림으로 남길 폴더
-const fs = require('node:fs'), path = require('node:path'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
+const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process'), { _electron } = require('playwright'), mock = require('./mock-ai.cjs');
 const ROOT = path.join(__dirname, '..'), MAC = process.platform === 'darwin', CMD = MAC ? 'Meta' : 'Control';
 const SLOW = +process.env.GYEOP_SLOW || 1;      // 느린 곳(인텔용 앱을 로제타로 돌릴 때)에서는 기다리는 시간을 이만큼 늘린다
 
+const live = new Set(), sleep = ms => new Promise(ok => setTimeout(ok, ms)), limit = ms => new Promise(ok => setTimeout(ok, ms * SLOW).unref()); // live는 띄워 둔 앱의 프로세스, limit는 기다릴 한계
+/** 이 시험이 띄운 프로그램들의 번호 */
+const children = () => spawnSync('pgrep', ['-P', String(process.pid)], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(Number);
+/** 이어지지 못한 앱을 끄면 Playwright 안에서 "Process failed to launch!"가 뒤늦게 터진다. 다시 띄우면 되는 일이므로 시험의 실패로 세지 않게 흘려보낸다 */
+let hushed = false; const hush = () => { if (hushed) return; hushed = true; const emit = process.emit; process.emit = function (name, e) { return name === 'unhandledRejection' && /failed to launch/.test(e?.message) || emit.apply(this, arguments); }; };
+/** 맥의 확인 창(키체인 암호, 권한)이 앱을 붙잡으면 시험도 끝없이 기다린다. 시험 하나가 sec초를 넘기면 화면을 찍고 띄운 앱을 모두 꺼서, 어느 시험이 멈췄는지 남긴다 */
+function guard(test, sec) {
+  let clock; test.afterEach(() => clearTimeout(clock)); test.beforeEach(t => { clock = setTimeout(() => {
+    console.log(`멈춤: '${t.name}'이 ${sec * SLOW}초 안에 끝나지 않아 앱을 끈다`); if (MAC && process.env.GYEOP_SHOTS) spawnSync('/usr/sbin/screencapture', ['-x', path.join(process.env.GYEOP_SHOTS, 'stuck.png')], { timeout: 10000 }); for (const p of live) p.kill('SIGKILL');
+  }, sec * 1000 * SLOW); });
+}
 /** Claude와 GPT는 이 컴퓨터 안의 가짜 서버가 대신한다(요금이 나가지 않는다) */
 async function driver() {
   const claude = await mock.anthropic(), gpt = await mock.openai(), D = { claude, gpt, errors: [], ROOT, MAC, CMD, app: null, page: null };
-  /** 앱을 띄운다. 설정과 자동 저장은 시험용 폴더에 둔다 */
-  D.launch = async data => {
-    const env = { ...process.env, GYEOP_TEST: '1', GYEOP_DATA: data, GYEOP_CLAUDE_URL: claude.url, GYEOP_OPENAI_URL: gpt.url + '/v1' };
-    D.app = await _electron.launch(process.env.GYEOP_APP ? { executablePath: process.env.GYEOP_APP, args: [], env } : { executablePath: process.env.GYEOP_ELECTRON, args: ['--no-sandbox', ROOT], env });
+  /** 앱을 띄운다. 설정과 자동 저장은 시험용 폴더에 둔다. exe는 따로 베껴 둔 앱을 띄울 때 쓴다 */
+  D.launch = async (data, { env: more, exe = process.env.GYEOP_APP } = {}) => {
+    const env = { ...process.env, GYEOP_TEST: '1', GYEOP_DATA: data, GYEOP_CLAUDE_URL: claude.url, GYEOP_OPENAI_URL: gpt.url + '/v1', ...more };
+    // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 이번에 띄운 것을 끄고 다시 띄운다
+    const how = exe ? { executablePath: exe, args: [], env } : { executablePath: process.env.GYEOP_ELECTRON, args: ['--no-sandbox', ROOT], env };
+    for (let n = 1; ; n++) {
+      const old = new Set(children()), up = await Promise.race([_electron.launch(how).catch(e => e), limit(40000)]); D.app = up?.evaluate ? up : null;
+      if (D.app) { const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p)); if (await Promise.race([D.app.evaluate(() => true).catch(() => false), limit(10000)])) break; }
+      hush(); for (const id of children()) if (!old.has(id)) try { process.kill(id, 'SIGKILL'); } catch { /* 이미 꺼졌다 */ }
+      if (n === 3) throw up instanceof Error ? up : new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
+    }
     await D.attach(await D.app.firstWindow()); await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1320, 820)); await D.wait(300);
   };
   /** 창을 새로 열었을 때도 이어서 다룬다 */
@@ -20,9 +38,8 @@ async function driver() {
     D.page = page; page.setDefaultTimeout(10000 * SLOW); page.on('pageerror', e => D.errors.push(e.stack)); page.on('console', m => { if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
     await page.waitForFunction(() => window.gyeop?.ready, null, { timeout: 30000 * SLOW });
   };
-  const sleep = ms => new Promise(ok => setTimeout(ok, ms));
-  /** 앱을 끄고, 완전히 끝날 때까지 기다린다 */
-  D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); await D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(5000)]); };
+  /** 앱을 끄고, 완전히 끝날 때까지 기다린다. 답이 없으면 강제로 끈다 */
+  D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(8000 * SLOW).then(() => c.kill('SIGKILL') && gone)]); };
   D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
@@ -47,4 +64,4 @@ async function driver() {
 }
 /** 가짜 AI에게 '이 도구들을 이 순서로 써라'라고 시키는 글 */
 const order = calls => `{{${JSON.stringify(calls)}}}`;
-module.exports = { driver, order, ROOT, MAC, CMD };
+module.exports = { driver, order, guard, ROOT, MAC, CMD };

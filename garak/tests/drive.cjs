@@ -27,10 +27,14 @@ async function driver() {
   D.end = async () => { await D.quit(); claude.close(); gpt.close(); };
   /** 시험용 폴더를 지운다. 크롬의 다른 프로세스가 끝나면서 파일을 더 쓸 수 있으므로, 남아 있으면 처음부터 다시 지운다 */
   D.sweep = async dir => { for (let i = 0; ; i++) try { return fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { if (i > 12) throw e; await sleep(250); } };
-  D.wait = ms => D.page.waitForTimeout(ms * SLOW); D.js = (f, a) => D.page.evaluate(f, a);
+  D.js = (f, a) => D.page.evaluate(f, a);
+  /** 화면이 다시 그려질 때까지 기다린다. 앱은 바뀐 것을 다음 화면 갱신 때 그리므로, 느린 컴퓨터에서는 정한 시간만 기다리면 옛 자리를 누른다.
+      갱신이 멈춘 창(가려진 창)에서는 3초 뒤에 넘어간다 */
+  D.drawn = () => D.js(() => new Promise(ok => { const t = setTimeout(ok, 3000); let n = 3; const f = () => { if (--n) return requestAnimationFrame(f); clearTimeout(t); ok(); }; requestAnimationFrame(f); })).catch(() => {});
+  D.wait = async ms => { await D.page.waitForTimeout(ms * SLOW); await D.drawn(); };
   /** 조건이 맞을 때까지 기다린다. 얼마나 걸릴지 모르는 일에는 wait 대신 이것을 쓴다 */
   D.until = (f, a = null, ms = 20000) => D.page.waitForFunction(f, a, { timeout: ms * SLOW });
-  D.run = (id, p = {}) => D.js(async ([id, p]) => { await app.run(id, p, { quiet: true }); }, [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
+  D.run = (id, p = {}) => D.js(async ([id, p]) => { await app.run(id, p, { quiet: true }); }, [id, p]).then(D.drawn); D.key = async k => { await D.page.keyboard.press(k); await D.wait(180); };
   D.shot = async n => { if (process.env.GARAK_SHOTS) await D.page.screenshot({ path: path.join(process.env.GARAK_SHOTS, n + '.png') }); };
   /** 트랙 화면의 (박, 몇 번째 트랙, 트랙 안 높이 0~1)을 창 좌표로 바꾼다 */
   D.at = (b, row, up = .3) => D.js(([b, row, up]) => { const A = app.arr, q = A.lanes.getBoundingClientRect(), r = A.R[row]; return [q.left + A.xOf(b), q.top + r.y - A.y + r.h * up]; }, [b, row, up]);

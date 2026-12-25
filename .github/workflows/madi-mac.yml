@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# 도는 동안 새로 올리면 앞의 것은 멈추고 새것만 돈다
 concurrency:
   group: madi-mac
   cancel-in-progress: true

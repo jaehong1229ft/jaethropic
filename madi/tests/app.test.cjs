@@ -109,7 +109,7 @@ test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 
   await fresh(); await D.keys(); await go(1); const { item } = await run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await js(id => app.pick({ items: [id] }), item); await wait(200); const ime = await D.page.context().newCDPSession(D.page), mark = text => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }), put = text => ime.send('Input.insertText', { text });
   await D.app.evaluate(({ ipcMain }) => { global.renewed = 0; ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => { global.renewed++; return false; }); }); const n = () => D.app.evaluate(() => global.renewed), title = D.page.locator('#insp textarea').first(), box = D.page.locator('.cbox textarea'), text = () => js(id => app.L.by.get(id).it.p.t, item);
   await title.click(); await key(`${CMD}+a`); await mark('ㄱ'); await mark('가'); await put('가'); await mark('값'); await wait(150); assert.equal(await n(), 0, '치는 동안'); await D.page.locator('button[aria-label^="Claude와"]').click(); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await n(), 1, '단추를 눌러 옮겨 갔다'); assert.equal(await text(), '가값', '조합하던 글자가 남는다');
-  await mark('안'); await put('안'); await wait(150); await title.click(); await wait(300); assert.equal(await n(), 1, '입력기가 끝낸 뒤에 옮겨 갔다'); assert.equal(await box.inputValue(), '안'); await ime.detach(); await js(() => { app.talks.claude.draft = ''; app.closeChat(); });
+  await mark('안'); await put('안'); await wait(150); await title.click(); await wait(300); assert.equal(await n(), 1, '입력기가 끝낸 뒤에 옮겨 갔다'); assert.equal(await box.inputValue(), '안'); await ime.detach(); await box.fill(''); await js(() => app.closeChat());
 });
 
 test('소리: 크기 맞추기, 말 없는 곳 자르기, 박자 찾기', async () => {
@@ -150,7 +150,7 @@ test('글을 쓰는 중에도 ⌘ 단축키가 듣고, 채팅을 열면 커서�
   await fresh(); await D.keys(); await go(1); const { item } = await run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await js(id => { app.pick({ items: [id] }); app.talks.claude.link = null; }, item); await D.wait(200); const box = D.page.locator('#insp textarea').first(), text = () => js(id => app.L.by.get(id).it.p.t, item), many = () => js(() => app.L.all.length), type = s => D.page.keyboard.type(s), n = await many();
   await box.click(); await key(`${CMD}+a`); await type('새 제목'); assert.equal(await text(), '새 제목', '⌘A는 글을 고른다'); await key(`${CMD}+b`); assert.equal(await many(), n + 1, '글 칸에서 ⌘B'); await key(`${CMD}+z`); assert.equal(await many(), n + 1, '⌘Z는 글을 되돌린다'); assert.notEqual(await text(), '새 제목');
   await key(`${CMD}+Alt+Digit9`); assert.ok(await js(() => app.chatOpen && document.activeElement.matches('.cbox textarea')), '연결을 확인하기 전에도 채팅 칸에 커서가 있다'); await type('바로 쓴 말'); assert.equal(await js(() => app.talks.claude.draft), '바로 쓴 말'); await D.until(() => app.talks.claude.ready !== null); await D.wait(150);
-  assert.equal(await D.page.locator('.cbox textarea').inputValue(), '바로 쓴 말', '확인이 끝나도 쓰던 말이 남는다'); await js(() => { app.talks.claude.draft = ''; app.closeChat(); });
+  assert.equal(await D.page.locator('.cbox textarea').inputValue(), '바로 쓴 말', '확인이 끝나도 쓰던 말이 남는다'); await D.page.locator('.cbox textarea').fill(''); await js(() => app.closeChat());
 });
 
 test('작은 창에서도 단추가 창 안에 있다', async () => {

@@ -1,0 +1,16 @@
+// 라이브러리: 갈래별 소리(악기 + 효과 묶음)와 내가 저장한 소리
+
+import { h, icon, render, later } from './dom.js';
+import { whole } from './hangul.js';
+import { ib } from './controls.js';
+import { menu } from './pop.js';
+import { PATCHES, PCATS, fullInst } from '../music/patches.js';
+
+const CI = { 피아노: 'piano', '전기 피아노': 'keys', 오르간: 'organ', 기타: 'guitar', 베이스: 'bass', 드럼: 'drums', 현악기: 'strings', 관악기: 'wind', 합창: 'voice', 세계: 'world', 민속: 'world', 패드: 'pad', 리드: 'lead', 마스터: 'master', 목소리: 'mic', 보컬: 'mic' };
+export function mountLibrary(app, host) {
+  let q = '', open = null; const fits = (p, t) => !t ? false : t.kind === 'inst' ? !!p.inst : t.kind === 'master' ? p.cat === '마스터' : !p.inst && p.cat !== '마스터', draw = later(() => {
+    const on = !app.atHome && !!app.P && app.prefs.library; host.hidden = !on; if (!on) return; const t = app.track, mine = app.prefs.myPatches || [], T = q.trim().toLowerCase(), L = PATCHES.filter(p => fits(p, t)), cats = PCATS.filter(c => L.some(p => p.cat === c)); if (open == null || !cats.includes(open)) open = L.find(p => p.name === t?.patch)?.cat || cats[0]; const row = (p, my) => h('button.lrow', { key: (my ? 'm:' : '') + p.cat + p.name, class: t?.patch === p.name ? 'on' : '', 'aria-pressed': String(t?.patch === p.name), onclick: () => use(p, my), oncontextmenu: my ? e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ label: '내 소리에서 지우기', on: () => app.setPref('myPatches', mine.filter(x => x !== p)) }]); } : null }, icon(p.icon || 'wave', 15), h('span', p.name));
+    render(host, h('div.phd', h('b', '라이브러리'), h('span.faint', t ? t.name : ''), h('span.grow'), ib('save', '지금 소리를 내 소리로 저장', () => app.dlg('savePatch'), { size: 15, off: !t || t.kind === 'master' })), h('div.sfind', icon('search', 14), h('input.num.find', { type: 'text', placeholder: '소리 찾기', 'aria-label': '소리 찾기', spellcheck: false, value: q, oninput: e => { q = whole(e.target.value); draw(); } })), T ? h('div.lscroll', [...mine.filter(p => fits(p, t) && p.name.toLowerCase().includes(T)).map(p => row(p, true)), ...L.filter(p => (p.name + ' ' + p.cat).toLowerCase().includes(T)).map(p => row(p))], L.some(p => (p.name + p.cat).toLowerCase().includes(T)) ? null : h('p.faint.padx', '맞는 소리가 없습니다')) : h('div.lscroll', mine.some(p => fits(p, t)) ? h('div', { key: 'my' }, h('div.lcat', '내 소리'), mine.filter(p => fits(p, t)).map(p => row(p, true))) : null, cats.map(c => h('div', { key: c }, h('button.lcat', { class: open === c ? 'on' : '', 'aria-expanded': String(open === c), onclick: () => { open = open === c ? '' : c; draw(); } }, icon('right', 12), h('span', c), h('small', String(L.filter(p => p.cat === c).length))), open === c ? L.filter(p => p.cat === c).map(p => row(p)) : null)), t && !L.length ? h('p.faint.padx', '이 트랙에 걸 수 있는 묶음이 없습니다. 믹서에서 효과를 하나씩 거세요.') : null)); });
+  async function use(p, my) { const t = app.track; if (my) return app.run('track.usePatch', { track: t.id, patch: p }); await app.run('track.patch', { track: t.id, patch: p.name }); if (p.inst && !app.audio.playing) { const n = p.drum ? [36, 42, 38, 42] : p.cat === '베이스' ? [36, 43] : [60, 64, 67]; n.forEach((k, i) => setTimeout(() => app.audio.blip(t.id, k, 92, 260), 160 + i * (p.drum ? 180 : 140))); } }
+  app.on('doc state sel prefs shell', draw); draw(); void CI; void fullInst;
+}

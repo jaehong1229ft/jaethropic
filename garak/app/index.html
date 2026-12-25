@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: mediastream:; connect-src 'self' data: blob:">
+<title>가락</title>
+<link rel="stylesheet" href="/app/style/base.css"><link rel="stylesheet" href="/app/style/studio.css"><link rel="stylesheet" href="/app/style/mixer.css"><link rel="stylesheet" href="/app/style/chat.css">
+</head>
+<body class="home">
+<header id="top"></header>
+<main id="stage">
+  <aside id="library" aria-label="라이브러리" hidden></aside>
+  <aside id="inspector" aria-label="인스펙터" hidden></aside>
+  <section id="center">
+    <div id="tools"></div>
+    <div id="arrange"></div>
+    <div id="bottom" hidden></div>
+  </section>
+  <aside id="side" aria-label="브라우저" hidden></aside>
+  <aside id="chat" aria-label="AI와 채팅" hidden></aside>
+  <section id="home" aria-label="처음 화면"></section>
+</main>
+<script type="module" src="/app/main.js"></script>
+</body>
+</html>

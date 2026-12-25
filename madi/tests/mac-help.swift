@@ -30,6 +30,10 @@ case "mouse":
     guard let e = CGEvent(mouseEventSource: src, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left) else { fail("마우스 신호를 만들지 못함") }
     e.post(tap: .cghidEventTap); usleep(useconds_t(wait))
   }
+  // 그 자리에 있는 창을 위에서부터 적는다. 알림 같은 것이 가리면 누른 것이 앱에 닿지 않는다
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  let over = list.filter { w in guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d) else { return false }; return r.contains(CGPoint(x: x, y: y)) }.prefix(4).map { "\($0[kCGWindowOwnerName as String] ?? "?")#\($0[kCGWindowLayer as String] ?? "?")" }
+  print(over.first?.hasPrefix("마디") == true || over.first?.hasPrefix("Madi") == true ? "" : over.joined(separator: " > "), CGEvent(source: nil)?.location ?? .zero)
 
 case "input":
   func find(_ id: String) -> TISInputSource? { (TISCreateInputSourceList([kTISPropertyInputSourceID as String: id] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first }

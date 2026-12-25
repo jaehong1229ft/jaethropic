@@ -62,7 +62,7 @@ export function installHangul(bridge) {
     const { value: v, selectionStart: s, selectionEnd: t, selectionDirection: dir } = el, far = s ? 0 : v.length; quiet = true;
     try { if (v) { el.setSelectionRange(far, far); el.setSelectionRange(s, t, dir); } else { wiped = el; el.value = ' '; el.select(); document.execCommand('delete'); } } finally { quiet = false; } // 빈 칸은 커서를 옮길 데가 없어 한 글자를 넣었다가 지운다
   });
-  on('focusin', e => { composing = false; b = null; if (field(e.target)) moved(); });
+  on('focus', e => { composing = false; b = null; if (field(e.target)) moved(); }); // 다른 앱에 갔다가 돌아온 때에도 온다
 
   /* 2. 갈라진 첫 글자 모으기 */
   on('input', e => {

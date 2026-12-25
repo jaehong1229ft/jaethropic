@@ -89,13 +89,20 @@ export const setTool = (app, t) => { if (app.tool === t) return; app.tool = t; a
 const REPEAT = /[,.←→↑↓+\-=]$|⌘Z$/;
 export function bindKeys(app) {
   app.lastKey = { id: null, t: 0 }; let held = null, k0 = false;
-  addEventListener('keydown', e => {
-    if (e.isComposing || e.defaultPrevented) return; const mac = !!app.bridge.mac, cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, typing = editable(e.target); if (typing && !(cmd && (/^Key[NIE]$|Comma/.test(e.code) || (e.altKey && /^Digit[90]$/.test(e.code))))) return; if (dialogs.some(d => d.modal) || popsOpen()) return; const btn = e.target.closest?.('button,[role=slider],[role=tab],[role=radio],[role=spinbutton]'), bare = !cmd && !e.altKey && !e.ctrlKey;
+  const mac = !!app.bridge.mac, press = e => {
+    if (dialogs.some(d => d.modal) || popsOpen()) return; const cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey; const btn = e.target.closest?.('button,[role=slider],[role=tab],[role=radio],[role=spinbutton]'), bare = !cmd && !e.altKey && !e.ctrlKey;
     if (btn && !cmd && ['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key) && btn.matches(':focus-visible')) return; if (e.key === 'Escape') { if (app.escape?.()) return e.preventDefault(); if (app.tool !== 'select') setTool(app, 'select'); else if (app.sel.range || app.sel.edge || app.sel.items.length) app.pick({ range: null, items: [], edge: null }); return e.preventDefault(); } if (!app.doc) return;
     if (bare && !e.shiftKey) { const t = TOOLKEYS.find(k => k[0] === e.code); if (t && app.S) { e.preventDefault(); if (e.repeat) return; held = { code: e.code, was: app.tool, t: performance.now() }; return setTool(app, t[1]); } if (e.code === 'KeyK') { e.preventDefault(); k0 = true; return app.halt(); } if (e.code === 'KeyJ' || e.code === 'KeyL') { e.preventDefault(); if (e.repeat) return; const d = e.code === 'KeyL' ? 1 : -1; return k0 ? app.nudge(d) : app.jkl(d); } }
     if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !cmd && !e.ctrlKey && !e.altKey) { e.preventDefault(); return app.nudge((e.code === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
     for (const x of flat(app)) { if (!x.key || !hits(e, parse(x.key), mac)) continue; e.preventDefault(); if (x.off || (e.repeat && !REPEAT.test(x.key))) return; app.lastKey = { id: x.path.join('/') + x.label, t: performance.now() }; if (btn && e.code === 'Space') btn.blur(); return fire(app, x); }
-  });
+  };
+  addEventListener('keydown', e => { if (!e.isComposing && !e.defaultPrevented && !editable(e.target)) press(e); });
+  // 글을 쓰는 칸에서는 ⌘이 든 단축키만 듣는다. 복사, 되돌리기, 커서 옮기기는 글에 쓰도록 둔다. 칸이 글쇠를 거두기 전에 먼저 본다
+  addEventListener('keydown', e => {
+    if (!editable(e.target) || !(mac ? e.metaKey : e.ctrlKey || e.metaKey) || /^(Key[ACVXZ]|Arrow|Backspace|Delete|Enter)/.test(e.code) || pal) return; if (!e.isComposing) return press(e);
+    // 조합하던 한글은 입력기가 이 글쇠 다음에 마저 넣는다. 기다리지 않으면 그 글자가 옮겨 간 칸에 들어간다
+    const go = () => { clearTimeout(t); removeEventListener('compositionend', go, true); setTimeout(() => press(e)); }, t = setTimeout(go, 200); addEventListener('compositionend', go, true);
+  }, true);
   // 도구 글쇠를 누르고 있는 동안만 잠깐 그 도구를 쓴다
   addEventListener('keyup', e => { if (e.code === 'KeyK') k0 = false; if (held && held.code === e.code) { if (performance.now() - held.t > 420) setTool(app, held.was); held = null; } });
 }

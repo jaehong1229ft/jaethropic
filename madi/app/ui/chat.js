@@ -114,12 +114,12 @@ export function mountChat(app, host) {
     if (stick && log) log.scrollTop = log.scrollHeight;
   };
   const draw = later(paint);
-  const send = () => { const t = talk(), text = box.value.trim(); if ((!text && !t.pics.length) || !t.ready) return; const pics = t.pics; t.draft = ''; t.pics = []; box.value = ''; moved(); stick = true; t.send(text, pics); draw(); };
+  const send = () => { const t = talk(), text = box.value.trim(); if (!text && !t.pics.length) return; if (t.ready === null) { if (t.soon) return; t.soon = true; const wait = () => { if (t.ready === null && talk() === t) return setTimeout(wait, 100); t.soon = false; if (talk() === t) send(); }; return wait(); } if (!t.ready) return; const pics = t.pics; t.draft = ''; t.pics = []; box.value = ''; moved(); stick = true; t.send(text, pics); draw(); };
   const attach = async files => { const t = talk(); for (const f of [...files].slice(0, 4)) try { t.pics.push(await shrink(app, f)); } catch (e) { toast(`${f.name}: ${e.message}`, { kind: 'warn' }); } t.pics.splice(6); draw(); box?.focus(); };
   function composer(t) {
-    const p = app.prefs.ai, see = p.see !== false, off = !t.ready, has = !!(t.draft.trim() || t.pics.length);
+    const p = app.prefs.ai, see = p.see !== false, off = t.ready === false, has = !!(t.draft.trim() || t.pics.length);
     return h('div.cbox', { key: 'box-' + t.who, class: off ? 'off' : '' }, t.pics.length ? h('div.pics', t.pics.map((x, i) => h('span', { key: x.id }, h('img', { src: x.url, alt: '보낼 그림' }), h('button.mini', { 'aria-label': '그림 빼기', onclick: () => { t.pics.splice(i, 1); draw(); } }, icon('x', 12))))) : null,
-      h('textarea', { rows: 1, 'aria-label': `${NAME[t.who]}에게 보낼 말`, placeholder: off ? '먼저 연결하세요' : t.busy ? '더 할 말이 있으면 적으세요' : '무엇을 편집할지 적으세요', disabled: off, value: t.draft, mount: el => { box = el; }, oninput: e => { t.draft = e.target.value; draw(); },
+      h('textarea', { rows: 1, 'aria-label': `${NAME[t.who]}에게 보낼 말`, placeholder: off ? '먼저 연결하세요' : t.busy ? '더 할 말이 있으면 적으세요' : '무엇을 편집할지 적으세요', disabled: off && !t.draft, value: t.draft, mount: el => { box = el; }, oninput: e => { t.draft = e.target.value; draw(); },
         onkeydown: e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (t.busy) t.stop(); else { e.currentTarget.blur(); rest(); } } },
         onpaste: e => { const f = [...e.clipboardData.files].filter(f => f.type.startsWith('image/')); if (f.length) { e.preventDefault(); attach(f); } } }),
       h('div.cbar', ib('attach', '그림 붙이기', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.onchange = () => attach(i.files); i.click(); }, { size: 17, off }),
@@ -130,7 +130,7 @@ export function mountChat(app, host) {
   app.chat = (who, stay) => {
     if (app.chatOpen && app.chatWho === who && !stay) { app.chatOpen = false; app.emit('shell'); rest(); return; }
     if (box && app.chatWho) app.talks[app.chatWho].draft = box.value; app.chatOpen = true; app.chatWho = who; toastClear(); stick = true; sr = ''; app.emit('shell'); paint(); const t = talk(), enter = () => box?.focus({ preventScroll: true });
-    // 연결을 확인하는 동안에는 글 칸이 잠겨 있다. 확인이 끝나면 다시 그려서 푼 뒤 커서를 넣는다. 그사이 다른 칸에 쓰고 있으면 뺏지 않는다
+    // 연결을 확인하는 동안에도 쓸 수 있다. 연결이 안 됐다가 되면 잠겼던 칸이 풀리므로 다시 커서를 넣는다. 그사이 다른 칸에 쓰고 있으면 뺏지 않는다
     if (!t.ready) t.refresh().then(() => { if (!app.chatOpen || talk() !== t) return; paint(); if (!document.activeElement?.matches('input, textarea')) enter(); }); enter();
   };
   app.closeChat = () => { if (app.chatOpen) app.chat(app.chatWho); };

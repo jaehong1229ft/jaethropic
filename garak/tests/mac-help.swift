@@ -1,5 +1,5 @@
 // 맥 시험 도우미. mac.test.cjs가 swiftc로 만들어 쓴다(앱에는 들어가지 않는다).
-//   keys  "49+ 55+ 49- 55-"          진짜 키보드처럼 키 번호를 누르고(+) 뗀다(-)
+//   keys  "49+ 55+ 49- 55-"          진짜 키보드처럼 키 번호를 누르고(+) 뗀다(-). 사이에 "@가로,세로"를 넣으면 마우스로 그 자리를 누르고, "~80"을 넣으면 80ms 기다린다
 //   input com.apple.keylayout.ABC    입력기를 바꾸고 지금 입력기를 알려 준다
 //   mouse 가로 세로 [횟수]             진짜 마우스처럼 화면의 그 자리를 누른다(왼쪽 위가 0 0). 2면 두 번 누른다. 그 자리에 있는 창을 위에서부터 적는다
 //   names 프로세스번호                화면 읽기 기능으로 단추를 세고 이름이 있는지 본다(눌린 상태가 있는 단추는 체크 상자로 보인다)
@@ -14,6 +14,15 @@ case "keys":
   let mods: [CGKeyCode: CGEventFlags] = [55: .maskCommand, 56: .maskShift, 58: .maskAlternate, 59: .maskControl]
   var on = CGEventFlags(); let src = CGEventSource(stateID: .hidSystemState)
   for t in a[2].split(separator: " ") {
+    if t.hasPrefix("~") { guard let ms = useconds_t(t.dropFirst()) else { fail("시간이 아님 \(t)") }; usleep(ms * 1000); continue }
+    if t.hasPrefix("@") {
+      let n = t.dropFirst().split(separator: ",").compactMap { Double($0) }; guard n.count == 2 else { fail("자리가 아님 \(t)") }
+      for (k, wait) in [(CGEventType.mouseMoved, 120_000), (.leftMouseDown, 60_000), (.leftMouseUp, 0)] as [(CGEventType, useconds_t)] {
+        guard let e = CGEvent(mouseEventSource: nil, mouseType: k, mouseCursorPosition: CGPoint(x: n[0], y: n[1]), mouseButton: .left) else { fail("마우스 신호를 만들지 못함") }
+        e.setIntegerValueField(.mouseEventClickState, value: k == .mouseMoved ? 0 : 1); e.post(tap: .cghidEventTap); usleep(wait)
+      }
+      continue
+    }
     let down = t.hasSuffix("+"); guard let c = CGKeyCode(t.dropLast()) else { fail("키 번호가 아님 \(t)") }
     if let m = mods[c] { if down { on.insert(m) } else { on.remove(m) } }
     guard let e = CGEvent(keyboardEventSource: src, virtualKey: c, keyDown: down) else { fail("키를 만들지 못함") }

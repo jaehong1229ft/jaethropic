@@ -130,6 +130,7 @@ test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeo
   const go = {
     '단추(처음 열 때)': [first, () => press(CL)], 단추: [none, () => press(CL)], '열린 칸': [open, () => press(BOX)], '같은 글의 맨 앞': [none, () => spot(61, 90), ['안녕닭과 값'], ''], '새 글': [none, async () => { await spot(400, 500); await spot(60, 350); }, ['닭과 값', '안녕'], ''],
     '레이어 이름': [none, () => D.page.locator('.lr .nm').first().dblclick()], '메뉴 막대로 글쓰기를 끝내고 새 글': [none, async () => { await choose('레이어', '새 레이어'); await spot(60, 350); }, ['닭과 값', '안녕'], ''], '단축키(처음 열 때)': [first, () => help('keys', '55+ 58+ 18+ 18- 58- 55-')],
+    '모두 고르고(⌘A) 새로 쓴다': [none, () => help('keys', '55+ 0+ 0- 55-'), ['안녕'], ''],
     '다른 앱에 다녀옴': [none, async () => { await press(CL); execFileSync('/usr/bin/open', ['-a', 'Finder']); await sleep(900); await front(); }],
   };
   for (const k in go) {

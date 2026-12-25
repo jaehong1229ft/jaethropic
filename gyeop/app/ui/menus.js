@@ -55,6 +55,14 @@ const parse = k => { const m = { shift: k.includes('⇧'), alt: k.includes('⌥'
 const hits = (e, m, mac) => { const cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, code = e.code === 'NumpadAdd' ? 'Equal' : e.code === 'NumpadSubtract' ? 'Minus' : e.code === 'Delete' ? 'Backspace' : e.code; return code === m.code && cmd === m.cmd && e.altKey === m.alt && (e.shiftKey === m.shift || (m.code === 'Equal' && m.cmd)); };
 export function bindKeys(app) {
   let digits = '', dt = 0; app.lastKey = { id: null, t: 0 };
+  // 한글을 조합하던 중에 누른 ⌘ 단축키는 맥의 입력기가 조합을 끝내는 데 쓰고 메뉴 막대로 넘기지 않는다. 그래서 조합이 끝나면 같은 글쇠를 다시 누른 것으로 친다.
+  // 기다리지 않고 초점을 옮기면 조합하던 글자가 옮겨 간 칸에 들어간다. 커서를 옮기거나 글자를 지우는 글쇠는 글 칸에 맡긴다
+  addEventListener('keydown', e => {
+    const mac = !!app.bridge.mac; if (!e.isComposing || e.repeat || !(mac ? e.metaKey : e.ctrlKey || e.metaKey) || /^(Arrow|Backspace|Delete|Enter)/.test(e.code)) return;
+    const x = flat(app).find(x => x.key && hits(e, parse(x.key), mac)); if (!x) return; const { key, code, metaKey, ctrlKey, altKey, shiftKey } = e, id = x.path.join('/') + x.label, mark = () => { app.lastKey = { id, t: performance.now() }; }; mark(); // 메뉴 막대에도 갔으면 그쪽은 건너뛴다
+    const again = () => { app.lastKey = { id: null, t: 0 }; if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true }))) onNativeMenu(app, id); mark(); };
+    const go = () => { clearTimeout(t); removeEventListener('compositionend', go, true); setTimeout(again); }, t = setTimeout(go, 200); addEventListener('compositionend', go, true);
+  }, true);
   addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return; const mac = !!app.bridge.mac, cmd = mac ? e.metaKey : e.ctrlKey || e.metaKey, typing = editable(e.target);
     if (typing && !(cmd && (/^Key[SONWKE]$|Comma/.test(e.code) || (e.altKey && /^Digit[12]$/.test(e.code))) && !e.target.classList.contains('textkey'))) return;

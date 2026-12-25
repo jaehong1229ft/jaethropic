@@ -41,7 +41,9 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   const canvas = async (n, y, f) => { await click(80, y); await f(); const v = await js(() => document.activeElement.value); await js(() => gyeop.finish(true)); got[n] = (await layers()).at(-1).text; return v.length + (v.includes('\u2060') ? '+' : ''); }, typing = []; await key('t');
   typing.push(await canvas('캔버스의 고른 글', 90, async () => { await D.page.keyboard.insertText('옛 글'); await key(`${CMD}+a`); await two(); })); typing.push(await canvas('캔버스의 빈 자리', 300, async () => { await put('ㄷ'); await told('ㅏ', 'ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); }));
   await canvas('한 글자를 조합하다가 메뉴 막대로 끝낸다', 180, async () => { await put('ㅂ'); await mark('ㅕ'); await put('ㅕ'); await mark('ㄹ'); }); await canvas('첫 글자를 조합하다가 같은 글의 앞에 이어 쓴다', 420, async () => { await put('ㅂ'); await mark('ㅕ'); await put('ㅕ'); await mark('ㄹ'); await click(82, 412); await told('안'); });
-  await ime.detach(); assert.deepEqual(typing, ['6', '7+'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글', '한 글자를 치고 바깥을 누른다': '별', '캔버스의 고른 글': '닭과 값', '캔버스의 빈 자리': '닭과 값', '한 글자를 조합하다가 메뉴 막대로 끝낸다': '별', '첫 글자를 조합하다가 같은 글의 앞에 이어 쓴다': '안별' }); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+  // 치는 중인 글에는 자리만 채우는 글자가 섞여 있다. 그래도 찾아야 한다
+  await key(`${CMD}+k`); await D.page.locator('.pal input').waitFor(); await wait(60); await put('ㅂ'); await told('ㅏ', 'ㄹ', 'ㄱ', 'ㄱ기'); await wait(150); const pal = await js(() => [document.querySelector('.pal input').value.length, document.querySelector('.pal').textContent.includes('밝기와 대비')]); await key('Escape');
+  await ime.detach(); assert.deepEqual(typing, ['6', '7+'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(pal, [5, true], '명령 찾기'); assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글', '한 글자를 치고 바깥을 누른다': '별', '캔버스의 고른 글': '닭과 값', '캔버스의 빈 자리': '닭과 값', '한 글자를 조합하다가 메뉴 막대로 끝낸다': '별', '첫 글자를 조합하다가 같은 글의 앞에 이어 쓴다': '안별' }); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
 test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {
   // 맥에서만 필요한 일이라, 본체에 부탁하는 때와 부탁하면 안 되는 때만 본다(hangul.js 3번)
@@ -51,6 +53,13 @@ test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 
   await mark('안'); await D.page.locator('.aib.claude').click(); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await n(), 2, '단추를 눌러 채팅으로 옮겨 갔다'); assert.equal((await now())[1].length, 3);
   await mark('녕'); await put('녕'); await wait(150); await click(84, 82); await wait(300); assert.equal(await n(), 2, '입력기가 끝낸 뒤에 옮겨 갔다'); assert.equal(await box.inputValue(), '녕');
   await mark('다'); await js(() => gyeop.finish(false)); await click(80, 300); await wait(300); assert.equal(await n(), 3, '조합하던 칸이 사라졌다(글쓰기를 취소한 때)'); await key('Escape');
+  await ime.detach(); await box.fill(''); await js(() => { gyeop.chat('claude'); gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
+});
+test('한글을 조합하던 중에 누른 ⌘ 단축키도 한 번에 듣는다', async () => {
+  // 맥의 입력기는 단축키 신호를 먼저 보내고, 바로 뒤에 조합하던 글자를 마저 넣는다. 그 글자는 치던 칸에 남아야 한다
+  await D.keys(); await run('file.new', { w: 900, h: 600 }); const p = D.page, ime = await p.context().newCDPSession(p), mark = text => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }), put = text => ime.send('Input.insertText', { text }), box = p.locator('.cbox textarea'), short = async (k, last) => { await mark(last); await p.keyboard.press(`${CMD}+${k}`); await put(last); };
+  await key('t'); await click(80, 90); await mark('가'); await put('가'); await short('Alt+1', '값'); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await js(() => document.querySelector('.textkey').value), '가값', '캔버스에서 채팅을 열었다'); assert.equal(await box.inputValue(), '');
+  await js(() => gyeop.finish(true)); await box.click(); const n = (await layers()).length; await short('j', '녕'); await wait(300); assert.equal((await layers()).length, n + 1, '메뉴 막대가 듣는 단축키는 한 번만 실행된다'); assert.equal(await box.inputValue(), '녕');
   await ime.detach(); await box.fill(''); await js(() => { gyeop.chat('claude'); gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
 test('레이어 이름을 고치고, 있던 글을 눌러 이어 쓴다', async () => {

@@ -63,7 +63,7 @@ jobs:
         timeout-minutes: 18
         run: |
           cd madi && set -o pipefail
-          node --test --test-reporter=spec --test-name-pattern='살펴보기' tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          node --test --test-reporter=spec --test-name-pattern='진짜 마우스|옮겨 가' tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결과 계산 시험
         if: ${{ !cancelled() && matrix.part == 'flow' }}
         timeout-minutes: 10

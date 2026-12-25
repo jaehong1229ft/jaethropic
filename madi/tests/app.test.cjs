@@ -30,7 +30,7 @@ test('영상을 만들어 내보내고, 만든 파일을 가져온다', async ()
   assert.deepEqual(V[0].slice(3), [640, 360, 30, true]); near(V[0][2], 5, .05); assert.deepEqual(V[1].slice(3, 6), [360, 640, 24]); assert.equal(V[2][1], 'audio'); assert.equal(V[3][1], 'image'); await shot('browser');
 });
 test('⌘N으로 프로젝트를 만들고 E, Q, W, D로 놓는다', async () => {
-  const p = D.page; await key(`${CMD}+n`); await p.locator('.dlg input').first().fill('첫 영상'); await key('Enter'); await D.until(() => app.S?.name === '첫 영상'); assert.equal((await line()).length, 0);
+  const p = D.page; await key(`${CMD}+n`); await p.locator('.dlg input').first().fill('첫 영상'); await key('Enter'); await D.until(() => app.S?.name === '첫 영상'); assert.equal((await line()).length, 0); for (let i = 0; i < 20 && await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()) !== '첫 영상'; i++) await wait(100); assert.equal(await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), '첫 영상', '창 이름은 프로젝트 이름이다');
   const take = (id, a, b) => js(([id, a, b]) => { app.pick({ clips: [id], items: [] }); app.ranges.set(id, [[a * 705600000, b * 705600000]]); app.setFocus('br'); app.emit('sel'); }, [id, a, b]);
   await take(C.blue, 1, 4); await key('e'); await take(C.coral, 0, 2); await key('e'); assert.equal(await brief(), '파랑@0+3 산호@3+2', 'E는 끝에 붙인다'); assert.deepEqual(await js(() => [app.S.w, app.S.h]), [640, 360], '처음 넣은 영상의 크기를 따른다');
   await go(1); await take(C.pic, 0, 2); await key('q'); assert.equal(await brief(), '파랑@0+3 그림@1+2/1 산호@3+2', 'Q는 위에 연결한다'); await undo(); await go(3); await take(C.tall, 0, 1); await key('w'); assert.equal(await brief(), '파랑@0+3 세로@3+1 산호@4+2', 'W는 끼워 넣는다'); await undo(); await go(2); await take(C.tall, 0, 2); await key('d'); assert.equal(await brief(), '파랑@0+2 세로@2+2 산호@4+1', 'D는 덮어쓴다'); await undo(); assert.equal(await brief(), '파랑@0+3 산호@3+2'); await shot('placed');
@@ -102,6 +102,14 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   await name('다음 글쇠가 첫소리를 덮는다', async () => { await put('ㅎ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄴ', 'ㄱ그글'); }); await name('받침이 둘', async () => { await put('ㄷ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); });
   await name('첫 글자만 조합 없이', async () => { await put('ㅎ'); await js(() => document.activeElement.setSelectionRange(0, 1)); await put('하'); await told('ㄴ', 'ㄱ그글'); }); await name('보통 때', () => told('ㅎ하한', 'ㄱ그글'));
   await ime.detach(); assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글' });
+});
+
+test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {
+  // 맥에서만 필요한 일이라, 본체에 부탁하는 때와 부탁하면 안 되는 때만 본다(hangul.js 3번)
+  await fresh(); await D.keys(); await go(1); const { item } = await run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await js(id => app.pick({ items: [id] }), item); await wait(200); const ime = await D.page.context().newCDPSession(D.page), mark = text => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }), put = text => ime.send('Input.insertText', { text });
+  await D.app.evaluate(({ ipcMain }) => { global.renewed = 0; ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => { global.renewed++; return false; }); }); const n = () => D.app.evaluate(() => global.renewed), title = D.page.locator('#insp textarea').first(), box = D.page.locator('.cbox textarea'), text = () => js(id => app.L.by.get(id).it.p.t, item);
+  await title.click(); await key(`${CMD}+a`); await mark('ㄱ'); await mark('가'); await put('가'); await mark('값'); await wait(150); assert.equal(await n(), 0, '치는 동안'); await D.page.locator('button[aria-label^="Claude와"]').click(); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await n(), 1, '단추를 눌러 옮겨 갔다'); assert.equal(await text(), '가값', '조합하던 글자가 남는다');
+  await mark('안'); await put('안'); await wait(150); await title.click(); await wait(300); assert.equal(await n(), 1, '입력기가 끝낸 뒤에 옮겨 갔다'); assert.equal(await box.inputValue(), '안'); await ime.detach(); await js(() => { app.talks.claude.draft = ''; app.closeChat(); });
 });
 
 test('소리: 크기 맞추기, 말 없는 곳 자르기, 박자 찾기', async () => {

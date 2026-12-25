@@ -44,7 +44,7 @@ const tick = () => { requestAnimationFrame(tick); app.emit('frame'); }; requestA
 
 /* ───────── 메뉴 막대와 창 이름 ───────── */
 if (bridge.mac || bridge.test) { let was = ''; const send = later(() => { const t = nativeTemplate(app), k = JSON.stringify(t); if (k !== was) { was = k; bridge.menu(t); } }); app.on('lib state sel prefs saved shell play view event roles focus zoom', send); addEventListener('focusin', send); addEventListener('focusout', send); bridge.onMenu(k => onNativeMenu(app, k)); send(); }
-const title = later(() => bridge.title({ name: app.S?.name || app.doc?.name || '마디', file: app.doc?.path || null, dirty: !!app.doc?.dirty })); app.on('lib state saved view', title);
+const title = later(() => bridge.title(app.S?.name || '마디')); app.on('lib state view', title);
 
 /* ───────── 파일 끌어다 놓기 ───────── */
 let depth = 0; const files = e => [...(e.dataTransfer?.types || [])].includes('Files'), onChat = e => app.chatOpen && !!e.target.closest?.('#chat'), over = (on, chat) => { document.body.classList.toggle('over', on); document.body.classList.toggle('chatover', on && chat); if (!on) app.tl?.clear(); };

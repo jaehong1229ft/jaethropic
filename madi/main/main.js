@@ -1,7 +1,7 @@
 // 마디의 본체 프로그램(Electron). 창을 띄우고 파일, 보관함, 메뉴를 화면 쪽에 이어 준다.
 // 화면(app 폴더)은 여기서 허락한 일만 할 수 있다: 사용자가 고른 파일만 읽고, 저장 창에서 고른 자리에만 쓴다.
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, powerSaveBlocker, protocol, screen, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, WebContentsView } = require('electron');
 const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
@@ -79,7 +79,6 @@ ipcMain.handle('expand', (_, list) => expand(list.map(p => norm(p)).filter(p => 
 ipcMain.on('grant-drop', (_, p) => { if (typeof p === 'string' && p) grant(p); });
 ipcMain.handle('stat', async (_, list) => Promise.all(list.slice(0, 5000).map(async p => { p = norm(p); if (!canRead.has(p)) return null; try { const i = await info(p); return i; } catch { return null; } })));
 ipcMain.handle('reveal', (_, p) => { p = norm(p); if (canRead.has(p) || canWrite.has(p) || p === norm(libPath || '/')) shell.showItemInFolder(p); });
-ipcMain.handle('open-file', (_, p) => { p = norm(p); if (canRead.has(p)) return shell.openPath(p); });
 require('./tools.js').install({ ipcMain, MAC, CACHE, canRead, canWrite, grant, info, send: (...a) => win?.webContents.send(...a) });
 
 /* ---------- 보관함: 이벤트, 프로젝트, 미디어의 자리를 적은 폴더 ---------- */
@@ -95,7 +94,6 @@ const backups = async p => { try { return (await fsp.readdir(path.join(p, 'backu
 ipcMain.handle('lib-start', async () => { const s = await readJson(STATE, {}); for (const p of [s.lib, HOMELIB()]) if (p && fs.existsSync(jsonOf(p))) try { return await openLib(p); } catch (e) { console.error('보관함을 열지 못함', e.message); } return null; });
 ipcMain.handle('lib-create', async (_, text, ask) => { let p = HOMELIB(); if (ask) { const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('videos'), '새 보관함.madi'), buttonLabel: '만들기' }); if (r.canceled || !r.filePath) return null; p = /\.madi$/i.test(r.filePath) ? r.filePath : r.filePath + '.madi'; } if (fs.existsSync(jsonOf(p))) throw new Error('그 자리에 보관함이 이미 있습니다.'); await fsp.mkdir(path.join(p, 'backups'), { recursive: true }); await swap(jsonOf(p), text); return openLib(p); });
 ipcMain.handle('lib-open', async (_, p) => { if (!p) { const r = await dialog.showOpenDialog(win, { message: '열 보관함을 고르세요', properties: ['openFile', 'openDirectory'], filters: [{ name: '마디 보관함', extensions: ['madi'] }], defaultPath: app.getPath('videos') }); if (r.canceled) return null; p = r.filePaths[0]; } if (!fs.existsSync(jsonOf(p))) throw new Error('마디 보관함이 아닙니다.'); return openLib(p); });
-ipcMain.handle('lib-list', async () => ((await readJson(STATE, {})).libs || []).filter(p => fs.existsSync(jsonOf(p))).map(p => ({ path: p, name: path.basename(p, '.madi').normalize('NFC') })));
 ipcMain.handle('lib-write', async (_, p, text) => { p = norm(p); if (p !== libPath) throw new Error('열려 있는 보관함이 아닙니다.'); return queue(p, async () => { try { const B = await backups(p), now = Date.now(); if (!B.length || now - B[0].t > 15 * 60e3) { await fsp.mkdir(path.join(p, 'backups'), { recursive: true }); await fsp.copyFile(jsonOf(p), path.join(p, 'backups', now + '.json')).catch(() => {}); for (const b of B.slice(KEEP - 1)) await fsp.rm(path.join(p, 'backups', b.file), { force: true }); } await swap(jsonOf(p), text); } catch (e) { wfail(e); } }); });
 ipcMain.handle('lib-backups', () => libPath ? backups(libPath) : []);
 ipcMain.handle('lib-restore', async (_, file) => { if (!libPath || !/^\d+\.json$/.test(file)) throw new Error('없는 백업입니다.'); const t = await fsp.readFile(path.join(libPath, 'backups', file), 'utf8'); JSON.parse(t); await fsp.copyFile(jsonOf(libPath), path.join(libPath, 'backups', Date.now() + '.json')); await swap(jsonOf(libPath), t); return openLib(libPath); });
@@ -114,7 +112,7 @@ function createWindow() {
   const keep = () => { if (!win || win.isMinimized() || win.isFullScreen()) return; const r = win.getNormalBounds(); saveJson(path.join(DATA, 'window.json'), { ...r, max: win.isMaximized() }); };
   win.on('resized', keep); win.on('moved', keep); win.on('enter-full-screen', () => win?.webContents.send('full', true)); win.on('leave-full-screen', () => win?.webContents.send('full', false));
   win.on('close', e => { if (closing || !ready) return; e.preventDefault(); win.webContents.send('close'); });
-  win.on('closed', () => { win = null; ready = false; });
+  win.on('closed', () => { win = null; ready = false; side?.webContents?.close(); side = null; });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://madi/')) { e.preventDefault(); external(url); } });
   win.webContents.on('context-menu', (_, p) => {                          // 글 칸에서 오른쪽을 누르면 여는 메뉴. 다른 메뉴는 화면이 그린다
@@ -130,6 +128,13 @@ const external = url => { try { const u = new URL(url); if (u.protocol === 'http
 ipcMain.on('edit-role', (_, r) => { const w = win?.webContents, f = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo' }[r]; if (w && f) w[f](); });
 // 화면이 부탁하면 아무 일도 하지 않는 글쇠를 하나 보낸다. 까닭은 app/ui/hangul.js에 있다
 ipcMain.on('nudge', () => win?.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' }));
+/** 맥의 입력기를 새로 시작시킨다. 초점을 빈 화면에 잠깐 주었다가 돌려준다. 다른 앱으로 간 뒤에 부르면 창이 도로 앞에 나오므로 그때는 하지 않는다. 까닭은 app/ui/hangul.js에 있다 */
+let side = null;
+ipcMain.handle('ime-renew', async () => {
+  const w = win; if (!MAC || !w?.isFocused()) return false; const room = w.contentView, back = () => { if (w.isDestroyed()) return; w.webContents.focus(); if (side) room.removeChildView(side); };
+  if (!side) { side = new WebContentsView({ webPreferences: { sandbox: true } }); side.setBackgroundColor('#00000000'); side.setBounds({ x: 0, y: 0, width: 1, height: 1 }); room.addChildView(side); await side.webContents.loadURL('about:blank'); } else room.addChildView(side);
+  if (!w.isFocused()) { back(); return false; } side.webContents.focus(); await new Promise(ok => setTimeout(ok, 40)); if (w.isDestroyed()) return false; if (w.isFocused()) back(); else w.once('focus', back); return true;
+});
 ipcMain.on('title', (_, t) => win?.setTitle(String(t)));
 ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('fullscreen', (_, on) => win?.setFullScreen(on ?? !win.isFullScreen()));

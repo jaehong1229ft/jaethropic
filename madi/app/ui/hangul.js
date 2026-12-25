@@ -13,6 +13,11 @@
 //    이때 골라 둔 글이 있었으면 크로미움이 예전 선택을 되살려, 막 들어온 첫소리가 골라진 채로 남는다. 커서를 그 글자
 //    뒤에 놓아도 입력기는 모른다. 그래서 다음 글쇠의 조합이 첫소리를 덮는다("ㅏㄴ글"). 덮인 첫소리(lost)를 기억해
 //    두었다가 조합이 끝날 때 앞에 붙여 모은다. ㅎ+ㅏ는 하 한 글자라서 입력기가 세는 글자 수와도 맞는다.
+//
+// 3. 조합하던 글자를 두고 다른 칸으로 옮기면, 새 칸의 첫 낱말에서 글쇠 하나가 사라진다: "안녕"이 "안ㅕㅇ"
+//    글쇠로 옮기면 입력기가 조합을 스스로 끝낸다. 마우스나 스크립트로 옮기면 크로미움이 끝내고 입력기에는 버리라고만
+//    한다. 입력기는 앞 칸에서 세던 자리를 들고 새 칸의 글을 읽는다. 1번처럼 커서를 다시 알려도 낫지 않았다. 초점을
+//    빈 화면에 잠깐 주었다가 돌려받으면 입력기가 새로 시작한다(main.js의 ime-renew). 앱의 다른 부품은 그 잠깐을 모르게 한다.
 
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
 /** 두 번에 나눠 치는 글자: ㅗ 다음 ㅏ는 ㅘ */
@@ -56,13 +61,23 @@ export function installHangul(bridge) {
   const tell = el => el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
   let composing = false, quiet = false, wiped = null, b = null, loose = null; // b는 조합하지 않고 그냥 들어온 첫 글자의 자리 { el, from, to }, loose는 받침 자모로 붙여 둔 글자가 있는 칸
 
+  /* 3. 잘린 조합 뒤에 입력기를 새로 시작시키기. 초점 신호를 먼저 가려야 하므로 맨 앞에 둔다 */
+  let live = false, cut = false, held = false, away = null, clock, typed = 0; // away는 초점을 빌려준 동안 글을 쓰던 칸
+  const home = () => { if (!away) return; clearTimeout(clock); away = null; moved(); }, renew = () => {
+    const el = document.activeElement; if (!cut || held || away || !field(el) || window.noRenew) return; cut = false; away = el; const end = () => { clock = setTimeout(home, 150); }; (bridge.renew?.() || Promise.resolve()).then(end, end);
+  };
+  for (const k of ['blur', 'focus', 'focusin', 'focusout']) on(k, e => { if (!away || (e.target !== away && e.target !== window)) return; e.stopImmediatePropagation(); if (k === 'focus' && e.target === away) setTimeout(home); });
+  on('keydown', () => { typed = performance.now(); }); on('compositionupdate', () => { live = true; setTimeout(() => { live = false; }); });
+  on('compositionend', () => { if (!live && performance.now() - typed > 60) { cut = true; setTimeout(renew, 50); } }); // 입력기가 끝낸 조합이면 같은 차례에 compositionupdate가 먼저 온다
+  on('pointerdown', e => { held = e.button === 0; }); for (const k of ['pointerup', 'pointercancel']) on(k, () => { held = false; setTimeout(renew); });
+
   /* 1. 커서 자리 다시 알리기 */
   on('keyup', e => {
     if (e.key !== 'F24') return; e.stopImmediatePropagation(); const el = document.activeElement; if (composing || !field(el)) return;
     const { value: v, selectionStart: s, selectionEnd: t, selectionDirection: dir } = el, far = s ? 0 : v.length; quiet = true;
     try { if (v) { el.setSelectionRange(far, far); el.setSelectionRange(s, t, dir); } else { wiped = el; el.value = ' '; el.select(); document.execCommand('delete'); } } finally { quiet = false; } // 빈 칸은 커서를 옮길 데가 없어 한 글자를 넣었다가 지운다
   });
-  on('focus', e => { composing = false; b = null; if (field(e.target)) moved(); }); // 다른 앱에 갔다가 돌아온 때에도 온다
+  on('focus', e => { composing = false; b = null; if (field(e.target)) { moved(); setTimeout(renew); } }); // 다른 앱에 갔다가 돌아온 때에도 온다
 
   /* 2. 갈라진 첫 글자 모으기 */
   on('input', e => {

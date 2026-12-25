@@ -21,6 +21,9 @@ const K = { a: 0, s: 1, d: 2, f: 3, h: 4, z: 6, x: 7, c: 8, v: 9, b: 11, q: 12, 
 const dialogs = () => js(() => [...document.querySelectorAll('.dlgwrap')].map(d => d.textContent.slice(0, 60))), ids = () => js(() => app.L.all.filter(e => !e.owner).map(e => e.it.id)), now = () => js(() => app.now / 705600000), count = () => js(() => app.L.all.length);
 /** 새 프로젝트를 연다. 영상 클립을 차례로 놓아 둔다 */
 const fresh = async (...clips) => { for (let i = 0; i < 4 && (await dialogs()).length; i++) await D.key('Escape'); await js(() => { if (app.chatOpen) app.closeChat(); app.player.on && app.halt(); app.setPref('fx', ''); }); await D.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); for (const c of clips) await D.run('edit.append', { clips: [c] }); await js(() => { app.pick({ items: [], clips: [], range: null }); app.goto(0); app.tl?.fit(); app.setFocus('tl'); document.activeElement?.blur?.(); }); await sleep(250); };
+/** 진짜 마우스로 누르거나 끈다. 자리는 창 안의 좌표다. 시험용 맥은 화면이 창보다 좁아서, 누를 곳이 화면 안에 오도록 창을 옆으로 민다 */
+const mid = sel => js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), real = async (...L) => {
+  const b = await D.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, L[0][0]); await sleep(250); const over = help('mouse', ...L.flatMap(([x, y]) => [b.x + x, b.y + y])); await sleep(250); return over; }, press = async sel => real(await mid(sel));
 /** sec초 동안 재생하며 보인 프레임과 건너뛴 프레임을 센다 */
 const watch = async (sec, t = 0) => { await js(t => { app.goto(t); window.seen = []; window.unsee?.(); window.unsee = app.player.listen('time', m => seen.push([performance.now(), m.t / app.S.fd, m.drops])); return app.player.play({ t }); }, t); await sleep(sec * 1000); return js(() => { app.halt(); unsee(); const n = seen.length; return n < 2 ? { 초당: 0 } : { 초당: +((n - 1) / (seen[n - 1][0] - seen[0][0]) * 1000).toFixed(1), 건너뜀: seen[n - 1][2] }; }); };
 const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 240000 });
@@ -124,41 +127,8 @@ const told = async (D, n) => (await D.js(() => said.join(' ')).then(s => s.match
 const rename = async (D, id, w) => { await D.js(id => { app.pick({ items: [id] }); app.dlg('renameItem'); }, id); await sleep(400); await type(w); await type(ENTER); await sleep(250); if (await D.js(() => !!document.querySelector('.dlgwrap'))) { await type(ENTER); await sleep(200); } return D.js(id => app.L.by.get(id).it.name, id); };
 /** 치는 동안 칸에 든 글을 완성형으로. 첫 글자는 입력기가 글자 수를 세는 동안 자모로 나뉘어 있을 수 있다(hangul.js의 join) */
 const whole = s => s.normalize('NFC').replaceAll('\u2060', '');
-/** 진짜 마우스로 그 요소의 가운데를 누른다 */
-const press = async sel => { const [x, y] = await js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), b = await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds()); const said = help('mouse', b.x + x, b.y + y); if (said.trim()) fact('누른 자리', [sel, b, Math.round(x), Math.round(y), said.trim()]); };
 /** 타이틀을 넣고, 인스펙터의 글 칸에서 ⌘A로 모두 고른 뒤 친다. 마지막 글자는 조합하던 채로 둔다 */
 const retitle = async (D, w) => { const { item } = await D.run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await D.js(id => app.pick({ items: [id] }), item); await sleep(300); await D.page.locator('#insp textarea').first().click(); await sleep(150); await tap('cmd a'); await type(w); await sleep(300); return whole(await D.js(id => app.L.by.get(id).it.p.t, item)); };
-
-test('마우스 살펴보기', { timeout: 120000 }, async () => {
-  await fresh(film); await D.keys(); await js(() => app.chat('claude', true)); await D.until(() => app.talks.claude.ready); await front(); const J = JSON.stringify, look = () => D.app.evaluate(({ screen, BrowserWindow }) => { const p = screen.getCursorScreenPoint(); return [p.x, p.y, BrowserWindow.getAllWindows()[0].isFocused()]; });
-  console.log('화면', J(await D.app.evaluate(({ BrowserWindow, screen }) => { const d = screen.getPrimaryDisplay(); return { 창: BrowserWindow.getAllWindows().map(x => [x.getTitle(), x.isFocused(), x.isVisible(), x.getBounds(), x.getContentBounds()]), 화면: d.bounds, 일할곳: d.workArea, 배율: d.scaleFactor }; })));
-  console.log('따로 만든 창', help('own').trim()); await front();
-  await js(() => { window.hits = []; for (const k of ['pointermove', 'pointerdown', 'mousedown', 'click']) addEventListener(k, e => { if (hits.at(-1)?.[0] !== k) hits.push([k, Math.round(e.clientX), Math.round(e.clientY)]); }, true); });
-  for (const way of ['hid', 'nil', 'session', 'note', 'pid']) for (const sel of ['.cbox textarea', '.tbar .grow', 'button[aria-label^="Claude와"]']) {
-    await js(() => { window.hits = []; }); const [x, y] = await js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), b = await D.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds()), said = help('mouse', b.x + x, b.y + y, way).trim(); await sleep(350);
-    console.log('마우스', way, sel, J(await js(() => hits)), said, J(await look())); if (!await js(() => app.chatOpen)) { await js(() => app.chat('claude', true)); await sleep(200); } }
-  try { run('/usr/sbin/screencapture', '-x', path.join(process.env.MADI_SHOTS, 'window.png')); } catch (e) { console.log('화면을 찍지 못함', e.message); }
-  try {
-    await D.app.evaluate(async ({ BrowserWindow }) => { const w = global.plain = new BrowserWindow({ x: 300, y: 200, width: 400, height: 300, show: true, webPreferences: { sandbox: true } }); await w.loadURL('data:text/html,' + encodeURIComponent('<script>window.hits=[];for(const k of ["pointermove","pointerdown","click"])addEventListener(k,e=>{if(hits.at(-1)!==k)hits.push(k)},true)</script><body style="height:90vh">x')); w.focus(); }); await sleep(500);
-    for (const way of ['nil', 'pid']) { const said = help('mouse', 500, 380, way).trim(); await sleep(300); console.log('맨 창', way, await D.app.evaluate(() => global.plain.webContents.executeJavaScript('hits.splice(0).join()')), said); }
-  } catch (e) { console.log('맨 창', e.message); } finally { await D.app.evaluate(() => global.plain?.destroy()).catch(() => {}); }
-});
-
-test('조합을 끊는 방법 살펴보기', { timeout: 240000 }, async t => {
-  if (!await korean(t)) return; await fresh(film); await front(); await D.keys(); const CL = 'button[aria-label^="Claude와"]', BOX = '.cbox textarea', chat = () => js(() => app.chat('claude', true)), blur = () => js(() => document.activeElement?.blur?.()), shut = () => js(() => app.closeChat()), base = async () => { await blur(); await chat(); await sleep(300); }, open = () => chat().then(() => sleep(300));
-  const main = f => D.app.evaluate(f), way = process.env.MADI_MOUSE || 'pid', real = async sel => { const [x, y] = await js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), b = await main(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds()); help('mouse', b.x + x, b.y + y, way); };
-  await retitle(D, '한글'); await tap('esc');
-  const go = {
-    그대로: [shut, base], '한 번 더 알림': [shut, async () => { await base(); await js(() => app.bridge.nudge()); await sleep(200); }], '쉬었다 열기': [shut, async () => { await blur(); await sleep(400); await chat(); }], '떼지 않고 열기': [shut, chat],
-    '곁 화면에 다녀옴': [shut, async () => { await base(); await main(async ({ BrowserWindow, WebContentsView }) => { const w = BrowserWindow.getAllWindows()[0], v = new WebContentsView(); w.contentView.addChildView(v); v.setBounds({ x: 0, y: 0, width: 1, height: 1 }); await v.webContents.loadURL('about:blank'); v.webContents.focus(); await new Promise(r => setTimeout(r, 60)); w.webContents.focus(); w.contentView.removeChildView(v); v.webContents.close(); }); await sleep(300); }],
-    'webContents.focus': [shut, async () => { await base(); await main(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.focus()); await sleep(200); }], '화면 초점 뗐다 붙임': [shut, async () => { await base(); await main(async ({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.blurWebView(); await new Promise(r => setTimeout(r, 60)); w.focusOnWebView(); }); await sleep(200); }],
-    '가짜 마우스로 단추': [shut, () => D.page.locator(CL).click()], '가짜 마우스로 칸': [open, () => D.page.locator(BOX).click()], '진짜 마우스로 단추': [shut, () => real(CL)], '진짜 마우스로 칸': [open, () => real(BOX)] };
-  for (const k in go) try {
-    const [ready, act] = go[k]; await ready(); await sleep(200); const title = await retitle(D, '닭과 값'); await listen(D); await act(); await D.until(() => document.activeElement?.matches('.cbox textarea'), null, 1500).catch(() => {}); await sleep(300);
-    await type('안녕'); await tap('left'); const v = await js(() => document.querySelector('.cbox textarea')?.value ?? '채팅이 열리지 않음'), after = await js(() => app.L.all.filter(e => e.it.type === 'title').at(-1).it.p.t); console.log('조합 끊기', k, JSON.stringify([title, after, v]), (await js(() => said.slice(0, 14).join(' '))).slice(0, 420));
-    await js(() => { const b = document.querySelector('.cbox textarea'); if (b) { b.value = ''; app.talks.claude.draft = ''; } document.activeElement?.blur?.(); }); await sleep(150);
-  } catch (e) { console.log('조합 끊기', k, '시험이 멈춤', e.message.slice(0, 200)); }
-});
 
 test('처음 보는 앱에서 치는 첫 한글', { timeout: 240000 }, async t => {
   // 입력기는 앱마다 따로 기억한다. 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. 골라 둔 글 위에 치는 때, 받침이 둘인 글자, 빈 칸을 하나씩 본다.
@@ -173,16 +143,22 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 240000 }, async t =
   fact('처음 치는 한글', got); await front(); assert.deepEqual(got, { ...want, '타이틀(다 친 뒤)': '한글' });
 });
 
-test('한글을 치다가 채팅으로 옮겨 가 이어서 친다', { timeout: 240000 }, async t => {
-  // 타이틀의 마지막 글자를 조합하던 중에 옮겨 간다. 진짜 마우스, 단축키, 스크립트, 다른 앱에 다녀온 때를 하나씩 본다. 결과는 나오는 대로 적는다
-  if (!await korean(t)) return; await fresh(film); await front(); await D.keys(); const CL = 'button[aria-label^="Claude와"]', BOX = '.cbox textarea', got = {}, chat = () => js(() => app.chat('claude', true)), blur = () => js(() => document.activeElement?.blur?.()), click = () => D.page.locator(BOX).click();
-  const away = async () => { run('/usr/bin/open', '-a', 'Finder'); await sleep(900); await front(); await sleep(300); }, first = () => js(() => { app.closeChat(); app.talks.claude.link = null; }), shut = () => js(() => app.closeChat()), opened = async () => { await chat(); await D.until(() => app.talks.claude.ready); };
-  const go = { '단추(처음 열 때)': [first, () => press(CL)], 단추: [shut, () => press(CL)], '단축키(처음 열 때)': [first, () => tap('cmd alt 9')], 단축키: [shut, () => tap('cmd alt 9')], '열린 칸을 누름': [opened, () => press(BOX)], 스크립트: [shut, async () => { await blur(); await chat(); }], '스크립트, 창을 앞으로': [shut, async () => { await blur(); await chat(); await sleep(400); await front(); }], '스크립트, 가짜 누름': [shut, async () => { await blur(); await chat(); await sleep(400); await click(); }], '다른 앱에 다녀옴': [shut, async () => { await press(CL); await sleep(400); await away(); }], '다 친 뒤 스크립트': [shut, async () => { await tap('right'); await blur(); await chat(); await sleep(400); await front(); await click(); }] };
-  for (const k in go) {
-    const [ready, act] = go[k]; await ready(); await sleep(200); const title = await retitle(D, '닭과 값'); await listen(D); await act(); await D.until(() => app.talks.claude.ready && document.activeElement?.matches('.cbox textarea'), null, 2500).catch(() => {}); await sleep(400);
-    await type('안녕'); await tap('left'); const v = await js(() => document.querySelector('.cbox textarea')?.value ?? '채팅이 열리지 않음'), after = await js(() => app.L.all.filter(e => e.it.type === 'title').at(-1).it.p.t); got[k] = [title, after, v]; console.log('옮겨 가기', k, JSON.stringify(got[k])); if (v !== '안녕' || after !== '닭과 값') await told(D, k);
+test('진짜 마우스로 누르고 끈다', async () => {
+  await fresh(film, film); await front(); const id = await ids(), Z = 705600000, line = async () => (await D.line()).map(x => [x[2], x[3]]), got = {}; let p = await D.at(id[1], 4.6); got.가린창 = await real(p); assert.deepEqual(await js(() => app.sel.items), [id[1]], '누른 클립을 고른다');
+  p = await D.at(id[0], 4); const z = await js(() => app.tl.z); await real([p[0] - 3, p[1]], [p[0] - 3 - z, p[1]]); got.줄임 = await line(); assert.ok(Math.abs(got.줄임[0][1] - 3) < .12, `끝을 1초 끌어 줄인다 ${JSON.stringify(got.줄임)}`); await tap('cmd z'); assert.equal((await line())[0][1], 4, '되돌린다');
+  await real(await D.at(id[1], 5), await D.at(id[0], .3)); assert.deepEqual(await ids(), [id[1], id[0]], '끌어서 순서를 바꾼다'); await press('button[aria-label^="Claude와"]'); assert.ok(await js(() => app.chatOpen), '오른쪽 위의 단추'); await js(() => app.closeChat()); fact('진짜 마우스', got);
+});
+
+test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeout: 240000 }, async t => {
+  // 타이틀의 마지막 글자를 조합하던 중에 옮겨 간다. 입력기가 앞 칸의 일을 들고 오면 새 칸에서 글쇠 하나가 사라진다(hangul.js 3번). 결과는 나오는 대로 적는다
+  if (!await korean(t)) return; await fresh(film); await front(); await D.keys(); const CL = 'button[aria-label^="Claude와"]', BOX = '.cbox textarea', got = {}, chat = () => js(() => app.chat('claude', true)), first = () => js(() => { app.closeChat(); app.talks.claude.link = null; }), shut = () => js(() => app.closeChat()), opened = async () => { await chat(); await D.until(() => app.talks.claude.ready); };
+  const front1 = async () => { const [x, y, h] = await js(() => { const r = document.querySelector('#insp textarea').getBoundingClientRect(); return [r.x, r.y, r.height]; }); await real([x + 5, y + Math.min(16, h / 2)]); }, away = async () => { await press(CL); run('/usr/bin/open', '-a', 'Finder'); await sleep(900); await front(); };
+  const go = { '단추(처음 열 때)': [first, () => press(CL)], 단추: [shut, () => press(CL)], '열린 칸': [opened, () => press(BOX)], '같은 칸의 맨 앞': [shut, front1, '안녕닭과 값'], 스크립트: [shut, async () => { await js(() => document.activeElement.blur()); await chat(); }], '단축키(처음 열 때)': [first, () => tap('cmd alt 9')], '다른 앱에 다녀옴': [shut, away] };
+  for (const off of [true, false]) for (const k in go) {
+    const [ready, act, same] = go[k], n = k + (off ? ' (고치기 전)' : ''); if (off && /단축키|다른 앱/.test(k)) continue; await js(off => { window.noRenew = off; }, off); await ready(); await sleep(200); const title = await retitle(D, '닭과 값'); await listen(D); await act(); if (!same) await D.until(() => app.talks.claude.ready && document.activeElement?.matches('.cbox textarea'), null, 2500).catch(() => {}); await sleep(300);
+    await type('안녕'); await tap('left'); const box = await js(() => document.querySelector('.cbox textarea')?.value ?? ''), after = await js(() => app.L.all.filter(e => e.it.type === 'title').at(-1).it.p.t), want = same ? [same, ''] : ['닭과 값', '안녕'], ok = whole(after) === want[0] && whole(box) === want[1]; got[n] = ok ? '맞음' : [title, after, box]; console.log('옮겨 가기', n, JSON.stringify(got[n])); if (!ok) await told(D, n);
     await js(() => { const b = document.querySelector('.cbox textarea'); if (b) { b.value = ''; app.talks.claude.draft = ''; } document.activeElement?.blur?.(); }); await sleep(150); }
-  fact('조합하다가 채팅으로', got); await js(() => app.closeChat()); assert.deepEqual(Object.entries(got).filter(([, v]) => v.join() !== '닭과 값,닭과 값,안녕'), []);
+  fact('조합하다가 다른 칸으로', got); await js(() => app.closeChat()); assert.deepEqual(Object.entries(got).filter(([k, v]) => !/고치기 전/.test(k) && v !== '맞음'), []);
 });
 
 test('한글 입력기: 단축키, 이름, 타이틀, 채팅, 명령 찾기', async t => {

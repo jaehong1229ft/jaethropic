@@ -1,6 +1,7 @@
 // 맥 시험 도우미. mac.test.cjs가 swiftc로 만들어 쓴다(앱에는 들어가지 않는다).
 //   keys  "49+ 55+ 49- 55-"          진짜 키보드처럼 키 번호를 누르고(+) 뗀다(-)
 //   input com.apple.keylayout.ABC    입력기를 바꾸고 지금 입력기를 알려 준다
+//   mouse 가로 세로 [횟수]             진짜 마우스처럼 화면의 그 자리를 누른다(왼쪽 위가 0 0). 2면 두 번 누른다. 그 자리에 있는 창을 위에서부터 적는다
 //   names 프로세스번호                화면 읽기 기능으로 단추를 세고 이름이 있는지 본다(눌린 상태가 있는 단추는 체크 상자로 보인다)
 import AppKit
 import Carbon
@@ -26,6 +27,21 @@ case "input":
   let e = TISEnableInputSource(s), r = TISSelectInputSource(s); usleep(400_000)
   let now = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
   print("켜기 \(e) 고르기 \(r) 지금", Unmanaged<CFString>.fromOpaque(TISGetInputSourceProperty(now, kTISPropertyInputSourceID)).takeUnretainedValue())
+
+case "mouse":
+  guard a.count > 3, let x = Double(a[2]), let y = Double(a[3]) else { fail("자리가 아님") }
+  let times = a.count > 4 ? Int64(a[4]) ?? 1 : 1
+  let p = CGPoint(x: x, y: y), all = CGDisplayBounds(CGMainDisplayID()); guard all.contains(p) else { fail("화면 밖의 자리 \(p) \(all)") }
+  let over = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).filter { w in
+    guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d) else { return false }; return r.contains(p)
+  }
+  print(over.prefix(4).map { "\($0[kCGWindowOwnerName as String] ?? "?")#\($0[kCGWindowLayer as String] ?? "?")" }.joined(separator: " > "))
+  var steps: [(CGEventType, Int64, useconds_t)] = [(.mouseMoved, 0, 120_000)]
+  for n in 1...times { steps.append((.leftMouseDown, n, 60_000)); steps.append((.leftMouseUp, n, 60_000)) }
+  for (t, n, wait) in steps {
+    guard let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left) else { fail("마우스 신호를 만들지 못함") }
+    e.setIntegerValueField(.mouseEventClickState, value: n); e.post(tap: .cghidEventTap); usleep(wait)
+  }
 
 case "names":
   guard AXIsProcessTrusted() else { fail("화면 읽기 권한 없음") }

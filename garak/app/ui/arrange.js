@@ -190,13 +190,13 @@ export class Arrange {
 export function track(e, move, up) { let last = e; const mv = m => { last = m; move(m); }, end = ok => m => { removeEventListener('pointermove', mv); removeEventListener('pointerup', a); removeEventListener('pointercancel', c); removeEventListener('keydown', k, true); up?.(m || last, ok); }, a = end(true), c = end(false), k = x => { if (x.key === 'Escape') { x.preventDefault(); x.stopImmediatePropagation(); c(last); } }; addEventListener('pointermove', mv); addEventListener('pointerup', a); addEventListener('pointercancel', c); addEventListener('keydown', k, true); }
 /** 이름을 그 자리에서 고친다. 옛 이름을 고른 채로 열면 맥 입력기가 한글 첫 글자를 놓친다(한글 → ㅏㄴ글). 그래서 칸은 비워 두고
  *  옛 이름은 고른 것처럼 비쳐 보이기만 한다. 글자를 치면 새 이름이 되고, 화살표나 클릭이면 옛 이름을 이어 고친다 */
-let inl = null; const closeInline = () => inl?.(true);
+let inl = null; const closeInline = () => { inl?.el.blur(); inl?.end(true); }; // 칸을 먼저 떠난다. 조합하던 글자를 두고 칸을 없애면 조합이 끝나지 않아 마지막 낱자가 갈라진 채로 남는다(별 → 벼ㄹ)
 export function inline(el, v, on) {
   closeInline(); const b = el.getBoundingClientRect(), i = document.createElement('input'); let old = true, done = false; i.className = 'num long inl old'; i.placeholder = v; i.setAttribute('aria-label', '이름');
   Object.assign(i.style, { position: 'fixed', zIndex: 80, left: b.left - 5 + 'px', top: b.top - 3 + 'px', width: Math.max(120, b.width + 14) + 'px', height: b.height + 6 + 'px' }); document.body.append(i); i.focus();
   const fresh = () => { old = false; i.placeholder = ''; i.classList.remove('old'); }, keep = (a, b) => { fresh(); i.value = v; i.setSelectionRange(a, b); moved(); };
-  const end = inl = ok => { if (done) return; done = true; inl = null; const x = old ? v : i.value.trim(); i.remove(); if (ok && x && x !== v) on(x); rest(); };
-  i.oninput = () => { if (old) fresh(); }; i.onpointerdown = () => { if (old) keep(v.length, v.length); }; i.onblur = () => end(true);
+  const end = ok => { if (done) return; done = true; inl = null; const x = old ? v : i.value.trim(); i.remove(); if (ok && x && x !== v) on(x); rest(); };
+  inl = { el: i, end }; i.oninput = () => { if (old) fresh(); }; i.onpointerdown = () => { if (old) keep(v.length, v.length); }; i.onblur = () => end(true);
   i.onkeydown = e => {
     e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') end(false);
     else if (old) { const n = v.length, k = e.key.toLowerCase(); if (['arrowleft', 'home', 'arrowup'].includes(k)) { e.preventDefault(); keep(0, 0); } else if (['arrowright', 'end', 'arrowdown'].includes(k)) { e.preventDefault(); keep(n, n); } else if (['backspace', 'delete'].includes(k)) { e.preventDefault(); fresh(); } else if ((e.metaKey || e.ctrlKey) && /^Key[ACX]$/.test(e.code)) keep(0, n); }

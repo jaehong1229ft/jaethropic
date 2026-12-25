@@ -44,6 +44,12 @@ test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () =
   await slowly(); await p.locator('.th').first().click({ position: { x: 4, y: 4 } }); await D.wait(60); assert.equal(await taken(), false, '트랙을 눌렀으면 그대로'); await js(() => app.closeChat());
 });
 
+test('입력기를 새로 시작시키는 빈 화면을 열어도 하던 대화가 이어진다', async () => {
+  // 본체는 화면이 다시 열리면 AI와의 대화를 정리한다. 앱의 창이 아닌 화면(main.js의 ime-renew가 여는 빈 화면)이 열릴 때는 그러면 안 된다. 맥에서만 여는 화면이라 여기서는 똑같은 것을 직접 연다
+  // 키를 새로 넣으면 본체가 하던 대화를 닫으므로, 화면 쪽의 대화도 처음부터 다시 한다
+  const again = () => js(async () => { for (const t of Object.values(app.talks)) await t.reset(); }); await D.keys(); await again(); await open('claude'); await D.talk('claude', '첫째 말'); await D.app.evaluate(async ({ BrowserWindow, WebContentsView }) => { const w = BrowserWindow.getAllWindows()[0], side = new WebContentsView({ webPreferences: { sandbox: true } }); w.contentView.addChildView(side); await side.webContents.loadURL('about:blank'); w.contentView.removeChildView(side); side.webContents.close(); });
+  await D.talk('claude', '둘째 말'); assert.deepEqual(await js(() => app.talks.claude.items.map(x => x.kind)), ['me', 'ai', 'me', 'ai']); await again(); await js(() => app.closeChat());
+});
 test('명령이 틀리면 고쳐서 다시 하게 까닭을 알려 준다', async () => {
   await open('claude'); const n = await names(), calls = [['edit', { note: '틀린 일', commands: [{ id: 'track.new', params: { kind: 'inst', patch: '스트링 앙상블', name: 'ㄱ' } }] }], ['edit', { note: '없는 명령', commands: [{ id: 'track.fly', params: {} }] }], ['edit', { note: '틀린 값', commands: [{ id: 'track.set', params: { track: '없는 트랙', vol: 'big' } }] }]]; await talk('claude', order(calls)); const e = await js(() => app.talks.claude.items.at(-1).parts.filter(p => p.kind === 'act').map(p => [p.state, String(p.err || p.lines.find(l => l.err)?.err || '')])); assert.ok(e.every(x => x[0] === 'fail' && x[1].length > 5), JSON.stringify(e)); assert.match(e[0][1], /비슷한 것: .*현악/, '비슷한 소리를 권한다'); assert.deepEqual(await names(), n, '하나도 남지 않는다'); await shot('fail');
 });

@@ -26,6 +26,11 @@ ARCH="$(uname -m)"
 ARCH="${MADI_ARCH:-${ARCH}}"                                                           # 시험할 때만 쓴다
 case "${ARCH}" in arm64) SUM="${SUM_arm64}";; x86_64) ARCH=x64; SUM="${SUM_x64}";; *) die "모르는 칩입니다: ${ARCH}";; esac
 for f in app/index.html main/main.js package.json LICENSES.md assets/icon.icns; do [ -f "${HERE}/${f}" ] || die "'${f}' 파일이 없습니다. 압축을 끝까지 푼 폴더에서 실행하세요."; done
+# 옛 폴더를 둔 채로 새 압축을 풀면 맥은 새 폴더의 이름을 'madi 2'로 짓는다. 늘 쓰던 명령을 그대로 넣으면 옛 판이 다시 깔리므로 알려 준다
+for d in "${HERE%/*}"/madi*/; do d="${d%/}"
+  if [ "${d}" != "${HERE}" ] && [ -f "${d}/install.sh" ] && [ "${d}/package.json" -nt "${HERE}/package.json" ] && grep -q '"name": "madi"' "${d}/package.json"; then die "이 폴더는 옛 판이고, 더 새로운 판이 '${d##*/}' 폴더에 있습니다. 아래 줄을 붙여 넣으면 새 판을 설치합니다.
+bash '${d}/install.sh'"; fi
+done
 FREE="$(df -m "${HOME}" | awk 'NR==2 {print $4}')"; [ "${FREE:-9999}" -ge 1500 ] || die "디스크에 1.5GB 이상 빈 곳이 필요합니다. 지금은 ${FREE}MB입니다."
 
 DEST=/Applications; [ -w "${DEST}" ] || { DEST="${HOME}/Applications"; mkdir -p "${DEST}"; }

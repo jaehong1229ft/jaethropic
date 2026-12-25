@@ -5,6 +5,7 @@ import { check, field, numBox, pick, seg, slider } from './controls.js';
 import { dialog, ask, toast } from './pop.js';
 import { typeView, tcBox } from './inspector.js';
 import { SIZES } from '../cmd/library.js';
+import { runs } from '../cmd/edit.js';
 import { TRANS } from '../engine/fxdefs.js';
 import { TEXT, CAPTION, capLook, fit } from '../engine/text.js';
 import { rateFor } from '../engine/scan.js';
@@ -72,7 +73,7 @@ function exportDlg(app) {
 /* ───────── 편집 ───────── */
 function length(app) { const e = app.sel.items.map(i => app.L.by.get(i)).find(Boolean) || app.ctx().under(app.now); if (!e && !app.sel.items.length) return app.fail(Object.assign(new Error('길이를 정할 클립을 고르세요.'), { soft: true })); let v = e ? e.it.dur : SEC; const ids = app.sel.items.length ? app.sel.items : [e.it.id]; return dialog({ title: ids.length > 1 ? `길이 정하기(${ids.length}개)` : '길이 정하기', width: 330, okText: '정하기', body: () => [field('길이', tcBox(v, app.fd, t => { v = t; }, '길이')), h('p.faint', '“2.5초”, “45프레임”, “1:12”처럼 적어도 됩니다.')], ok: () => app.run('item.length', { items: ids, dur: v / SEC }) }); }
 function speed(app) {
-  let E; try { E = app.ctx().items({}).filter(e => e.it.type === 'clip'); } catch (e) { return app.fail(e); } if (!E.length) return app.fail(Object.assign(new Error('영상이나 소리 클립을 고르세요.'), { soft: true })); const ids = E.map(e => e.it.id), sec0 = E[0].it.dur; let how = 'rate', rate = 100, dur = sec0;
+  let E; try { E = app.ctx().items({}, { fit: runs(app.lib) }).filter(e => runs(app.lib)(e.it)); } catch (e) { return app.fail(e); } if (!E.length) return app.fail(Object.assign(new Error('영상이나 소리 클립을 고르세요.'), { soft: true })); const ids = E.map(e => e.it.id), sec0 = E[0].it.dur; let how = 'rate', rate = 100, dur = sec0;
   return dialog({ title: '속도', width: 370, okText: '바꾸기', body: d => [field('정하는 법', seg({ v: how, label: '정하는 법', options: [['rate', '빠르기'], ['dur', '길이']], on: v => { how = v; d.update(); } })), how === 'rate' ? h('div.prm', slider({ label: '빠르기', v: rate, min: 5, max: 2000, step: 1, log: true, def: 100, unit: '%', on: v => { rate = v; d.update(); } })) : field('길이', tcBox(dur, app.fd, t => { dur = t; d.update(); }, '길이')), h('p.faint', how === 'rate' ? `지금 길이 ${human(sec0)}가 ${human(sec0 * 100 / rate)}쯤이 됩니다. 50%는 절반 속도, 200%는 두 배입니다.` : '정한 길이에 맞도록 속도를 계산합니다. 뒤 클립은 함께 밀립니다.')], ok: () => how === 'rate' ? app.run('speed.set', { items: ids, rate }) : app.run('speed.fit', { item: ids[0], dur: dur / SEC }) });
 }
 const nameBox = (title, v, okText, go, hint) => { let s = v; return dialog({ title, width: 350, okText, body: () => [field('이름', line({ value: s, 'aria-label': '이름', oninput: e => { s = e.target.value; } })), hint ? h('p.faint', hint) : null], ok: () => go(s.trim()) }); };

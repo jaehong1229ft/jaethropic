@@ -48,10 +48,10 @@ export class Ctx {
   by_(v) { const fd = this.S.fd; if (typeof v === 'number') return snapF(flick(v), fd); const s = String(v).trim(), m = /^(-?)(.+)$/.exec(s), t = /^\d*\.?\d+$/.test(m[2]) ? flick(+m[2]) : parseTc(m[2], fd, 0); if (t == null) throw err(`'${v}'는 길이로 읽을 수 없습니다.`); return snapF(t, fd) * (m[1] ? -1 : 1); }
   /** 항목 하나의 자리 */
   item(ref) { const L = this.L; if (!has(ref)) { const E = this.items({}); return E[0]; } const e = L.by.get(ref) || L.all.find(x => x.it.name === ref); if (!e) throw err(`타임라인에 '${ref}' 클립이 없습니다.`); return e; }
-  /** 고른 항목들. 고른 것이 없으면 재생선에 걸친 맨 위 클립 */
-  items(p, { gaps = false, near = true } = {}) {
+  /** 고른 항목들. 고른 것이 없으면 재생선에 걸친 맨 위 클립. fit을 주면 그 일을 할 수 있는 것 가운데 맨 위(타이틀에 덮인 영상도 찾는다) */
+  items(p, { gaps = false, near = true, fit } = {}) {
     const L = this.L, R = list(p.items ?? p.item); if (R.length === 1 && R[0] === 'all') return L.all.filter(e => e.it.type !== 'story' && (gaps || e.it.type !== 'gap')); if (R.length) return R.map(r => this.item(r)); const E = this.sel.items.map(id => L.by.get(id)).filter(e => e && (gaps || e.it.type !== 'gap')); if (E.length) return E;
-    if (near) { const e = this.under(); if (e) return [e]; } throw err('먼저 타임라인에서 클립을 고르세요.');
+    if (near) { const e = (fit && this.under(undefined, fit)) || this.under(); if (e) return [e]; } throw err('먼저 타임라인에서 클립을 고르세요.');
   }
   /** 시각 t에 보이는 맨 위 항목 */
   under(t = this.app.now, f = () => true) { const L = this.L, E = L.all.filter(e => t >= e.abs && t < e.end && !['gap', 'story', 'cap'].includes(e.it.type) && !e.it.off && f(e.it)); const v = E.filter(e => hasVideo(e.it, this.lib) && e.it.type !== 'adj'); return (v.length ? v : E).sort((a, b) => b.lane - a.lane)[0] || null; }

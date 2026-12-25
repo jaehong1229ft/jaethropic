@@ -58,7 +58,7 @@ MADI_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test test
 
 ## 새 판 보내기
 
-저장소 맨 위에서 아래 줄로 묶어 사용자에게 보낸다. 사용자는 압축을 풀고 `bash ~/Downloads/madi/install.sh`를 다시 실행한다. 설정과 보관함은 남는다.
+저장소 맨 위에서 아래 줄로 묶어 사용자에게 보낸다. 사용자는 옛 `madi` 폴더를 휴지통에 넣고, 압축을 풀고, `bash ~/Downloads/madi/install.sh`를 다시 실행한다. 옛 폴더가 남아 있으면 새 폴더의 이름이 `madi 2`가 되는데, 그때는 설치 스크립트가 알려 준다. 설정과 보관함은 남는다.
 
 ```bash
 git archive --prefix=madi/ -o madi.zip HEAD:madi

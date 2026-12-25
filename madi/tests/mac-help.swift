@@ -1,5 +1,6 @@
 // 맥 시험 도우미. mac.test.cjs가 swiftc로 만들어 쓴다(앱에는 들어가지 않는다).
 //   keys  "49+ 55+ 49- 55-"          진짜 키보드처럼 키 번호를 누르고(+) 뗀다(-)
+//   mouse 가로 세로                   진짜 마우스처럼 화면의 그 자리를 누른다(왼쪽 위가 0 0)
 //   input com.apple.keylayout.ABC    입력기를 바꾸고 지금 입력기를 알려 준다
 //   names 프로세스번호                화면 읽기 기능으로 단추를 세고 이름이 있는지 본다(눌린 상태가 있는 단추는 체크 상자로 보인다)
 //   sound 파일                        퀵타임과 같은 방식으로 틀 때 가장 큰 소리가 나는 시각(초), 크기, 길이
@@ -20,6 +21,14 @@ case "keys":
     if let m = mods[c] { if down { on.insert(m) } else { on.remove(m) } }
     guard let e = CGEvent(keyboardEventSource: src, virtualKey: c, keyDown: down) else { fail("키를 만들지 못함") }
     e.flags = on; e.post(tap: .cghidEventTap); usleep(90_000)
+  }
+
+case "mouse":
+  guard a.count > 3, let x = Double(a[2]), let y = Double(a[3]) else { fail("자리가 아님") }
+  let src = CGEventSource(stateID: .hidSystemState)
+  for (t, wait) in [(CGEventType.mouseMoved, 120_000), (.leftMouseDown, 70_000), (.leftMouseUp, 120_000)] {
+    guard let e = CGEvent(mouseEventSource: src, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left) else { fail("마우스 신호를 만들지 못함") }
+    e.post(tap: .cghidEventTap); usleep(useconds_t(wait))
   }
 
 case "input":

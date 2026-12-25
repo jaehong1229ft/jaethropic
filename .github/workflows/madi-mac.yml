@@ -50,6 +50,18 @@ jobs:
             mkdir -p "$OLD"; mv "$KEEP/claude.png" "$OLD/claude.png"; cp "$OLD/claude.png" /tmp/claude.png
             bare /bin/bash madi/install.sh; clean; cmp /tmp/gpt.png "$KEEP/gpt.png"; echo "간직한 로고를 다시 씀"; cmp /tmp/claude.png "$KEEP/claude.png"; echo "겹의 로고를 가져옴"; codesign --verify --deep --strict /Applications/Madi.app; plutil -extract NSMicrophoneUsageDescription raw /Applications/Madi.app/Contents/Info.plist; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
+      - name: 그래픽 장치 살펴보기(임시)
+        if: matrix.chip == 'x86_64'
+        timeout-minutes: 6
+        run: |
+          ls "/Applications/Madi.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries"; system_profiler SPDisplaysDataType | head -30; sysctl -n machdep.cpu.brand_string
+          cat > /tmp/gpu.cjs <<'JS'
+          const { _electron } = require('playwright'), sets = ['', '--use-angle=swiftshader', '--use-angle=swiftshader-webgl', '--use-gl=angle --use-angle=swiftshader --disable-gpu-sandbox', '--use-gl=angle --use-angle=gl', '--use-gl=angle --use-angle=metal', '--use-gl=angle --use-angle=swiftshader --in-process-gpu', '--use-gl=angle --use-angle=swiftshader --disable-gpu-compositing'], late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('늦음')), ms))]);
+          (async () => { for (const [i, s] of sets.entries()) { let a; const log = []; try { a = await late(_electron.launch({ executablePath: process.env.MADI_APP, args: [...s.split(' ').filter(Boolean), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-logging=stderr'], env: { ...process.env, MADI_TEST: '1', MADI_DATA: '/tmp/gpu' + i } }), 30000); a.process().stderr.on('data', d => log.push(String(d))); const w = await late(a.firstWindow(), 20000); await new Promise(ok => setTimeout(ok, 2500));
+            console.log('###', s || '(없음)', JSON.stringify(await late(a.evaluate(({ app }) => app.getGPUFeatureStatus()), 8000))); console.log(JSON.stringify(await late(w.evaluate(() => { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), x = g?.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'WebGL2 없음'; }), 8000)));
+            } catch (e) { console.log('###', s, '실패', e.message.slice(0, 300)); } console.log(log.join('').split('\n').filter(l => /gpu|gl|angle|vulkan|swift|metal/i.test(l)).slice(0, 6).map(l => l.slice(0, 260)).join('\n')); try { a?.process().kill('SIGKILL'); } catch { /* 이미 꺼짐 */ } } process.exit(0); })();
+          JS
+          node /tmp/gpu.cjs
       - name: 사용 흐름 시험
         if: matrix.part == 'flow'
         timeout-minutes: 14

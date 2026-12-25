@@ -69,9 +69,20 @@ test('영상의 가장자리 줄도 색이 맞다', async () => {
   }
   assert.deepEqual(bad, []);
 });
+test('세워 찍은 영상은 세워서 보인다', async () => {
+  // 눕혀 담긴 네 가지 색: 왼쪽 위 파랑, 오른쪽 위 산호, 왼쪽 아래 초록, 오른쪽 아래 회색. 오른쪽으로 90도 돌리면 초록, 파랑, 회색, 산호가 된다
+  const [c] = await D.media(path.join(__dirname, 'files/side.mp4')), want = [[74, 163, 134], [90, 120, 208], [128, 128, 128], [208, 106, 90]], see = async (o, w, h, x0 = 0, fw = w) => { const p = await M.pixels(D, .1, { ...o, w, h }); want.forEach((W, k) => { const i = (Math.round(h * (k < 2 ? .25 : .75)) * w + Math.round(x0 + fw * (k % 2 ? .75 : .25))) * 4; [...p.d.slice(i, i + 3)].forEach((v, j) => near(v, W[j], 5, `${w}×${h} ${k}번 칸 ${[...p.d.slice(i, i + 3)]}`)); }); };
+  assert.deepEqual(await js(c => { const v = app.lib.media[app.lib.clips[c].media].video; return [v.w, v.h]; }, c), [180, 320]); await see({ view: { id: c } }, 90, 160); for (const [w, h] of [[1080, 1920], [1920, 1080]]) { await run('project.new', { name: '세로', w, h, fps: '30' }); await run('edit.append', { clips: [c] }); if (h > w) await see({}, 90, 160); else await see({}, 320, 180, (320 - 101.25) / 2, 101.25); }
+});
+
+test('소리 트랙이 둘이면 읽을 수 있는 것을 쓴다', async () => {
+  const [c] = await D.media(path.join(__dirname, 'files/twin.mov')), r = await js(async c => { const m = app.lib.media[app.lib.clips[c].media], { x } = await app.scan.job('pcm', { m: m.id, a: .1, b: .3, rate: 48000 }); let n = 0; for (let i = 1; i < x.length; i++) if (x[i - 1] < 0 && x[i] >= 0) n++; return [m.audio.codec, m.audio.ok, n / .2]; }, c);
+  assert.deepEqual(r.slice(0, 2), ['aac', true]); near(r[2], 880, 12, '둘째 트랙의 높이(Hz)');
+});
+
 test('10비트, HDR, 투명한 영상의 색이 맞다', async () => {
   const L = ['sdr10.mov', 'sdr10.webm', 'hlg.webm', 'pq.webm', ...(MAC ? ['sdr10.mp4', 'hlg.mp4', 'pq.mp4'] : [])], got = await D.media(...L.map(n => path.join(__dirname, 'files', n))), bad = [], far = {};
-  for (const [i, n] of L.entries()) { const W = PATCH[n.split('.')[0]], cols = W.length / 2, p = await M.pixels(D, .06, { view: { id: got[i] }, w: 160, h: 90 }); far[n] = 0; W.forEach((w, k) => { const x = Math.round((k % cols + .5) * 160 / cols), y = k < cols ? 22 : 67, o = (y * 160 + x) * 4, c = [...p.d.slice(o, o + 3)], d = Math.max(...c.map((v, j) => Math.abs(v - w[j]))); far[n] = Math.max(far[n], d); if (d > 4) bad.push([n, k, c.join(), w.join()]); }); }
+  for (const [i, n] of L.entries()) { const W = PATCH[n.split('.')[0]], cols = W.length / 2, p = await M.pixels(D, .06, { view: { id: got[i] }, w: 160, h: 90 }); far[n] = 0; W.forEach((w, k) => { const x = Math.round((k % cols + .5) * 160 / cols), y = k < cols ? 22 : 67, o = (y * 160 + x) * 4, c = [...p.d.slice(o, o + 3)], d = Math.max(...c.map((v, j) => Math.abs(v - w[j]))); far[n] = Math.max(far[n], d); if (d > (n === 'pq.mp4' ? 8 : 4)) bad.push([n, k, c.join(), w.join()]); }); } // 맥의 전용 장치는 10비트 신호를 8비트로 줄여 넘긴다. PQ는 가팔라서 한 단계만 어긋나도 결과가 일곱까지 벌어진다
   fact('10비트와 HDR 색이 어긋난 정도(0~255)', far); assert.deepEqual(bad, []);
   const [c] = await D.media(path.join(__dirname, 'files/clear.mov')); await run('project.new', { name: '투명', w: 320, h: 180, fps: '30' }); await run('title.gen', { kind: 'solid', at: 0, dur: .1, how: 'append', p: { c: '#2050a0' } }); await run('edit.connect', { clips: [c], at: 0 }); const p = await M.pixels(D, .03), px = x => [...p.d.slice((45 * 160 + x) * 4, (45 * 160 + x) * 4 + 3)]; [[40, [208, 106, 90]], [120, [120, 93, 125]]].forEach(([x, w]) => px(x).forEach((v, k) => near(v, w[k], 4, `투명한 영상 ${x} ${px(x)}`)));
 });

@@ -6,6 +6,7 @@ import * as MB from '../vendor/mediabunny.mjs';
 export { MB };
 export const RATE = 48000, BLOCK = 24000;                                  // 소리는 모두 48kHz로 맞추고 0.5초씩 간직한다
 const urlOf = p => '/media?p=' + encodeURIComponent(p), EPS = 1e-4;
+const can = t => t.canDecode().catch(() => false);
 let pro = null; const prores = () => pro ||= import('../vendor/mediabunny-prores.mjs').then(m => m.registerProresDecoder({ preferVideoFrameBacking: true })).catch(e => console.error('ProRes 부품을 켜지 못함', e));
 
 const files = new Map();
@@ -20,7 +21,9 @@ export class MediaFile {
       this.input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.CustomSource({ prefetchProfile: 'fileSystem', maxCacheSize: 48 << 20,
         getSize: async () => { const r = await fetch(urlOf(this.path), { method: 'HEAD' }); if (!r.ok) throw Object.assign(new Error(r.status === 404 ? '파일이 없습니다.' : '파일을 열 수 없습니다.'), { gone: r.status === 404 }); return +r.headers.get('x-size'); },
         read: async (a, b) => { const r = await fetch(urlOf(this.path), { headers: { range: `bytes=${a}-${b - 1}` } }); if (!r.ok) throw new Error('파일을 읽다가 멈췄습니다.'); return new Uint8Array(await r.arrayBuffer()); } }) });
-      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores(); const cs = await this.v?.getColorSpace().catch(() => null); this.hdr = ['hlg', 'pq'].includes(cs?.transfer) ? cs.transfer : null; if (this.hdr) this.way = await wayOf(); return this;
+      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores();
+      if (this.a && !await can(this.a)) for (const t of await this.input.getAudioTracks()) if (await can(t)) { this.a = t; break; } // 아이폰의 공간 음향 영상에는 읽지 못하는 소리(APAC)와 보통 소리(AAC)가 함께 들어 있다
+      const cs = await this.v?.getColorSpace().catch(() => null); this.hdr = ['hlg', 'pq'].includes(cs?.transfer) ? cs.transfer : null; if (this.hdr) this.way = await wayOf(); return this;
     })().catch(e => { this.opening = null; throw e; });
   }
   close() { this.input?.dispose?.(); this.pcm = null; }

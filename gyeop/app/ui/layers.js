@@ -6,6 +6,7 @@ import { ADJUSTMENTS } from '../engine/adjust.js';
 import { FILTERS } from '../engine/filters.js';
 import { FX } from '../commands.js';
 import { h, icon, clamp } from './dom.js';
+import { whole } from './hangul.js';
 import { drag, ib, pick, seg, slider } from './controls.js';
 import { menu } from './pop.js';
 import { modeOptions } from './tools/paint.js';
@@ -42,7 +43,7 @@ export function layersPanel(app, refresh) {
   return h('div.lp', null,
     h('div.lptop', pick({ v: L ? L.mode : 'normal', disabled: !L, label: '혼합 모드', w: 112, options: modeOptions(group), on: v => { app.doc.setLive(null); app.run('layer.set', { mode: v }); }, hover: v => L && peek(app, { mode: v }), leave: () => app.doc?.setLive(null) }), h('div.w', slider({ label: '불투명', name: '불투명도', v: L ? Math.round(L.op * 100) : 100, min: 0, max: 100, def: 100, unit: '%', disabled: !L, on: (v, done) => set({ op: v / 100 }, 'op', done) }))),
     h('div.lpsub', h('div.lks', { role: 'group', 'aria-label': '잠금' }, [['alpha', 'grid', '투명한 곳 잠그기'], ['px', 'brush', '픽셀 잠그기'], ['pos', 'move', '위치 잠그기'], ['all', 'lock', '모두 잠그기']].map(([k, ic, n]) => ib(ic, n, () => app.run('layer.lock', { kind: k, on: !L.lock[k] }), { on: !!L?.lock[k], off: !L, size: 15 }))), h('div.w', slider({ label: '칠', name: '칠 불투명도', hint: '효과(그림자, 테두리)는 그대로 두고 내용만 옅게', v: L ? Math.round(L.fill * 100) : 100, min: 0, max: 100, def: 100, unit: '%', disabled: !L || group, on: (v, done) => set({ fill: v / 100 }, 'fill', done) }))),
-    rows.length > 7 || q ? h('input.num.find', { type: 'text', placeholder: '이름으로 찾기', 'aria-label': '레이어 찾기', value: filter, oninput: e => { filter = e.target.value.normalize('NFC'); refresh(); } }) : null,
+    rows.length > 7 || q ? h('input.num.find', { type: 'text', placeholder: '이름으로 찾기', 'aria-label': '레이어 찾기', value: filter, oninput: e => { filter = whole(e.target.value); refresh(); } }) : null,
     h('div.rows', { role: 'tree', 'aria-label': '레이어', 'aria-multiselectable': 'true', onclick: e => { if (e.target === e.currentTarget && s.active.length) d.soft({ active: [], target: 'px' }); }, oncontextmenu: e => { if (e.target === e.currentTarget) e.preventDefault(); } }, rows.map(r => row(app, r, sel, refresh, rows)), drop?.end ? h('div.dropline', { key: 'end' }) : null),
     h('div.lpbar', ib('link', '아래 레이어 모양으로 자르기', () => app.run('layer.set', { clip: !L.clip }), { on: !!L?.clip, off: !L, size: 17 }), ib('mask', '마스크 더하기 (⌥로 숨기기)', e => app.run('layer.mask', e.altKey ? { from: s.sel ? 'hidesel' : 'hide' } : {}), { off: !L || !!L.mask, size: 17 }), h('button.ib', { 'aria-label': '효과', title: '효과', disabled: !L, onclick: e => menu(e.currentTarget, fxMenu(app)) }, icon('fx', 17)), h('button.ib', { 'aria-label': '조정 레이어', title: '조정 레이어', onclick: e => menu(e.currentTarget, adjMenu(app)) }, icon('half', 17)), ib('folder', '그룹으로 묶기', () => app.run('layer.group'), { off: !L, size: 17 }), ib('plus', '새 레이어', () => app.run('layer.new'), { size: 17, key: '⇧⌘N' }), ib('trash', many ? '고른 레이어 지우기' : '레이어 지우기', () => app.run(s.target === 'mask' && L?.mask ? 'layer.maskDelete' : 'layer.delete'), { off: !L, size: 17 })));
 }

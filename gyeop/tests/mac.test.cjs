@@ -26,8 +26,8 @@ const near = (a, b, d = 12) => a.length >= 3 && [0, 1, 2].every(i => Math.abs(a[
 const photo = (name, type, turn, p3) => { const f = path.join(TMP, name), c = help('photo', f, type, turn, ...(p3 ? ['p3'] : [])).split('\n').map(l => l.split(',').map(Number)); return { f, red: c[0], green: c[1], blue: c[2], gray: c[3] }; };
 
 /** 진짜 마우스로 누른다. 자리는 창 안의 좌표다. 시험용 맥은 화면이 창보다 좁아서, 누를 곳이 화면 안에 오도록 창을 옆으로 민다 */
-const real = async ([x, y]) => {
-  const b = await D.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, x);
+const real = async ([x, y], T = D) => {
+  const b = await T.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, x);
   await sleep(250); const over = help('mouse', b.x + x, b.y + y); await sleep(250); return over;
 }, press = async sel => real(await js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel));
 /** 메뉴 막대에서 고른다 */
@@ -114,7 +114,7 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t =
     const to = path.join(TMP, `베낀 겹 ${i}.app`), GYEOP_NAME = '겹 시험 ' + i, T = await driver(), run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 120000 }); run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.gyeop.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
     try {
       await T.launch(path.join(TMP, '베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Gyeop'), env: { GYEOP_NAME } }); await T.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); }); await T.run('file.new', { w: 800, h: 600 }); await T.js(() => document.activeElement?.blur?.()); await sleep(700); await listen(T);
-      if (k.startsWith('이름')) { await T.page.locator('.lr .nm').first().dblclick(); await sleep(300); await type(want[k]); if (k.includes('바깥')) await T.click(400, 300); else await type(ENTER); await sleep(250); got[k] = (await T.layers()).at(-1).name; }
+      if (k.startsWith('이름')) { await T.page.locator('.lr .nm').first().dblclick(); await sleep(300); await type(want[k]); if (k.includes('바깥')) await real(await T.at(400, 300), T); else await type(ENTER); await sleep(250); got[k] = (await T.layers()).at(-1).name; }
       else if (k.startsWith('캔버스')) { await T.js(() => gyeop.setTool('text')); await T.click(60, 90); if (k.includes('고른')) { await T.page.keyboard.insertText('옛 글'); await code(0, CMD); } await type(want[k]); await T.js(() => gyeop.finish(true)); got[k] = (await texts(T)).at(-1); }
       else { await T.keys(); await T.js(() => gyeop.chat('claude', true)); await T.until(() => gyeop.talks.claude.ready); await sleep(500); await T.page.locator('.cbox textarea').click(); await type(want[k]); await type('123'); got[k] = await T.page.locator('.cbox textarea').inputValue(); }
       console.log('처음 치는 한글', k, JSON.stringify(got[k])); if (got[k] !== want[k]) await hear(T, k);

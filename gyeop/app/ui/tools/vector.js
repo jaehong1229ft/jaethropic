@@ -6,6 +6,7 @@ import { APP_FONT, TEXT_DEFAULT, layoutText, textQuad, caretAt, indexAt, rangeRe
 import { shapeFill } from '../../commands.js';
 import * as LY from '../../layers.js';
 import { h, icon, clamp, rest, resting } from '../dom.js';
+import { whole } from '../hangul.js';
 import { check, field, ib, numBox, pick, seg, slider, swatch } from '../controls.js';
 import { popover } from '../pop.js';
 import { hitLayer, tag } from './move.js';
@@ -20,7 +21,7 @@ export async function loadFonts() {
 const WNAME = { 100: '아주 가늘게', 200: '더 가늘게', 300: '가늘게', 350: '조금 가늘게', 400: '보통', 500: '중간', 600: '조금 굵게', 700: '굵게', 800: '더 굵게', 900: '아주 굵게' };
 /** 글꼴 고르기: 이름을 그 글꼴로 보여 주고, 올려놓으면 글에 미리 입혀 본다 */
 export function fontPick(app, t, set, peek) {
-  return h('button.pick.font', { 'aria-label': '글꼴: ' + t.font, 'aria-haspopup': 'listbox', onclick: e => { loadFonts().then(() => p?.update()); let q = ''; const p = popover(e.currentTarget, () => h('div.fontpop', h('input.num.find', { type: 'text', placeholder: '글꼴 찾기', 'aria-label': '글꼴 찾기', 'data-focus': true, mount: el => setTimeout(() => el.focus()), oninput: x => { q = x.target.value.normalize('NFC').trim().toLowerCase(); p.update(); } }), h('div.fontlist', { role: 'listbox', onpointerleave: () => peek?.(null) }, fonts.list.filter(f => !q || f[0].toLowerCase().includes(q)).slice(0, 400).map(([f, w]) => h('button.mi', { key: f, role: 'option', 'aria-selected': String(f === t.font), class: f === t.font ? 'on' : '', style: { fontFamily: `"${f}"` }, onpointerenter: () => peek?.(f), onclick: () => { p.close(); set({ font: f, weight: w.includes(t.weight) ? t.weight : w.reduce((a, b) => Math.abs(b - t.weight) < Math.abs(a - t.weight) ? b : a, w[0]) }); } }, f === APP_FONT ? 'Pretendard' : f)))), { cls: 'fontp', label: '글꼴', onClose: () => peek?.(null) }); } }, h('span', t.font === APP_FONT ? 'Pretendard' : t.font), icon('down', 13));
+  return h('button.pick.font', { 'aria-label': '글꼴: ' + t.font, 'aria-haspopup': 'listbox', onclick: e => { loadFonts().then(() => p?.update()); let q = ''; const p = popover(e.currentTarget, () => h('div.fontpop', h('input.num.find', { type: 'text', placeholder: '글꼴 찾기', 'aria-label': '글꼴 찾기', 'data-focus': true, mount: el => setTimeout(() => el.focus()), oninput: x => { q = whole(x.target.value).trim().toLowerCase(); p.update(); } }), h('div.fontlist', { role: 'listbox', onpointerleave: () => peek?.(null) }, fonts.list.filter(f => !q || f[0].toLowerCase().includes(q)).slice(0, 400).map(([f, w]) => h('button.mi', { key: f, role: 'option', 'aria-selected': String(f === t.font), class: f === t.font ? 'on' : '', style: { fontFamily: `"${f}"` }, onpointerenter: () => peek?.(f), onclick: () => { p.close(); set({ font: f, weight: w.includes(t.weight) ? t.weight : w.reduce((a, b) => Math.abs(b - t.weight) < Math.abs(a - t.weight) ? b : a, w[0]) }); } }, f === APP_FONT ? 'Pretendard' : f)))), { cls: 'fontp', label: '글꼴', onClose: () => peek?.(null) }); } }, h('span', t.font === APP_FONT ? 'Pretendard' : t.font), icon('down', 13));
 }
 export const weightPick = (t, set) => { const w = (fonts.list.find(f => f[0] === t.font) || fonts.list[0])[1]; return pick({ v: t.weight, label: '굵기', w: 92, options: w.map(x => [x, WNAME[x] || String(x)]), on: v => set({ weight: v }) }); };
 
@@ -70,7 +71,8 @@ class TextEdit {
     if (s.selectionStart !== s.selectionEnd) { g.fillStyle = c; g.globalAlpha = .28; for (const r of rangeRects(this.t, L, s.selectionStart, s.selectionEnd)) { g.beginPath(); [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].forEach((p, i) => i ? g.lineTo(...q(...p)) : g.moveTo(...q(...p))); g.fill(); } g.globalAlpha = 1; } else if (this.on) { const k = caretAt(this.t, L, this.dir); g.beginPath(); g.moveTo(...q(k[0], k[1])); g.lineTo(...q(k[2], k[3])); v.two(g, { w: 1.5, color: '#1f2226', under: 'rgba(255,255,255,.9)' }); }
   }
   commit() {
-    const { app } = this, str = this.t.str = this.t.str.normalize('NFC'); app.doc.live = null; if (!str.trim()) { if (!this.fresh) app.run('layer.delete', { layers: [this.L.id] }); return; } const t = { ...this.t, warp: this.warp }, same = !this.fresh && JSON.stringify(t) === JSON.stringify(this.L.text); if (same) return;
+    this.ta?.blur(); // 칸을 먼저 떠난다. 메뉴 막대로 끝내면 조합하던 글자가 남아 있는데, 그대로 칸을 없애면 마지막 낱자가 갈라진 채로 남는다(별 → 벼ㄹ)
+    const { app } = this, str = this.t.str = whole(this.t.str); app.doc.live = null; if (!str.trim()) { if (!this.fresh) app.run('layer.delete', { layers: [this.L.id] }); return; } const t = { ...this.t, warp: this.warp }, same = !this.fresh && JSON.stringify(t) === JSON.stringify(this.L.text); if (same) return;
     app.run('layer.putText', { t, ...(this.fresh ? {} : { layer: this.L.id }) });
   }
   exit() { clearInterval(this.blink); document.removeEventListener('selectionchange', this.onSel); resting.el = null; const ta = this.ta; this.ta = null; if (ta) { ta.oninput = ta.onselect = ta.onkeyup = null; ta.remove(); } this.app.view.ov.focus({ preventScroll: true }); }

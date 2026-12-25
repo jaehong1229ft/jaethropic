@@ -1,7 +1,7 @@
 // 겹의 본체 프로그램(Electron). 창을 띄우고 파일, 메뉴, 클립보드를 화면 쪽에 이어 준다.
 // 화면(app 폴더)은 여기서 허락한 일만 할 수 있다: 사용자가 직접 고른 파일만 읽고 쓴다.
 
-const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, protocol, screen, session, shell } = require('electron');
+const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, protocol, screen, session, shell, WebContentsView } = require('electron');
 const fs = require('node:fs'), fsp = require('node:fs/promises'), path = require('node:path'), os = require('node:os');
 const { execFile } = require('node:child_process'), { randomUUID } = require('node:crypto');
 
@@ -38,7 +38,7 @@ function createWindow() {
   const keep = () => { if (!win || win.isMinimized() || win.isFullScreen()) return; const r = win.getNormalBounds(); saveJson(path.join(DATA, 'window.json'), { ...r, max: win.isMaximized() }); };
   win.on('resized', keep); win.on('moved', keep);
   win.on('close', e => { if (closing || !ready) return; e.preventDefault(); win.webContents.send('close'); });
-  win.on('closed', () => { win = null; ready = false; });
+  win.on('closed', () => { win = null; ready = false; try { side?.webContents?.close(); } catch { /* 창과 함께 닫혔다 */ } side = null; });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://gyeop/')) { e.preventDefault(); external(url); } });
   // 글 칸이나 끌어서 고른 글에서 오른쪽을 누르면 여는 메뉴. 캔버스와 레이어의 메뉴는 화면이 그린다
@@ -91,6 +91,13 @@ ipcMain.handle('clip-read', async (_, raw) => { for (const it of await clipboard
 ipcMain.on('edit-role', (_, r) => { const w = win?.webContents, f = { copy: 'copy', cut: 'cut', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo' }[r]; if (w && f) w[f](); });
 // 화면이 부탁하면 아무 일도 하지 않는 글쇠를 하나 보낸다. 까닭은 app/ui/hangul.js에 있다
 ipcMain.on('nudge', () => win?.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' }));
+/** 맥의 입력기를 새로 시작시킨다. 초점을 빈 화면에 잠깐 주었다가 돌려준다. 다른 앱으로 간 뒤에 부르면 창이 도로 앞에 나오므로 그때는 하지 않는다. 까닭은 app/ui/hangul.js에 있다 */
+let side = null;
+ipcMain.handle('ime-renew', async () => {
+  const w = win; if (!MAC || !w?.isFocused()) return false; const room = w.contentView, back = () => { if (w.isDestroyed()) return; w.webContents.focus(); if (side) room.removeChildView(side); };
+  if (!side) { side = new WebContentsView({ webPreferences: { sandbox: true, spellcheck: false } }); side.setBackgroundColor('#00000000'); side.setBounds({ x: 0, y: 0, width: 1, height: 1 }); room.addChildView(side); await side.webContents.loadURL('about:blank'); } else room.addChildView(side);
+  if (!w.isFocused()) { room.removeChildView(side); return false; } side.webContents.focus(); await new Promise(ok => setTimeout(ok, 40)); if (w.isDestroyed()) return false; if (w.isFocused()) back(); else w.once('focus', back); return true;
+});
 ipcMain.on('theme', (_, t) => { nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system'; });
 ipcMain.on('title', (_, o) => { if (!win) return; win.setTitle(String(o.name)); if (MAC) { win.setRepresentedFilename(o.file && canRead.has(norm(o.file)) ? o.file : ''); win.setDocumentEdited(!!o.dirty); } });
 ipcMain.on('zoom-window', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));

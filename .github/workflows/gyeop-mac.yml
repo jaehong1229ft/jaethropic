@@ -6,6 +6,9 @@ on:
     branches: [claude/elegant-noether-d88zla]
     paths: ['.github/workflows/gyeop-mac.yml']
   workflow_dispatch:
+    inputs:
+      only: { description: '맥에서만 하는 시험 가운데 이름이 맞는 것만 돌린다. 비우면 모두 돌린다', default: '' }
+      first: { description: '느리게 만든 맥에서 첫 한글을 쳐 볼 횟수', default: '3' }
 permissions:
   contents: read
 concurrency:
@@ -30,6 +33,7 @@ jobs:
       GYEOP_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
       GYEOP_ARCH: ${{ matrix.chip || 'arm64' }}
+      GYEOP_FIRST: ${{ inputs.first || '3' }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -46,6 +50,7 @@ jobs:
           { sw_vers; uname -m; GYEOP_NO_OPEN=1 /bin/bash gyeop/install.sh; file -b "$GYEOP_APP"; echo 다시 설치; rm $L/*.png; rmdir $L; mark; if bare git --version; then echo '개발자 도구가 막히지 않았습니다'; exit 1; fi; bare /bin/bash gyeop/install.sh; clean; cmp /tmp/gpt.png /Applications/Gyeop.app/Contents/Resources/app/assets/logos/gpt.png; echo "간직한 로고를 다시 씀"; codesign --verify --deep --strict /Applications/Gyeop.app; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
+        if: ${{ !inputs.only }}
         run: |
           cd gyeop && set -o pipefail
           # 로제타로 돌리는 인텔용 앱은 스무 배쯤 느리다(연습용 그림 열기 7초와 146초). 핵심 시험만 기다림을 늘려 돌린다
@@ -53,18 +58,21 @@ jobs:
           node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
         if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
-        timeout-minutes: 12
+        timeout-minutes: 15
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           cd gyeop && set -o pipefail
-          node --test --test-concurrency=1 --test-reporter=spec tests/chat.test.cjs tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          if [ -n "$ONLY" ]; then node --test --test-reporter=spec --test-name-pattern="$ONLY" tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          else node --test --test-concurrency=1 --test-reporter=spec tests/chat.test.cjs tests/mac.test.cjs 2>&1 | tee /tmp/mac.log; fi
       - name: AI 연결 시험
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only }}
         timeout-minutes: 5
         run: |
           cd gyeop && set -o pipefail
           node --test --test-reporter=spec tests/ai.test.cjs tests/undo.test.mjs 2>&1 | tee /tmp/ai.log
       - name: 엔진 시험
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only }}
         run: |
           set -o pipefail; mkdir -p /tmp/el && ditto -xk ~/Library/Caches/Gyeop/electron-v*-darwin-*.zip /tmp/el
           cd gyeop && /tmp/el/Electron.app/Contents/MacOS/Electron tests/run-engine.cjs 2>&1 | tee /tmp/engine.log

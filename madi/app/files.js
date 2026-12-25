@@ -25,21 +25,25 @@ export async function flush(app) {
   saving = app.bridge.lib.write(d.path, JSON.stringify(s)).then(() => { d.savedAt = s; app.saveError = null; app.emit('saved'); }, e => { app.saveError = e.message; app.emit('saved'); toast('저장하지 못했습니다. ' + e.message, { kind: 'warn', ms: 9000, action: { label: '다시 저장', on: () => flush(app) } }); }).finally(() => { saving = null; }); return saving;
 }
 /** 닫아도 되는지. 저장하지 못했으면 false */
-export async function closeAll(app) { await flush(app); return !app.doc?.dirty; }
+export async function closeAll(app) { for (let i = 0; i < 6; i++) { await flush(app); if (!app.doc?.dirty) return true; if (app.saveError) return false; } return false; } // 저장하는 동안 또 바뀌었으면 한 번 더 저장한다
 
 /** 원본 파일이 그대로 있는지 살핀다. 없어진 것은 빨간 그림으로 보인다 */
 export async function checkFiles(app) {
   const M = Object.values(app.lib.media); if (!M.length) return []; const S = await app.bridge.stat(M.map(m => m.path)), gone = new Set(M.filter((m, i) => !S[i]).map(m => m.id)); app.doc.amend(L => { let ch = false; const media = { ...L.media }; for (const id in media) { const g = gone.has(id); if (!!media[id].gone !== g) { ch = true; const { gone: _, ...m } = media[id]; media[id] = g ? { ...m, gone: 1 } : m; } } return ch ? { ...L, media } : L; });
-  if (gone.size) toast(`원본 파일 ${gone.size}개를 찾지 못했습니다`, { kind: 'warn', ms: 9000, action: { label: '다시 연결', on: () => app.dlg('relink') } }); return [...gone];
+  if (gone.size) toast(`원본 파일 ${gone.size}개를 찾지 못했습니다`, { kind: 'warn', ms: 9000, action: { label: '다시 연결', on: () => app.dlg('relink') } }); await checkCopies(app); return [...gone];
 }
 /** 폴더나 파일을 골라 이름이 같은 것을 다시 잇는다 */
 export async function relink(app, ids) {
   const got = await app.bridge.pickMedia(); if (!got.length) return 0; const by = new Map(got.map(f => [f.name, f])), one = ids?.length === 1 && got.length === 1 ? got[0] : null; let n = 0; const M = {}; for (const m of Object.values(app.lib.media)) { if (ids ? !ids.includes(m.id) : !m.gone) continue; const f = one || by.get(m.name) || by.get(base(m.path)); if (f) { M[m.id] = f; n++; } }
-  if (n) app.doc.amend(L => ({ ...L, media: Object.fromEntries(Object.entries(L.media).map(([id, m]) => { if (!M[id]) return [id, m]; const { gone: _, proxy: __, ...r } = m; return [id, { ...r, path: M[id].path, size: M[id].size, mtime: M[id].mtime, ...(PHOTO.test(r.name) && !PLAIN.test(r.name) ? { redo: 1 } : {}) }]; })) })); for (const id in M) await remake(app, id); toast(n ? `파일 ${n}개를 다시 연결했습니다` : '이름이 같은 파일을 찾지 못했습니다', n ? {} : { kind: 'warn' }); return n;
+  if (n) app.doc.amend(L => ({ ...L, media: Object.fromEntries(Object.entries(L.media).map(([id, m]) => { if (!M[id]) return [id, m]; const { gone: _, proxy: __, ...r } = m; return [id, { ...r, path: M[id].path, size: M[id].size, mtime: M[id].mtime }]; })) })); for (const id in M) await remake(app, id); toast(n ? `파일 ${n}개를 다시 연결했습니다` : '이름이 같은 파일을 찾지 못했습니다', n ? {} : { kind: 'warn' }); return n;
 }
-/** 앱이 바로 읽지 못하는 파일이면 읽을 수 있는 사본을 다시 만든다 */
-async function remake(app, id) { const m = app.lib.media[id]; if (!m) return; try { const p = await readable(app, m); if (p !== m.proxy || m.redo) app.doc.amend(L => { const { redo: _, ...r } = L.media[id]; return { ...L, media: { ...L.media, [id]: p ? { ...r, proxy: p } : r } }; }); } catch (e) { app.fail(e); } }
-const readable = async (app, m) => m.kind === 'image' && !PLAIN.test(m.name) ? app.bridge.toPng(m.path) : m.video && m.video.ok === false ? (await convert(app, m.path, m.name)).path : null;
+/** 앱이 바로 읽지 못하는 파일(HEIC, AIFF, 옛 영상)의 사본을 다시 만든다. 만드는 동안은 없는 파일로 적어 두어, 끝나면 화면이 새로 읽는다 */
+async function remake(app, id) {
+  const m = app.lib.media[id], set = f => app.doc.amend(L => L.media[id] ? { ...L, media: { ...L.media, [id]: f(L.media[id]) } } : L); if (!m) return; if (m.proxy) set(r => ({ ...r, gone: 1 }));
+  try { const { proxy } = await look(app, m); if (m.proxy || proxy) set(({ gone: _, proxy: __, ...r }) => proxy ? { ...r, proxy } : r); } catch (e) { app.fail(e); }
+}
+/** 사본이 지워졌으면 다시 만든다. 저장 공간이 모자라면 macOS가 임시 파일을 스스로 지운다 */
+export async function checkCopies(app) { const M = Object.values(app.lib.media).filter(m => m.proxy && !m.gone); if (!M.length) return; const S = await app.bridge.stat(M.map(m => m.proxy)); for (const [i, m] of M.entries()) if (!S[i]) await remake(app, m.id); }
 /** macOS에 들어 있는 변환기로, 이 앱이 읽지 못하는 영상을 읽을 수 있는 형식으로 바꾼 사본을 만든다. 원본은 그대로 둔다 */
 async function convert(app, path, name) { const id = 'c' + Math.random().toString(36).slice(2), off = app.bridge.onJob((j, at) => { if (j === id) app.emit('job:' + id, at); }); try { return await app.work(`읽을 수 있는 형식으로 바꾸는 중: ${name}`, async (on, sig) => { const un = app.on('job:' + id, on); sig.addEventListener('abort', () => app.bridge.stopJob(id)); try { return await app.bridge.avconvert({ id, from: path, preset: 'PresetHighestQuality' }); } finally { un(); } }) || Promise.reject(Object.assign(new Error('취소했습니다.'), { halt: true })); } finally { off(); } }
 
@@ -48,7 +52,8 @@ async function convert(app, path, name) { const id = 'c' + Math.random().toStrin
 export async function look(app, f) {
   const b = { path: f.path, name: f.name, size: f.size, mtime: f.mtime, folder: f.folder };
   if (PHOTO.test(f.name)) { const proxy = PLAIN.test(f.name) ? null : await app.bridge.toPng(f.path), r = await fetch('/media?p=' + encodeURIComponent(proxy || f.path)); if (!r.ok) throw new Error('파일을 열 수 없습니다.'); const i = await createImageBitmap(await r.blob(), { imageOrientation: 'from-image' }).catch(() => { throw new Error('이 그림은 읽을 수 없습니다.'); }), o = { ...b, kind: 'image', dur: 0, t0: 0, ...(proxy ? { proxy } : {}), video: { w: i.width, h: i.height, rot: 0, fps: 30, ok: true, alpha: /\.(png|webp|gif|avif|psd)$/i.test(f.name) } }; i.close(); return o; }
-  let proxy = null, q; try { q = await app.scan.job('probe', { path: f.path }); } catch (e) { if (!app.bridge.mac || SOUND.test(f.name)) throw e; q = { video: { ok: false } }; }
+  let proxy = null, q; const mac = app.bridge.mac, snd = SOUND.test(f.name); try { q = await app.scan.job('probe', { path: f.path }); } catch (e) { if (!mac) throw e; q = snd ? { audio: { ok: false } } : { video: { ok: false } }; }
+  if (mac && !q.video && q.audio?.ok === false) { proxy = await app.bridge.toWav(f.path); q = { ...await app.scan.job('probe', { path: proxy }), artist: q.artist }; } // AIFF, CAF, 애플 무손실
   if (q.video && q.video.ok === false) { if (!app.bridge.mac) throw new Error('이 영상의 압축 방식은 읽을 수 없습니다.'); proxy = (await convert(app, f.path, f.name)).path; q = await app.scan.job('probe', { path: proxy }); if (q.video?.ok === false) throw new Error('이 영상의 압축 방식은 읽을 수 없습니다.'); }
   return { ...b, kind: q.video ? 'video' : 'audio', dur: flick(q.dur), t0: q.t0, ...(proxy ? { proxy } : {}), ...(q.video ? { video: { ...q.video, dur: flick(q.video.dur) } } : {}), ...(q.audio ? { audio: q.audio } : {}), ...(q.date ? { shot: q.date } : {}), ...(q.artist ? { artist: q.artist } : {}) };
 }
@@ -56,8 +61,9 @@ export async function look(app, f) {
 export async function importFiles(app, files, { event, keywords, quiet } = {}) {
   const words = files.filter(f => WORDS.test(f.name)), cubes = files.filter(f => CUBE.test(f.name)), xml = files.filter(f => XML.test(f.name)), M = files.filter(f => !WORDS.test(f.name) && !CUBE.test(f.name) && !XML.test(f.name) && !/\.txt$/i.test(f.name)), bad = [], infos = [];
   if (M.length) { const have = new Set(Object.values(app.lib.media).map(m => m.path)); await app.work(M.length > 1 ? `파일 ${M.length}개를 읽는 중` : `읽는 중: ${M[0].name}`, async (on, sig) => { let i = 0, n = 0; const next = async () => { while (i < M.length && !sig.aborted) { const k = i++, f = M[k]; try { infos[k] = have.has(f.path) ? { path: f.path, name: f.name } : await look(app, f); } catch (e) { if (!e.halt) bad.push([f.name, e.message]); } on(++n / M.length); } }; await Promise.all([next(), next(), next()]); }); }
-  const got = infos.filter(Boolean); let r = { clips: [], again: [] }; if (got.length) r = await app.run('lib.add', { infos: got, event, keywords: keywords ?? new Set(got.map(i => i.folder).filter(Boolean)).size > 0 }) || r;
+  const got = infos.filter(Boolean), dumb = got.filter(i => i.kind === 'video' && i.audio?.ok === false); let r = { clips: [], again: [] }; if (got.length) r = await app.run('lib.add', { infos: got, event, keywords: keywords ?? new Set(got.map(i => i.folder).filter(Boolean)).size > 0 }) || r;
   for (const f of words) if (app.S) await app.run('cap.import', { text: await app.bridge.readText(f.path) }); for (const f of cubes) await addLut(app, f); for (const f of xml) await importXml(app, f);
+  if (dumb.length && !quiet) toast(`${dumb[0].name}${dumb.length > 1 ? ` 등 ${dumb.length}개` : ''}: 소리의 압축 방식을 읽을 수 없어 그림만 나옵니다`, { kind: 'warn', ms: 8000 });
   if (bad.length && !quiet) toast(bad.length > 1 ? `파일 ${bad.length}개를 읽지 못했습니다: ${bad.slice(0, 2).map(b => b[0]).join(', ')}` : `${bad[0][0]}: ${bad[0][1]}`, { kind: 'warn', ms: 8000 }); const all = [...r.clips, ...r.again]; if (all.length && !quiet) { app.pick({ clips: all.slice(0, 1) }); if (!r.clips.length) toast('이미 보관함에 있는 파일입니다'); } return { clips: all, made: r.clips, bad };
 }
 export async function importDialog(app) { const L = await app.bridge.pickMedia(); if (L.length) return importFiles(app, L); }

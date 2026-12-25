@@ -28,9 +28,10 @@ export async function hear(app, want, { lang = 'auto', again = false, by } = {})
     } return true;
   }, { by });
 }
-/** 타임라인에서 말이 들리는 원본과 구간. ids가 있으면 그 클립만 */
-export function voices(S, lib, ids, deep = 0) {
-  const M = new Map(), add = (id, a, b) => M.set(id, [...(M.get(id) || []), [a, b]]); for (const e of sounds(S, lib)) { const it = e.it; if (ids ? !ids.includes(it.id) : it.a?.mute || roleOf(it, lib, 'a') !== 'dialogue') continue; if (it.comp && deep < 6 && lib.clips[it.comp]) { for (const [id, R] of voices(lib.clips[it.comp], lib, null, deep + 1)) for (const r of R) add(id, ...r); continue; } if (!it.media) continue; const a = toSrc(it, it.start + e.from - e.abs) / SEC, b = toSrc(it, it.start + e.to - e.abs) / SEC; add(it.media, Math.max(0, Math.min(a, b)), Math.max(a, b)); } return M;
+/** 타임라인에서 말이 들리는 원본과 구간. ids가 있으면 그 클립만. 없으면 대화 역할에서, 대화가 하나도 없으면 효과음과 음악 역할에서 찾는다(소리만 든 파일은 처음에 그렇게 나뉜다) */
+export function voices(S, lib, ids) { for (const r of ['dialogue', 'effects', 'music']) { const M = said(S, lib, ids, r); if (M.size) return M; } return new Map(); }
+function said(S, lib, ids, role, deep = 0) {
+  const M = new Map(), add = (id, a, b) => M.set(id, [...(M.get(id) || []), [a, b]]); for (const e of sounds(S, lib)) { const it = e.it; if (ids ? !ids.includes(it.id) : it.a?.mute || (!it.comp && roleOf(it, lib, 'a') !== role)) continue; if (it.comp && deep < 6 && lib.clips[it.comp]) { for (const [id, R] of said(lib.clips[it.comp], lib, null, role, deep + 1)) for (const r of R) add(id, ...r); continue; } if (!it.media) continue; const a = toSrc(it, it.start + e.from - e.abs) / SEC, b = toSrc(it, it.start + e.to - e.abs) / SEC; add(it.media, Math.max(0, Math.min(a, b)), Math.max(a, b)); } return M;
 }
 /** 대화상자에서: 모델을 준비하고, 받아써서 자막을 만든다 */
-export async function transcribe(app, s) { if (!await getModel(app)) return; const ids = s.what === 'sel' ? app.sel.items : null; if (!voices(app.S, app.lib, ids).size) throw soft(ids ? '고른 클립에 소리가 없습니다.' : '말소리가 든 클립이 없습니다. 클립의 역할이 대화인지 확인하세요.'); return app.run('auto.captions', { ...(ids ? { items: ids } : {}), lang: s.lang, chars: s.chars, lines: s.lines }); }
+export async function transcribe(app, s) { if (!await getModel(app)) return; const ids = s.what === 'sel' ? app.sel.items : null; if (!voices(app.S, app.lib, ids).size) throw soft(ids ? '고른 클립에 소리가 없습니다.' : '타임라인에 소리가 든 클립이 없습니다.'); return app.run('auto.captions', { ...(ids ? { items: ids } : {}), lang: s.lang, chars: s.chars, lines: s.lines }); }

@@ -11,7 +11,7 @@ import { rateFor } from '../engine/scan.js';
 import { ROLES } from '../model/roles.js';
 import { hasVideo } from '../model/doc.js';
 import { RATES, SEC, rateName, human, tc } from '../model/time.js';
-import { FORMATS, sizeFor, exportFile, relink, useLibrary, flush, usage } from '../files.js';
+import { FORMATS, sizeFor, exportFile, relink, useLibrary, flush, usage, checkCopies } from '../files.js';
 import { speechState, transcribe as listen, LANGS } from '../speech.js';
 
 const line = o => h('input.num.long', { type: 'text', spellcheck: false, ...o }), wait = p => p.catch(() => null);
@@ -50,7 +50,7 @@ function relinkDlg(app, o = {}) {
 }
 async function libraryInfo(app) {
   const L = app.lib, M = Object.values(L.media), used = usage(L); let cache = await wait(app.bridge.cache.size()); const row = (a, b) => h('div', { key: a }, h('dt', a), h('dd', b));
-  return dialog({ title: '보관함 정보', width: 440, okText: '닫기', cancelText: null, body: d => [h('dl.meta', row('이름', L.name), row('자리', h('span.sel', app.doc.path)), row('들어 있는 것', `이벤트 ${L.events.length}개, 프로젝트 ${Object.keys(L.projects).length}개, 클립 ${Object.keys(L.clips).length}개`), row('원본 파일', `${M.length}개, ${mb(M.reduce((a, m) => a + (m.size || 0), 0))}`), row('타임라인에 쓴 파일', `${used.size}개`), row('다시 만들 수 있는 파일', cache == null ? '재지 못함' : mb(cache))), h('p.faint', '보관함에는 편집한 내용과 원본의 자리만 들어 있습니다. 원본 파일을 지우거나 옮기면 영상이 보이지 않습니다.'), h('div.row', h('button.btn', { onclick: () => app.bridge.reveal(app.doc.path) }, '폴더에서 보기'), h('button.btn', { disabled: !cache, title: '썸네일, 파형, 읽기 좋게 바꾼 사본. 필요하면 다시 만듭니다', onclick: async () => { await wait(app.bridge.cache.clear()); cache = await wait(app.bridge.cache.size()); d.update(); } }, '다시 만들 수 있는 파일 비우기'))] });
+  return dialog({ title: '보관함 정보', width: 440, okText: '닫기', cancelText: null, body: d => [h('dl.meta', row('이름', L.name), row('자리', h('span.sel', app.doc.path)), row('들어 있는 것', `이벤트 ${L.events.length}개, 프로젝트 ${Object.keys(L.projects).length}개, 클립 ${Object.keys(L.clips).length}개`), row('원본 파일', `${M.length}개, ${mb(M.reduce((a, m) => a + (m.size || 0), 0))}`), row('타임라인에 쓴 파일', `${used.size}개`), row('다시 만들 수 있는 파일', cache == null ? '재지 못함' : mb(cache))), h('p.faint', '보관함에는 편집한 내용과 원본의 자리만 들어 있습니다. 원본 파일을 지우거나 옮기면 영상이 보이지 않습니다.'), h('div.row', h('button.btn', { onclick: () => app.bridge.reveal(app.doc.path) }, '폴더에서 보기'), h('button.btn', { disabled: !cache, title: '썸네일, 파형, 읽기 좋게 바꾼 사본. 필요하면 다시 만듭니다', onclick: async () => { await wait(app.bridge.cache.clear()); cache = await wait(app.bridge.cache.size()); d.update(); checkCopies(app); } }, '다시 만들 수 있는 파일 비우기'))] });
 }
 
 /* ───────── 공유(내보내기) ───────── */
@@ -115,7 +115,7 @@ async function settings(app) {
   const p = app.prefs; let cache = null; const d = dialog({ title: '설정', width: 480, okText: '닫기', cancelText: null, body: d => { const put = (k, v) => { app.setPref(k, v); d.update(); }; return [
     h('h3', '편집'), field('사진 길이', numBox({ v: p.still, min: .2, max: 60, step: .1, unit: '초', label: '사진 길이', on: v => put('still', v) }), h('span.faint', '타임라인에 넣을 때')), field('트랜지션', pick({ v: p.trans, options: Object.values(TRANS).map(t => [t.id, t.name]), label: '기본 트랜지션', on: v => put('trans', v) }), numBox({ v: p.transDur, min: .1, max: 10, step: .1, unit: '초', label: '트랜지션 길이', on: v => put('transDur', v) })), field(null, check({ label: '마우스를 올리면 훑어보기 (S)', v: p.skim, on: v => put('skim', v) })), field(null, check({ label: '끌 때 가까운 컷에 붙이기 (N)', v: p.snap, on: v => put('snap', v) })),
     h('h3', '재생'), field('화질', seg({ v: p.quality, label: '재생 화질', options: [['best', '좋은 화질'], ['fast', '빠른 재생']], on: v => put('quality', v) })), h('p.faint', '재생이 끊기면 빠른 재생으로 바꾸세요. 내보내는 화질에는 영향이 없습니다.'),
-    h('h3', '저장 공간'), field('임시 파일', h('span', cache == null ? '재는 중' : mb(cache)), h('button.btn.sm', { disabled: !cache, onclick: async () => { await wait(app.bridge.cache.clear()); cache = await wait(app.bridge.cache.size()); d.update(); } }, '비우기')), h('p.faint', '썸네일, 파형, 읽기 좋게 바꾼 사본입니다. 비워도 필요할 때 다시 만들고, 받아쓰기 모델은 남습니다.'),
+    h('h3', '저장 공간'), field('임시 파일', h('span', cache == null ? '재는 중' : mb(cache)), h('button.btn.sm', { disabled: !cache, onclick: async () => { await wait(app.bridge.cache.clear()); cache = await wait(app.bridge.cache.size()); d.update(); checkCopies(app); } }, '비우기')), h('p.faint', '썸네일, 파형, 읽기 좋게 바꾼 사본입니다. 비워도 필요할 때 다시 만들고, 받아쓰기 모델은 남습니다.'),
     h('h3', 'AI'), h('div.row', h('button.btn', { onclick: () => { d.shut(); app.dlg('aiSettings'); } }, 'Claude와 GPT 연결…'), h('button.btn', { onclick: () => { d.shut(); app.dlg('handover'); } }, '화면 전체를 맡기기…'))]; } });
   cache = await wait(app.bridge.cache.size()); d.update(); return d;
 }

@@ -55,6 +55,18 @@ test('보이는 프레임이 정확하고, 느리게와 거꾸로도 맞다', as
   await fresh(); const T = [0, .5, 1.7, 3.2, 4.9], got = []; for (const t of T) got.push(+M.whenIs(await M.pixels(D, t), 5).toFixed(3)); fact('보여 준 시각', got); T.forEach((t, i) => near(got[i], Math.floor(t * 30 + 1e-6) / 30, .012, t + '초 프레임')); near(M.whenIs(await M.pixels(D, 7), 5), 2, .012, '둘째 클립');
   const [a, b] = await ids(); await run('speed.set', { items: [a], rate: 50 }); assert.equal(await brief(), '파랑@0+10 산호@10+5'); near(M.whenIs(await M.pixels(D, 4), 5), 2, .02, '절반 속도'); await run('speed.reverse', { items: [b] }); near(M.whenIs(await M.pixels(D, 11), 5), 4, .05, '거꾸로');
 });
+/** tests/files의 색 판을 읽었을 때 나와야 하는 값. HDR은 표준(BT.2100, BT.2390)의 식으로 따로 계산한 것이다 */
+const PATCH = {
+  sdr10: [[90, 120, 208], [208, 106, 90], [74, 163, 134], [128, 128, 128]],
+  hlg: [[0, 0, 0], [61, 61, 61], [137, 137, 137], [194, 194, 194], [229, 229, 229], [249, 249, 249], [255, 255, 255], [255, 255, 255], [239, 0, 36], [0, 231, 0], [0, 44, 211], [222, 156, 128], [188, 117, 102], [0, 136, 205], [16, 16, 16], [231, 226, 0]],
+  pq: [[0, 0, 0], [44, 44, 44], [180, 180, 180], [249, 249, 249], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 131, 78], [248, 81, 62], [0, 105, 255], [5, 5, 5], [255, 248, 0]],
+};
+test('10비트, HDR, 투명한 영상의 색이 맞다', async () => {
+  const L = ['sdr10.mov', 'sdr10.webm', 'hlg.webm', 'pq.webm', ...(MAC ? ['sdr10.mp4', 'hlg.mp4', 'pq.mp4'] : [])], got = await D.media(...L.map(n => path.join(__dirname, 'files', n))), bad = [], far = {};
+  for (const [i, n] of L.entries()) { const W = PATCH[n.split('.')[0]], cols = W.length / 2, p = await M.pixels(D, .06, { view: { id: got[i] }, w: 160, h: 90 }); far[n] = 0; W.forEach((w, k) => { const x = Math.round((k % cols + .5) * 160 / cols), y = k < cols ? 22 : 67, o = (y * 160 + x) * 4, c = [...p.d.slice(o, o + 3)], d = Math.max(...c.map((v, j) => Math.abs(v - w[j]))); far[n] = Math.max(far[n], d); if (d > 4) bad.push([n, k, c.join(), w.join()]); }); }
+  fact('10비트와 HDR 색이 어긋난 정도(0~255)', far); assert.deepEqual(bad, []);
+  const [c] = await D.media(path.join(__dirname, 'files/clear.mov')); await run('project.new', { name: '투명', w: 320, h: 180, fps: '30' }); await run('title.gen', { kind: 'solid', at: 0, dur: .1, how: 'append', p: { c: '#2050a0' } }); await run('edit.connect', { clips: [c], at: 0 }); const p = await M.pixels(D, .03), px = x => [...p.d.slice((45 * 160 + x) * 4, (45 * 160 + x) * 4 + 3)]; [[40, [208, 106, 90]], [120, [120, 93, 125]]].forEach(([x, w]) => px(x).forEach((v, k) => near(v, w[k], 4, `투명한 영상 ${x} ${px(x)}`)));
+});
 test('트랜지션, 색, 효과, 위치와 키프레임', async () => {
   await fresh(); await go(5); await key(`${CMD}+t`); if (MAC || await js(() => !!app.L.all[1].it.tin)) assert.equal(await js(() => app.L.all[1].it.tin?.kind), 'dissolve', '⌘T'); if (!await js(() => !!app.L.all[1].it.tin)) await run('trans.add', { kind: 'dissolve', items: [(await ids())[1]], where: 'start', dur: 1 }); const c = async t => M.mean(await M.pixels(D, t)), [x, y, z] = [await c(4), await c(5), await c(6)]; for (const k of [0, 2]) near(y[k], (x[k] + z[k]) / 2, 9, '가운데는 두 화면의 중간');
   const [a, b] = await ids(); await run('color.adjust', { items: [a], exp: 30 }); assert.ok((await c(1)).reduce((s, v) => s + v) > x.reduce((s, v) => s + v) + 40, '노출을 올리면 밝아진다'); await run('fx.add', { items: [a], kind: 'bw' }); const g = await c(1); near(g[0], g[2], 4, '흑백'); await undo(); await undo();

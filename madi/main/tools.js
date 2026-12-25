@@ -1,14 +1,16 @@
-// macOS에 처음부터 들어 있는 도구를 부른다: sips(HEIC, RAW 사진), avconvert(ProRes, 읽지 못하는 영상).
+// macOS에 처음부터 들어 있는 도구를 부른다: sips(HEIC, RAW 사진), afconvert(AIFF, CAF, 애플 무손실 소리), avconvert(ProRes, 읽지 못하는 영상).
 
 const { execFile, spawn } = require('node:child_process'), fs = require('node:fs'), fsp = require('node:fs/promises'), path = require('node:path'), { createHash, randomUUID } = require('node:crypto');
 
 function install({ ipcMain, MAC, CACHE, canRead, canWrite, grant, info, send }) {
   const run = (cmd, args, ms = 90000) => new Promise((ok, no) => execFile(cmd, args, { timeout: ms }, (e, so, se) => e ? no(new Error(String(se || e.message).split('\n')[0])) : ok(String(so))));
-  /** 사진을 PNG로 바꾼다. 같은 파일은 다시 바꾸지 않는다 */
-  ipcMain.handle('to-png', async (_, p) => {
-    if (!canRead.has(p)) throw new Error('고른 적이 없는 파일입니다.'); if (!MAC) throw new Error('이 형식은 macOS에서만 열 수 있습니다.'); const i = await info(p), key = createHash('sha1').update([p, i.size, i.mtime].join('|')).digest('hex'), out = path.join(CACHE, 'images', key + '.png');
-    if (!fs.existsSync(out)) { await fsp.mkdir(path.dirname(out), { recursive: true }); const tmp = out + '.' + randomUUID().slice(0, 6) + '.png'; await run('/usr/bin/sips', ['-s', 'format', 'png', '-Z', '8192', p, '--out', tmp]); await fsp.rename(tmp, out); } return grant(out);
-  });
+  /** 읽을 수 있는 사본을 만든다. 같은 파일은 다시 바꾸지 않고, 원본은 그대로 둔다 */
+  const copy = async (p, dir, ext, make) => {
+    if (!canRead.has(p)) throw new Error('고른 적이 없는 파일입니다.'); if (!MAC) throw new Error('이 형식은 macOS에서만 열 수 있습니다.'); const i = await info(p), key = createHash('sha1').update([p, i.size, i.mtime].join('|')).digest('hex'), out = path.join(CACHE, dir, key + ext);
+    if (!fs.existsSync(out)) { await fsp.mkdir(path.dirname(out), { recursive: true }); const tmp = out + '.' + randomUUID().slice(0, 6) + ext; try { await make(tmp); await fsp.rename(tmp, out); } catch (e) { await fsp.rm(tmp, { force: true }); throw e; } } return grant(out);
+  };
+  ipcMain.handle('to-png', (_, p) => copy(p, 'images', '.png', t => run('/usr/bin/sips', ['-s', 'format', 'png', '-Z', '8192', p, '--out', t])));
+  ipcMain.handle('to-wav', (_, p) => copy(p, 'convert', '.wav', t => run('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI24', p, t], 600000).catch(e => { throw new Error('macOS의 변환 도구가 이 소리를 바꾸지 못했습니다. ' + e.message.slice(0, 120)); })));
   /** avconvert로 다시 만든다. 진행률은 'job' 알림으로 간다. ProRes로 내보낼 때와, 이 앱이 읽지 못하는 영상을 바꿀 때 쓴다 */
   const jobs = new Map(); ipcMain.handle('avconvert', async (_, { id, from, to, preset }) => {
     if (!MAC) throw new Error('macOS에서만 쓸 수 있습니다.'); if (!canRead.has(from)) throw new Error('고른 적이 없는 파일입니다.'); if (!/^Preset\w+$/.test(preset)) throw new Error('모르는 형식입니다.');

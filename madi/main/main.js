@@ -88,7 +88,8 @@ const jsonOf = p => path.join(p, 'library.json'), KEEP = 40;
 async function openLib(p) {
   p = norm(p); const text = await fsp.readFile(jsonOf(p), 'utf8'); let L; try { L = JSON.parse(text); } catch { L = null; }
   if (!L?.media) { const B = await backups(p); for (const b of B) { const t = await readJson(path.join(p, 'backups', b.file), null); if (t?.media) { L = t; break; } } if (!L?.media) throw new Error('보관함 파일을 읽을 수 없습니다.'); }
-  for (const m of Object.values(L.media)) if (typeof m.path === 'string' && MEDIA.has(extOf(m.path))) grant(m.path); libPath = p; const s = await readJson(STATE, {}); await saveJson(STATE, { ...s, lib: p, libs: [p, ...(s.libs || []).filter(x => x !== p)].slice(0, 12) }); return { path: p, name: path.basename(p, '.madi').normalize('NFC'), lib: L };
+  // 원본과, 읽을 수 있게 바꿔 둔 사본(proxy)을 읽게 허락한다
+  for (const m of Object.values(L.media)) { if (typeof m.path === 'string' && MEDIA.has(extOf(m.path))) grant(m.path); if (typeof m.proxy === 'string' && norm(m.proxy).startsWith(CACHE + path.sep)) grant(m.proxy); } libPath = p; const s = await readJson(STATE, {}); await saveJson(STATE, { ...s, lib: p, libs: [p, ...(s.libs || []).filter(x => x !== p)].slice(0, 12) }); return { path: p, name: path.basename(p, '.madi').normalize('NFC'), lib: L };
 }
 const backups = async p => { try { return (await fsp.readdir(path.join(p, 'backups'))).filter(n => /^\d+\.json$/.test(n)).map(n => ({ file: n, t: +n.slice(0, -5) })).sort((a, b) => b.t - a.t); } catch { return []; } };
 ipcMain.handle('lib-start', async () => { const s = await readJson(STATE, {}); for (const p of [s.lib, HOMELIB()]) if (p && fs.existsSync(jsonOf(p))) try { return await openLib(p); } catch (e) { console.error('보관함을 열지 못함', e.message); } return null; });

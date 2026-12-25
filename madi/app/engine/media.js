@@ -20,7 +20,7 @@ export class MediaFile {
       this.input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.CustomSource({ prefetchProfile: 'fileSystem', maxCacheSize: 48 << 20,
         getSize: async () => { const r = await fetch(urlOf(this.path), { method: 'HEAD' }); if (!r.ok) throw Object.assign(new Error(r.status === 404 ? '파일이 없습니다.' : '파일을 열 수 없습니다.'), { gone: r.status === 404 }); return +r.headers.get('x-size'); },
         read: async (a, b) => { const r = await fetch(urlOf(this.path), { headers: { range: `bytes=${a}-${b - 1}` } }); if (!r.ok) throw new Error('파일을 읽다가 멈췄습니다.'); return new Uint8Array(await r.arrayBuffer()); } }) });
-      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores(); return this;
+      this.v = await this.input.getPrimaryVideoTrack(); this.a = await this.input.getPrimaryAudioTrack(); if (this.v && await this.v.getCodec() === 'prores') await prores(); const cs = await this.v?.getColorSpace().catch(() => null); this.hdr = ['hlg', 'pq'].includes(cs?.transfer) ? cs.transfer : null; return this;
     })().catch(e => { this.opening = null; throw e; });
   }
   close() { this.input?.dispose?.(); this.pcm = null; }
@@ -28,9 +28,10 @@ export class MediaFile {
   async probe() {
     await this.open(); const { v, a, input } = this, out = { dur: 0, t0: 0 }, first = []; if (v) first.push(await v.getFirstTimestamp()); if (a) first.push(await a.getFirstTimestamp()); if (!first.length) throw new Error('영상도 소리도 없는 파일입니다.');
     out.t0 = Math.min(...first); if (out.t0 < .001 && out.t0 > -.2) out.t0 = 0; out.dur = Math.max(0, await input.computeDuration() - out.t0);
-    if (v) {
-      const codec = await v.getCodec(), M = await v.computeFrameRateMetrics({ targetPacketCount: 200 }).catch(() => null), cs = await v.getColorSpace().catch(() => null), ok = codec ? await v.canDecode() : false;
-      out.video = { w: await v.getDisplayWidth(), h: await v.getDisplayHeight(), rot: await v.getRotation(), codec: codec || await v.getInternalCodecId?.() || '알 수 없음', fps: M?.bestGuessFrameRate || 30, vfr: !!M && !M.underlyingFrameRate, hdr: !!(cs && ['hlg', 'pq'].includes(cs.transfer)), alpha: await v.canBeTransparent().catch(() => false), ok, dur: await v.computeDuration() - out.t0 };
+    if (v) { // 소리 꼬리가 그림보다 조금(AAC는 한 묶음이 1/47초) 길면 그림의 길이를 쓴다. 그러지 않으면 이어 붙일 때마다 멈춘 화면이 한 장씩 낀다
+      const end = await v.computeDuration() - out.t0; if (a && out.dur > end && out.dur - end < .25) out.dur = end;
+      const codec = await v.getCodec(), M = await v.computeFrameRateMetrics({ targetPacketCount: 200 }).catch(() => null), ok = codec ? await v.canDecode() : false;
+      out.video = { w: await v.getDisplayWidth(), h: await v.getDisplayHeight(), rot: await v.getRotation(), codec: codec || await v.getInternalCodecId?.() || '알 수 없음', fps: M?.bestGuessFrameRate || 30, vfr: !!M && !M.underlyingFrameRate, hdr: !!this.hdr, alpha: await v.canBeTransparent().catch(() => false), ok, dur: end };
       if (codec === 'gif' || !codec) out.video.ok = false;
     }
     if (a) out.audio = { ch: await a.getNumberOfChannels(), rate: await a.getSampleRate(), codec: await a.getCodec(), ok: await a.canDecode() };
@@ -40,14 +41,24 @@ export class MediaFile {
   sound() { return this.pcm ||= new Pcm(this); }
 }
 
-/** 화면을 차례로 푸는 창구. 앞으로 조금씩 나아갈 때 가장 빠르고, 멀리 뛰면 가까운 온전한 화면(키프레임)부터 다시 푼다 */
+/** 10·12비트 화면(ProRes, 카메라 원본). 브라우저가 8비트 색으로 바꿀 때 파랑이 어두워지므로, 밝기(Y)와 색차(U, V) 값을 그대로 들고 있다가 GPU에서 색으로 바꾼다(gl.js planes) */
+class Deep {
+  constructor(s, b, layout, pool) { this.b = b; this.pool = pool; this.layout = layout; this.format = s.format; this.colorSpace = s.colorSpace; this.rotation = s.rotation; this.timestamp = s.timestamp; this.duration = s.duration; this.w = s.codedWidth; this.h = s.codedHeight; }
+  close() { if (this.b && this.pool.length < 8) this.pool.push(this.b); this.b = null; }
+}
+async function deep(s, pool) { const n = s.allocationSize(), i = pool.findIndex(b => b.length === n), b = i < 0 ? new Uint8Array(n) : pool.splice(i, 1)[0]; try { return new Deep(s, b, await s.copyTo(b), pool); } finally { s.close(); } }
+
+/** 화면을 차례로 푸는 창구. 앞으로 조금씩 나아갈 때 가장 빠르고, 멀리 뛰면 가까운 온전한 화면(키프레임)부터 다시 푼다.
+ * plain이면 브라우저가 색을 바꾼 화면을 그대로 준다(작은 그림에 쓴다) */
 export class Frames {
-  constructor(file, { soft = false } = {}) { this.file = file; this.soft = soft; this.out = []; this.gen = 0; this.t = -1; this.ahead = 0; this.keep = 1; this.used = 0; this.waiting = []; this.good = 0; this.start = -Infinity; }
+  constructor(file, { soft = false, plain = false } = {}) { this.file = file; this.soft = soft; this.plain = plain; this.pool = []; this.out = []; this.gen = 0; this.t = -1; this.ahead = 0; this.keep = 1; this.used = 0; this.waiting = []; this.good = 0; this.start = -Infinity; }
   async ready() {
     if (this.dec) return; if (this.opening) return this.opening;
-    return this.opening = (async () => { await this.file.open(); if (!this.file.v) throw new Error('그림이 없는 파일입니다.'); this.sink = new MB.VideoSampleSink(this.file.v, this.soft ? { hardwareAcceleration: 'prefer-software' } : {}); this.packets = new MB.EncodedPacketSink(this.file.v); await this.fresh(); })().finally(() => { this.opening = null; });
+    return this.opening = (async () => { await this.file.open(); if (!this.file.v) throw new Error('그림이 없는 파일입니다.'); this.sink = this.source(); this.packets = new MB.EncodedPacketSink(this.file.v); await this.fresh(); })().finally(() => { this.opening = null; });
   }
-  async fresh() { try { this.dec?.close(); } catch { /* 오류로 이미 닫힘 */ } const g = ++this.gen; this.fed = null; this.eof = false; this.start = -Infinity; const d = await this.sink._createDecoder(s => { if (g !== this.gen || this.skip || this.dead) return s.close(); this.take(s); }, e => { if (g !== this.gen || this.dead) return; this.err = e; this.ring(); }); if (this.dead) return d.close(); this.dec = d; d.onDequeue = () => this.ring(); }
+  /** 해독기. HDR 파일은 브라우저가 밝은 곳을 잘라 버리지 않게, 색을 바꾸지 않은 신호로 받는다(SDR이라고 적어 둔다) */
+  source() { const v = this.file.v, s = new MB.VideoSampleSink(v, this.soft ? { hardwareAcceleration: 'prefer-software' } : {}); if (this.file.hdr && !this.plain) s._track = Object.create(v, { getDecoderConfig: { value: async () => { const c = await v.getDecoderConfig(); return { ...c, colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: c.colorSpace?.matrix || 'bt2020-ncl', fullRange: !!c.colorSpace?.fullRange } }; } } }); return s; }
+  async fresh() { try { this.dec?.close(); } catch { /* 오류로 이미 닫힘 */ } const g = ++this.gen; this.fed = null; this.eof = false; this.start = -Infinity; this.line = Promise.resolve(); const old = () => g !== this.gen || this.skip || this.dead, d = await this.sink._createDecoder(s => { if (old()) return s.close(); if (this.plain || !/P1[02]$/.test(s.format) || s.colorSpace.matrix === 'rgb') return this.take(s); this.line = this.line.then(() => deep(s, this.pool)).then(f => old() ? f.close() : this.take(f)).catch(e => { if (!old()) { this.err = e; this.ring(); } }); }, e => { if (g !== this.gen || this.dead) return; this.err = e; this.ring(); }); if (this.dead) return d.close(); this.dec = d; d.onDequeue = () => this.ring(); }
   ring() { const w = this.waiting; this.waiting = []; for (const f of w) f(); }
   wait(ms = 4000) { return new Promise(ok => { const t = setTimeout(ok, ms, 'late'); this.waiting.push(() => { clearTimeout(t); ok(); }); }); }
   take(s) { let i = this.out.length; while (i && this.out[i - 1].timestamp > s.timestamp) i--; this.out.splice(i, 0, s); if (++this.good > 60) this.tried = 0; this.trim(); this.ring(); }
@@ -68,7 +79,7 @@ export class Frames {
   /** 재생할 때. 지금 화면을 바로 돌려주고, 다음 화면들을 뒤에서 풀어 둔다 */
   advance(sec, ahead = 5) { this.used = performance.now(); this.t = sec + this.file.t0; this.ahead = ahead; this.keep = 1; this.trim(); if (!this.dec) { if (!this.opening) this.ready().then(() => this.pump()).catch(e => { this.err = e; }); return null; } if (this.err) { if (!this.healing) this.healing = this.heal().catch(() => {}).finally(() => { this.healing = null; }); return this.best(this.t); } if (!this.full) this.pump(); return this.peek(this.t); }
   /** 해독기가 멈추면 다시 켠다. 두 번째부터는 소프트웨어 해독기로 바꾸어 본다 */
-  async heal() { const e = this.err; if ((this.tried || 0) > 2) throw e; this.err = null; this.good = 0; this.tried = (this.tried || 0) + 1; if (this.tried > 1 && !this.soft) { this.soft = true; this.sink = new MB.VideoSampleSink(this.file.v, { hardwareAcceleration: 'prefer-software' }); } this.clear(); await this.fresh(); }
+  async heal() { const e = this.err; if ((this.tried || 0) > 2) throw e; this.err = null; this.good = 0; this.tried = (this.tried || 0) + 1; if (this.tried > 1 && !this.soft) { this.soft = true; this.sink = this.source(); } this.clear(); await this.fresh(); }
   clear() { for (const s of this.out) s.close(); this.out = []; }
   pump() { if (this.pumping || this.dead || !this.dec) return; this.pumping = this.feed().catch(e => { this.err ||= e; }).finally(() => { this.pumping = null; this.ring(); }); }
   async feed() {
@@ -77,11 +88,11 @@ export class Frames {
       // 뒤로 갔거나 한참 앞으로 갔으면 가까운 키프레임을 찾는다. 뒤로 갔거나 그 키프레임이 지금 자리보다 앞서 있으면 거기부터 다시 푼다
       if (!this.fed || back || far) { this.aimed = t; const key = await this.keyFor(t); if (!key) { this.eof = true; break; } if (!this.fed || back || key.sequenceNumber > this.fed.sequenceNumber + 1) { await this.jump(key); continue; } }
       while (this.dec?.getDecodeQueueSize() >= 4 && !this.dead && !this.err && !this.full) await this.wait(); if (this.full || this.err || this.dead) break;
-      const p = await this.packets.getNextPacket(this.fed, { verifyKeyPackets: true }); if (this.dead || this.err) break; if (!p) { await this.dec.flush(); this.eof = true; break; } this.fed = p; this.dec.decode(p);
+      const p = await this.packets.getNextPacket(this.fed, { verifyKeyPackets: true }); if (this.dead || this.err) break; if (!p) { await this.dec.flush(); await this.line; this.eof = true; break; } this.fed = p; this.dec.decode(p);
     }
   }
   async keyFor(t) { const o = { verifyKeyPackets: true }; let k = t >= 0 ? await this.packets.getKeyPacket(t + EPS, o) : null; if (!k) { k = await this.packets.getFirstKeyPacket(o); if (k) this.headTs = k.timestamp; } return k; }
-  async jump(key) { if (this.fed && !this.eof) { this.skip = true; try { await this.dec.flush(); } finally { this.skip = false; } } if (this.dead) return; this.clear(); this.eof = false; this.start = key.timestamp; this.fed = key; this.dec.decode(key); }
+  async jump(key) { if (this.fed && !this.eof) { this.skip = true; try { await this.dec.flush(); await this.line; } finally { this.skip = false; } } if (this.dead) return; this.clear(); this.eof = false; this.start = key.timestamp; this.fed = key; this.dec.decode(key); }
   close() { this.dead = true; this.clear(); try { this.dec?.close(); } catch { /* 이미 닫힘 */ } this.dec = null; this.ring(); }
 }
 

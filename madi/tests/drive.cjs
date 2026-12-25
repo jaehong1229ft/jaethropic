@@ -13,9 +13,13 @@ const SLOW = +process.env.MADI_SLOW || 1;      // 느린 곳에서는 기다리�
 async function driver() {
   const claude = await mock.anthropic(), gpt = await mock.openai(), D = { claude, gpt, errors: [], ROOT, MAC, CMD, app: null, page: null };
   /** 앱을 띄운다. 설정과 보관함은 시험용 폴더에 둔다 */
-  D.launch = async (data, { w = 1440, h = 900, env: more } = {}) => {
+  D.launch = async (data, { w = 1440, h = 900, env: more, exe = process.env.MADI_APP } = {}) => {
     const env = { ...process.env, MADI_TEST: '1', MADI_DATA: data, MADI_CLAUDE_URL: claude.url, MADI_OPENAI_URL: gpt.url + '/v1', ...more };
-    D.app = await _electron.launch(process.env.MADI_APP ? { executablePath: process.env.MADI_APP, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env });
+    // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 끄고 다시 띄운다
+    for (let n = 1; ; n++) {
+      D.app = await _electron.launch(exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env });
+      if (await Promise.race([D.app.evaluate(() => true).catch(() => false), sleep(10000 * SLOW)])) break; D.app.process().kill('SIGKILL'); if (n === 3) throw new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
+    }
     if (process.env.MADI_LOG) { D.app.process().stdout.on('data', b => process.stdout.write('[앱] ' + b)); D.app.process().stderr.on('data', b => process.stdout.write('[앱] ' + b)); }
     await D.attach(await D.app.firstWindow()); await D.size(w, h);
   };

@@ -15,7 +15,7 @@ class Halt extends Error { constructor() { super('취소됨'); this.halt = true;
 /* ---------- 썸네일 ---------- */
 const jobs = new Map(), tubes = new Map(), using = new Set(); let runs = 0;
 const pad = new OffscreenCanvas(16, 16), ink = pad.getContext('2d', { alpha: true });
-function tube(m) { const k = m.proxy || m.path; let t = tubes.get(k); if (t) tubes.delete(k); else t = { f: fileOf(m).frames() }; tubes.set(k, t); if (tubes.size > 5) for (const [q, o] of tubes) if (!using.has(q) && q !== k) { o.f.close(); tubes.delete(q); break; } return t.f; }
+function tube(m) { const k = m.proxy || m.path; let t = tubes.get(k); if (t) tubes.delete(k); else t = { f: fileOf(m).frames({ plain: true }) }; tubes.set(k, t); if (tubes.size > 5) for (const [q, o] of tubes) if (!using.has(q) && q !== k) { o.f.close(); tubes.delete(q); break; } return t.f; }
 /** 화면을 높이 h로 줄여 그림 한 장으로 */
 function small(w, h, H, draw) { const W = Math.max(1, Math.round(H * w / h)); pad.width = W; pad.height = H; draw(ink, W, H); return pad.transferToImageBitmap(); }
 async function thumb(j) {

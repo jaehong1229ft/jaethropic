@@ -10,6 +10,8 @@
 //    갈아타는데, 이때 받침을 앞 글자에 붙이지 못한다. 그냥 들어온 첫소리의 자리를 기억해 두었다가 다시 모은다.
 //    입력기는 제가 쓴 글자 수를 세므로, 하ㄴ(두 글자)을 한(한 글자)으로 줄이면 1번처럼 글쇠를 버린다. 그래서 하 뒤에
 //    받침 자모를 붙여 두 글자로 둔다. 화면에는 한으로 보인다. 칸을 떠나거나 글쇠로 커서를 옮길 때 완성형으로 바꾼다.
+//    이때 골라 둔 글이 있었으면 크로미움이 예전 선택을 되살려, 막 들어온 첫소리가 골라진 채로 남고 다음 글쇠가 그것을
+//    지운다("ㅏㄴ글"). 글이 들어온 뒤에는 고른 것이 없어야 하므로 커서를 그 글자 뒤에 놓는다.
 
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
 /** 두 번에 나눠 치는 글자: ㅗ 다음 ㅏ는 ㅘ */
@@ -36,10 +38,11 @@ function compose(keys) {
 }
 /** 갈라진 글자를 다시 모은다: 하ㄴ글 → 한글. 제대로 모인 글은 그대로 둔다 */
 export const mend = s => compose(keysOf(s.normalize('NFC')));
-/** 글자 수를 그대로 두고 모은다: 하ㄴ → 하+받침 자모, ㅎㅏㄴ → 첫소리+가운뎃소리+받침 자모. 그렇게 적을 수 없으면 받은 대로 돌려준다 */
+/** 글자 수를 그대로 두고 모은다: 하ㄴ → 하+받침 자모, ㅎㅏㄴ → 첫소리+가운뎃소리+받침 자모. 그래도 남는 자리(닭은 네 글쇠)는 보이지 않는 글자로 채운다 */
+const FILL = '\u2060', whole = s => s.normalize('NFC').replaceAll(FILL, '');
 export function join(raw) {
-  const s = mend(raw), more = raw.length - s.length, j = s ? s[0].normalize('NFD') : ''; if (!more) return s; if (more >= j.length) return raw;
-  return (more === 1 && j.length === 3 ? j.slice(0, 2).normalize('NFC') + j[2] : j) + s.slice(1);
+  const s = mend(raw.replaceAll(FILL, '')), n = raw.length - s.length + 1, j = s ? s[0].normalize('NFD') : ''; if (n <= 1) return s; // n은 첫 글자가 차지할 자리
+  return (n < j.length ? j.slice(0, 2).normalize('NFC') + j[2] : j.padEnd(n, FILL)) + s.slice(1);
 }
 
 let ask = null;
@@ -63,7 +66,8 @@ export function installHangul(bridge) {
   /* 2. 갈라진 첫 글자 모으기 */
   on('input', e => {
     if (quiet) return e.stopImmediatePropagation(); const el = e.target; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
-    if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return; const at = el.selectionStart;
+    if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return;
+    if (e.inputType === 'insertText' && e.data && el.selectionStart !== el.selectionEnd) { const p = el.selectionStart + e.data.length; el.setSelectionRange(p, p); } const at = el.selectionStart;
     if (e.inputType === 'insertText' && jamo(e.data)) b = { el, from: at - 1, to: at }; else if (b?.el !== el || e.inputType !== 'insertText' || at !== b.to) b = null; // 그 자리를 바꿔 넣은 것(ㅎ을 하로)만 이어서 본다
   });
   on('compositionstart', e => { composing = true; if (b && (b.el !== e.target || b.el.selectionStart !== b.to)) b = null; });
@@ -73,8 +77,8 @@ export function installHangul(bridge) {
   });
   /** 받침 자모로 붙여 둔 글자를 완성형으로 바꾼다. 글자 수가 줄어드므로 입력기가 자리를 새로 세는 때에만 한다 */
   const tidy = () => {
-    const el = loose, v = el?.value, w = v?.normalize('NFC'); b = loose = null; if (v === w) return;
-    const at = i => v.slice(0, i).normalize('NFC').length, s = at(el.selectionStart), t = at(el.selectionEnd); el.value = w; el.setSelectionRange(s, t); tell(el); moved();
+    const el = loose, v = el?.value, w = v && whole(v); b = loose = null; if (!v || v === w) return;
+    const at = i => whole(v.slice(0, i)).length, s = at(el.selectionStart), t = at(el.selectionEnd); el.value = w; el.setSelectionRange(s, t); tell(el); moved();
   };
   on('keydown', e => { if (e.isComposing || jamo(e.key)) return; if (/^(Enter|Escape|Tab|Arrow|Home|End|Page)/.test(e.key) || (e.key.length === 1 && (e.metaKey || e.ctrlKey))) tidy(); else if (!['Process', 'Shift', 'CapsLock'].includes(e.key)) b = null; });
   on('pointerdown', tidy); on('blur', tidy);

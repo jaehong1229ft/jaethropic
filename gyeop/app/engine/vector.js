@@ -13,7 +13,8 @@ export const TEXT_DEFAULT = {
 };
 const meas = new OffscreenCanvas(8, 8).getContext('2d');
 const seg = new Intl.Segmenter('ko', { granularity: 'grapheme' });
-export const graphemes = s => [...seg.segment(s)].map(g => g.segment);
+/** 눈에 보이는 글자로 나눈다. 치는 중인 글에 섞이는 자리만 채우는 글자(U+2060, ui/hangul.js)는 앞 글자에 붙인다. 따로 두면 세로쓰기에서 빈칸이 된다 */
+export const graphemes = s => [...seg.segment(s)].reduce((L, { segment: g }) => { if (g === '\u2060' && L.length) L[L.length - 1] += g; else L.push(g); return L; }, []);
 export const fontCss = t => `${t.italic ? 'italic ' : ''}${t.weight} ${t.size}px "${String(t.font).replaceAll('"', '')}",${FALLBACK}`;
 
 /** 줄을 나누고 각 줄의 위치를 정한다. 기준점(0,0)은 첫 줄의 밑줄 자리, 글상자는 왼쪽 위 */

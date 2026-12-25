@@ -280,6 +280,10 @@ test('글자: 정렬, 글상자 줄바꿈, 확대하면 글자 크기로 반영'
   const r = V.transformVector(a, M3.about(M3.rot(Math.PI / 2), 100, 60), O); ok(r.r.bounds().h > r.r.bounds().w);
   ok(V.redraw(T({ warp: { style: 'arc', bend: .5 } }), O).r.bounds().h > b.h * 1.3); ok(V.redraw(T({ dir: 'v', str: '세로쓰기' }), O).r.bounds().h > 120);
 });
+test('글자: 치는 중인 한글도 완성형과 똑같이 놓인다', () => {
+  // 첫 글자를 다시 모으는 동안에는 풀린 자모와 자리만 채우는 글자(U+2060)가 섞인다(app/ui/hangul.js의 join)
+  const raw = '닭'.normalize('NFD') + '\u2060'; for (const dir of ['h', 'v']) for (const box of [null, { w: 200, h: 200 }]) { const L = s => { const t = { ...V.TEXT_DEFAULT, dir, box, str: s }, L = V.layoutText(t); return JSON.stringify([L.box, L.rows.length, V.caretAt(t, L, s.length)]); }; ok(L(raw + '과 값') === L('닭과 값'), `${dir} ${JSON.stringify(box)} ${L(raw + '과 값')} ${L('닭과 값')}`); }
+});
 test('모양: 네모, 원, 획 위치, 사용자 모양, 경로 문자열', () => {
   const sh = (paths, p = {}) => V.redraw(makeLayer('shape', { shape: { paths, fill: { kind: 'solid', color: '#3366cc' }, stroke: null, ...p } }), O).r;
   eq(sh(V.rectPath(10, 10, 40, 20)).bounds(), { x: 10, y: 10, w: 40, h: 20 }); eq(sh(V.rectPath(10, 10, 40, 20, 8)).pixel(10, 10)[3] < 40, true); eq(sh(V.ellipsePath(0, 0, 40, 40)).pixel(20, 20), [51, 102, 204, 255]);

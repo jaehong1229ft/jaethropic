@@ -32,6 +32,8 @@ test('맥 입력기가 갈라 놓은 첫 글자를 다시 모은다', async () =
 });
 test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', async () => {
   // 옛 글이 골라진 채로 열리는 칸에 맥을 켠 뒤 처음 치면, 첫소리가 조합 없이 들어오고 다음 글쇠의 조합이 그것을 덮는다. 실제 입력기가 보내는 순서(mac.test.cjs의 told로 적은 것)를 그대로 흉내 낸다
+  // 흉내 글자를 치는 사이에 진짜 갱신(hangul.js 3번)이 끼면 조합이 끊긴다. 이 시험에서는 꺼 둔다
+  await D.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => false); });
   const ime = await D.page.context().newCDPSession(D.page), put = text => ime.send('Input.insertText', { text }), mark = (text, over) => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }), told = async (...L) => { for (const x of L) { await mark(x[0]); await mark(x.at(-1)); await put(x.at(-1)); } }, got = {};
   const nm = D.page.locator('.lr .nm').first(), two = async () => { await put('ㄷ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄹ', 'ㄱ', ['ㄱ', '과 '], 'ㄱ가갑값'); }, name = async (n, f) => { await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await f(); await key('Enter'); got[n] = (await layers()).at(-1).name; };
   await run('file.new', { w: 900, h: 600 }); await js(() => gyeop.setTool('move')); await name('다음 글쇠가 첫소리를 덮는다', async () => { await put('ㅎ'); await mark('ㅏ', [0, 1]); await put('ㅏ'); await told('ㄴ', 'ㄱ그글'); }); await name('받침이 둘', two);

@@ -72,6 +72,15 @@ test('장면을 재생하는 채로 프로젝트를 닫고 새로 열어도 화�
   await fresh(); await js(async () => { const m = await import('/app/ui/dialogs.js'); app.doc.savedAt = app.doc.history[app.doc.hi]; await m.build(app, 'live', { name: '라이브' }); await app.run('cell.launch', { scene: app.P.scenes[0].id }, { quiet: true }); }); await D.until(() => document.querySelector('.cell.play .ring')); await js(() => { app.doc.savedAt = app.doc.history[app.doc.hi]; return app.home(true); }); await wait(300); await fresh('band'); const a = await js(() => app.frame); await wait(400); assert.ok(await js(() => app.frame) > a + 5);
   await js(() => app.audio.play(0)); await D.until(() => app.audio.beat > .5); await js(() => app.audio.stop());
 });
+test('장면은 재생선이 어디에 있든 바로, 모든 트랙이 함께 시작한다', async () => {
+  const live = () => js(async () => { const m = await import('/app/ui/dialogs.js'); app.doc.savedAt = app.doc.history[app.doc.hi]; await m.build(app, 'live', { name: '라이브' }); }), on = () => js(() => Object.keys(app.audio.playCell).length);
+  await live(); await js(() => app.audio.seek(24)); await live(); assert.equal(await js(() => app.audio.at), 0, '새 프로젝트는 처음부터');
+  // 재생하라는 말과 칸을 바꾸라는 말 사이에 소리 엔진이 한 번 도는 경우를 만든다. 곡의 끝 뒤에서는 재생이 바로 멈추고, 앞에서는 한 마디 늦게 시작했다
+  await js(() => { const p = app.audio.node.port, f = p.postMessage.bind(p); p.postMessage = m => { if (Array.isArray(m) && m[0]?.do === 'cell') setTimeout(() => f(m), 40); else f(m); }; });
+  for (const at of [0, 24]) { await js(at => app.audio.seek(at), at); await run('cell.launch', { scene: '1' }); await wait(500); assert.equal(await on(), 4, '재생선 ' + at + '에서 네 트랙'); assert.equal(await js(() => app.audio.playing), true); await js(() => app.audio.stop()); await wait(150); assert.equal(await on(), 0); }
+  // 멈추자마자 다시 재생하면, 앞 재생이 멈췄다는 소식이 뒤늦게 와도 재생 중으로 남는다
+  await js(() => { delete app.audio.node.port.postMessage; app.audio.play(0); }); await wait(300); await js(() => { app.audio.stop(); app.audio.play(0); }); await wait(300); assert.equal(await js(() => app.audio.playing), true, '다시 재생한 것이 이긴다'); await js(() => app.audio.stop());
+});
 test('연주자가 화음 트랙을 따라 치고, 음으로 바꿀 수 있다', async () => {
   const p = D.page; await fresh('band'); await run('song.chords', { text: 'C | F | G | Am' }); await js(() => { const t = app.P.tracks.find(t => t.regions[0]?.player?.role === 'bass'); app.pick({ tracks: [t.id], regions: [t.regions[0].id], edit: t.regions[0].id }); app.setPref('bottom', 'editor'); }); await wait(400); await shot('player'); const xy = await p.locator('.xy').boundingBox(); await p.mouse.click(xy.x + xy.width * .9, xy.y + xy.height * .1); await wait(200); assert.deepEqual(await js(() => { const p = app.region.r.player; return [p.cx > 80, p.ld > 80]; }), [true, true]);
   await run('region.toMidi', {}); await wait(200); const N = await js(() => app.region.r.notes.filter(n => n.b % 16 < .2).map(n => n.p % 12)); assert.ok(N.length && N.every(p => p === 0), '첫 마디 첫 음은 C: ' + N);

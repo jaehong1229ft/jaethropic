@@ -8,7 +8,7 @@ import { toast } from './ui/pop.js';
 
 export class Audio {
   constructor(app) {
-    this.app = app; this.shared = new SharedArrayBuffer(SHARED); this.head = new Float64Array(this.shared, 0, HEAD); this.met = new Float32Array(this.shared, HEAD * 8, SLOTS * 2); this.ring = new Float32Array(this.shared, HEAD * 8 + SLOTS * 8, RING); this.slots = new Map(); this.sent = new Map(); this.q = []; this.playing = false; this.recording = false; this.count = 0; this.playCell = {}; this.held = new Map(); this.at = 0;
+    this.app = app; this.shared = new SharedArrayBuffer(SHARED); this.head = new Float64Array(this.shared, 0, HEAD); this.met = new Float32Array(this.shared, HEAD * 8, SLOTS * 2); this.ring = new Float32Array(this.shared, HEAD * 8 + SLOTS * 8, RING); this.slots = new Map(); this.sent = new Map(); this.q = []; this.playing = false; this.recording = false; this.count = 0; this.playCell = {}; this.held = new Map(); this.at = 0; this.turn = 0;
     app.on('doc', () => this.reset()); app.on('state', () => this.sync()); app.on('wave', () => { this.sent.forEach(s => { s.song = null; }); this.sync(); });
   }
   async start() {
@@ -17,14 +17,15 @@ export class Audio {
   send(...m) { if (!m.length) return; if (this.node) this.node.port.postMessage(m); else this.q.push(...m); }
   asset(id, ch) { this.send({ do: 'asset', id, ch }); }
   hear(m) {
-    const { app } = this; switch (m.on) {
+    const { app } = this; if (m.turn != null && m.turn !== this.turn) return; // 멈추자마자 다시 재생하면, 앞 재생이 멈췄다는 소식이 뒤늦게 온다
+    switch (m.on) {
       case 'stop': this.playing = false; this.playCell = {}; app.emit('transport'); break; case 'end': this.playing = false; app.emit('transport'); break; case 'play': break;
       case 'cell': if (m.cell) this.playCell[m.id] = m.cell; else delete this.playCell[m.id]; app.emit('cells'); break; case 'in': this.take(m); break; case 'wrap': this.wrap?.(m.pos); break; case 'fx': this.fxInfo = m; app.emit('fxinfo'); break; case 'auditioned': app.emit('auditioned'); break; case 'error': console.error('소리 엔진', m.text); if (!this.told) { this.told = true; app.fail(new Error('소리를 계산하다 오류가 났습니다: ' + m.text.split('\n')[0])); } break;
     }
   }
 
   /* ── 프로젝트 보내기 ── */
-  reset() { for (const id of this.sent.keys()) this.send({ do: 'gone', id }); this.sent.clear(); this.slots.clear(); this.stop(); this.sync(); }
+  reset() { for (const id of this.sent.keys()) this.send({ do: 'gone', id }); this.sent.clear(); this.slots.clear(); this.stop(); this.at = 0; this.sync(); }
   slot(id) { if (!this.slots.has(id)) { const used = new Set(this.slots.values()); let i = 0; while (used.has(i)) i++; this.slots.set(id, Math.min(SLOTS - 1, i)); } return this.slots.get(id); }
   sync() {
     const P = this.app.P; if (!P) return; const L = [], cx = this.app.assets.ctx(), glob = this.glob; if (!glob || glob.tempo !== P.tempo || glob.sig !== P.sig) L.push(tempoMsg(P)); const base = !glob || glob.tempo !== P.tempo || glob.sig !== P.sig, chs = base || glob.chords !== P.chords || glob.key !== P.key, tr = !glob || glob.tracks !== P.tracks;
@@ -44,7 +45,8 @@ export class Audio {
   /** 지금 귀에 들리는 자리(박). 장치 지연과 효과 지연을 뺀다 */
   get beat() { const P = this.app.P; if (!P) return 0; if (!this.playing) return this.at; const lag = ((this.ctx?.outputLatency || 0) + (this.ctx?.baseLatency || 0)) * SR + this.head[4]; let p = this.head[1] - lag; const m = mapOf(P); if (P.cycle.on) { const a = m.smp(P.cycle.a), b = m.smp(P.cycle.b); if (p < a && this.head[1] >= a && this.head[1] < b && this.looped) p += b - a; } return m.beat(Math.max(0, p) / SR); }
   seek(b) { b = Math.max(0, b); this.at = b; this.looped = false; this.send({ do: 'seek', pos: mapOf(this.app.P).smp(b) }); this.app.emit('transport'); }
-  play(from, { count = 0 } = {}) { const P = this.app.P; if (!P) return; this.ctx?.resume(); let b = from ?? this.at; if (P.cycle.on && !this.recording && (b < P.cycle.a || b >= P.cycle.b) && from == null) b = P.cycle.a; this.at = b; this.wrap = () => { this.looped = true; this.onwrap?.(); }; this.looped = false; this.playing = true; this.send({ do: 'play', pos: mapOf(P).smp(b), count }); this.app.bridge.busy?.(true); this.app.emit('transport'); }
+  /** cue: 재생과 함께 엔진에 닿아야 하는 말. 따로 보내면 그사이에 엔진이 한 번 돌 수 있다 */
+  play(from, { count = 0, cue = [] } = {}) { const P = this.app.P; if (!P) return; this.ctx?.resume(); let b = from ?? this.at; if (P.cycle.on && !this.recording && (b < P.cycle.a || b >= P.cycle.b) && from == null) b = P.cycle.a; this.at = b; this.wrap = () => { this.looped = true; this.onwrap?.(); }; this.looped = false; this.playing = true; this.send({ do: 'play', pos: mapOf(P).smp(b), count, turn: ++this.turn }, ...cue); this.app.bridge.busy?.(true); this.app.emit('transport'); }
   stop() { if (this.recording) this.endRec(); const b = this.playing && this.app.P ? this.beat : this.at; this.playing = false; this.send({ do: 'stop' }); if (this.app.P) this.at = b; this.playCell = {}; this.app.bridge.busy?.(false); this.app.emit('transport'); this.app.emit('cells'); }
   toggle() { if (this.playing) this.stop(); else this.play(); }
   /** 손잡이를 끄는 동안 바로 들리게 한다(기록은 놓을 때) */
@@ -67,7 +69,9 @@ export class Audio {
   preview(strip) { this.ctx?.resume(); if (!strip) { this.previewing = null; this.send({ do: 'cell', id: '~try', cell: null, q: 0 }); if (this.trying) { this.trying = false; this.send({ do: 'stop' }); } this.app.emit('auditioned'); return; } this.previewing = strip.tag; this.send({ do: 'strip', s: { id: '~try', kind: 'inst', slot: 255, vol: -3, pan: 0, hush: false, out: 'master', sends: [], mfx: [], auto: [], notes: [], cc: [], clips: [], ...strip } }); if (!this.playing) { this.trying = true; this.send({ do: 'play', pos: 1e9 }); } this.send({ do: 'cell', id: '~try', cell: 'x', q: 0 }); }
 
   /* ── 라이브 루프 ── */
-  launch(track, scene, q = 4) { this.ctx?.resume(); if (this.trying) this.preview(null); if (!this.playing) this.play(this.at); this.send({ do: 'cell', id: track, cell: scene, q }); }
+  launch(track, scene, q = 4) { this.cue([[track, scene]], q); }
+  /** 여러 트랙의 칸을 한꺼번에 시작하거나(장면) 멈춘다(null). 한 묶음으로 보내야 모두 같은 박에서 바뀐다 */
+  cue(list, q = 4) { const L = list.map(([id, cell]) => ({ do: 'cell', id, cell, q })); if (!L.some(c => c.cell)) return this.send(...L); this.ctx?.resume(); if (this.trying) this.preview(null); if (this.playing) this.send(...L); else this.play(this.at, { cue: L }); }
   halt(track, q = 4) { this.send({ do: 'cell', id: track, cell: null, q }); }
 
   /* ── 녹음 ── */

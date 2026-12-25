@@ -34,8 +34,8 @@ export class Core {
       case 'strip': this.strip(m.s); break;
       case 'gone': { const s = this.S.get(m.id); if (s) { this.S.delete(m.id); this.route(); } break; }
       case 'set': { const s = this.S.get(m.id); if (s) this.tweak(s, m.to, m.v); break; }
-      case 'play': if (m.pos != null) this.pos = m.pos; this.begin(m.count || 0); break;
-      case 'stop': this.playing = false; this.count = 0; this.rec = false; for (const s of this.S.values()) { this.release(s); s.cell = s.nextCell = null; } this.post({ on: 'stop' }); break;
+      case 'play': this.turn = m.turn; if (m.pos != null) this.pos = m.pos; this.begin(m.count || 0); break;
+      case 'stop': this.playing = false; this.count = 0; this.rec = false; for (const s of this.S.values()) { this.release(s); s.cell = s.nextCell = null; } this.post({ on: 'stop', turn: this.turn }); break;
       case 'seek': this.pos = m.pos; for (const s of this.S.values()) { this.release(s); this.point(s, true); } break;
       case 'cycle': this.cycle = m.on && m.b > m.a + 64 ? { a: m.a, b: m.b } : null; break;
       case 'end': this.end = m.at; break; case 'rec': this.rec = m.on; this.post({ on: 'rec', rec: m.on, pos: this.pos }); break;
@@ -111,7 +111,7 @@ export class Core {
     const M = this.S.get('master'); if (M) { this.loud.run(M.L, M.R, n); for (let i = 0; i < n; i++) { OL[at + i] = M.L[i]; OR[at + i] = M.R[i]; } }
     if (this.aud) this.audition(OL, OR, at, n); if (this.metro.on || this.count) this.click(OL, OR, at, n);
     if (this.rec && run && I?.[0]) this.record(I, at, n, a);
-    if (this.playing) { if (this.count > 0) this.count -= n; else { this.pos = b; this.clk += n; if (this.cycle && b === this.cycle.b) { this.pos = this.cycle.a; for (const s of this.S.values()) if (!s.cell) { for (const o of s.on) this.ev(s, 0, 0, o.p, 0); s.on.length = 0; this.point(s, true); } this.post({ on: 'wrap', pos: this.pos }); } else if (b >= this.end && !this.rec && ![...this.S.values()].some(s => s.cell)) { this.msg({ do: 'stop' }); this.post({ on: 'end' }); } } }
+    if (this.playing) { if (this.count > 0) this.count -= n; else { this.pos = b; this.clk += n; if (this.cycle && b === this.cycle.b) { this.pos = this.cycle.a; for (const s of this.S.values()) if (!s.cell) { for (const o of s.on) this.ev(s, 0, 0, o.p, 0); s.on.length = 0; this.point(s, true); } this.post({ on: 'wrap', pos: this.pos, turn: this.turn }); } else if (b >= this.end && !this.rec && ![...this.S.values()].some(s => s.cell || s.nextCell?.id)) { this.msg({ do: 'stop' }); this.post({ on: 'end', turn: this.turn }); } } }
     if (this.ring) { const s = this.S.get(this.watch) || M; if (s) { const r = this.ring; let w = this.head[6] | 0; for (let i = 0; i < n; i++) { r[w] = (s.L[i] + s.R[i]) * .5; w = (w + 1) & (RING - 1); } this.head[6] = w; } }
   }
   /** 음 목록에서 이 묶음에 드는 것을 악기에 보낸다. shift는 라이브 루프의 되풀이 시작 자리 */
@@ -131,7 +131,7 @@ export class Core {
     for (let i = i0; i < i1; i++, j++) { const x = k.off + j * k.rate, p = Math.floor(x), t = x - p; if (p < 1 || p >= N - 2) continue; let v = g; if (j < fi) v *= j / fi; const r = k.n - j; if (r < fo) v *= r / fo; const h = (Z) => { const a = Z[p - 1], b = Z[p], c = Z[p + 1], d = Z[p + 2]; return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }; L[i] += h(X) * v; R[i] += h(Y) * v; }
   }
   /* 라이브 루프 */
-  cells(s, n) { const q = s.nextCell; if (!q || this.clk + n <= q.at) return; s.nextCell = null; for (const o of s.on) this.ev(s, 0, 0, o.p, 0); s.on.length = 0; if (q.id && s.cells[q.id]) { s.cell = { id: q.id, at: Math.max(this.clk, q.at) }; s.ni = s.ci = 0; s.cell.p = -1; } else { s.cell = null; this.point(s, false); } this.post({ on: 'cell', id: s.id, cell: s.cell?.id || null }); }
+  cells(s, n) { const q = s.nextCell; if (!q || this.clk + n <= q.at) return; s.nextCell = null; for (const o of s.on) this.ev(s, 0, 0, o.p, 0); s.on.length = 0; if (q.id && s.cells[q.id]) { s.cell = { id: q.id, at: Math.max(this.clk, q.at) }; s.ni = s.ci = 0; s.cell.p = -1; } else { s.cell = null; this.point(s, false); } this.post({ on: 'cell', id: s.id, cell: s.cell?.id || null, turn: this.turn }); }
   loopCell(s, n) { const C = s.cells[s.cell.id]; if (!C) { s.cell = null; return; } let i = 0; const L = s.L, R = s.R; while (i < n) { const t = this.clk + i - s.cell.at, rep = Math.floor(t / C.n), u = t - rep * C.n; if (rep !== s.cell.p) { s.cell.p = rep; s.ni = s.ci = 0; while (s.ni < C.notes.length && C.notes[s.ni].t < u) s.ni++; } const k = Math.min(n - i, C.n - u); if (k > 0) { const q0 = s.nq.length; for (const o of s.on) if (o.e > C.n) o.e = C.n; this.seq(s, C.notes, C.cc, u, u + k, true); if (u + k >= C.n) { for (const o of s.on) this.ev(s, k, 0, o.p, 0); s.on.length = 0; } for (let x = q0; x < s.nq.length; x++) s.nq[x][0] += i; if (i) { s.L = L.subarray(i); s.R = R.subarray(i); } for (const c of C.clips) if (c.t < u + k && c.t + c.n > u) this.clip(s, c, u, k); s.L = L; s.R = R; } i += Math.max(1, k); } }
   /** 오토메이션: 묶음 끝 자리의 값을 넣는다. 음량과 팬은 fader()가 묶음 안에서 이어 준다 */
   autom(s, t) { for (const A of s.auto) { const P = A.pts; if (!P.length) continue; let i = A.i || 0; if (i >= P.length || P[i][0] > t) i = 0; while (i + 1 < P.length && P[i + 1][0] <= t) i++; A.i = i; const p = P[i], q = P[i + 1]; let v = p[1]; if (q && t > p[0] && !A.step) { let x = (t - p[0]) / Math.max(1, q[0] - p[0]); if (p[2]) x = p[2] > 0 ? Math.pow(x, 1 + p[2] * 4) : 1 - Math.pow(1 - x, 1 - p[2] * 4); v += (q[1] - v) * x; } if (s.av[A.to] !== v && !(s.held?.[A.to])) { s.av[A.to] = v; this.tweak(s, A.to, v); } } }

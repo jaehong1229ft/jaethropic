@@ -38,6 +38,12 @@ test('음은 제 표본에서 시작하고, 곡 전체를 그려도 소리가 �
   const a = app(); await a.run('song.tempo', { bpm: 92 }); await a.run('song.chords', { text: 'Am7 | F | C G | %' }); for (const [role, style] of [['drums', 'boombap'], ['bass', 'pop'], ['keys', 'jazz']]) await a.run('player.new', { role, style, bars: 4 });
   const S = whole(a.P, { sf: (b, p) => SF().zones(b, p, sr), raw: () => null, wave: k => ({ key: k, map: s => s }) }); let pk = 0, bad = 0, first = -1, n = 0; for await (const c of render(Core, a.P, S, new Map(), { from: 0, to: 16 })) for (const v of c.L) { if (!Number.isFinite(v)) bad++; if (first < 0 && Math.abs(v) > 1e-3) first = n; pk = Math.max(pk, Math.abs(v)); n++; } assert.equal(bad, 0); assert.ok(pk > .05 && pk < 1.0001, 'peak ' + pk); assert.ok(first >= 0 && first < 2400, '첫 소리 ' + first);
 });
+test('곡이 끝나기 직전에 누른 칸도 다음 마디에 시작한다', () => {
+  const C = new Core(sr), L = new Float32Array(128), R = new Float32Array(128), said = [], go = n => { for (let i = 0; i < n; i += 128) { C.process(null, [L, R], 128); said.push(...C.out.splice(0).map(x => x[0])); } };
+  C.msg({ do: 'strip', s: { id: 't', kind: 'inst', slot: 0, vol: 0, pan: 0, out: 'master', cells: { s1: { n: sr, notes: [], cc: [], clips: [] } } } }); C.msg({ do: 'end', at: sr }); C.msg({ do: 'play', pos: 0, turn: 7 }); go(sr / 2); C.msg({ do: 'cell', id: 't', cell: 's1', q: 4 }); go(sr * 2);
+  assert.deepEqual(said.filter(m => m.on !== 'play'), [{ on: 'cell', id: 't', cell: 's1', turn: 7 }]); assert.equal(C.playing, true); C.msg({ do: 'stop' }); go(128); assert.deepEqual(said.at(-1), { on: 'stop', turn: 7 });
+  said.length = 0; C.msg({ do: 'play', pos: 0, turn: 8 }); go(sr * 2); assert.deepEqual(said.slice(1).map(m => m.on + m.turn), ['stop8', 'end8'], '칸이 없으면 곡의 끝에서 멈춘다');
+});
 test('명령: 쓰고, 나누고, 효과를 걸고, 되돌리고, 저장한 것을 다시 읽는다', async () => {
   const a = app(), t = await a.run('track.new', { patch: '플루트', name: '리드' }), before = dump(a.P), m = await a.run('midi.melody', { track: t.track, text: '0 2 4 - 7 4 . 2' }); await a.run('region.split', { regions: [m.region], at: 2.25 }); const R = trackOf(a.P, t.track).regions; assert.equal(R.length, 2); assert.equal(R[0].len, 2.25); near(R[1].b, 2.25, 1e-9);
   await a.run('fx.add', { track: t.track, type: 'delay', params: { mix: 20 } }); await a.run('auto.set', { track: t.track, to: 'vol', points: [[0, -20], ['5:1', 0]] }); const Q = load(JSON.parse(dump(a.P))); assert.deepEqual(JSON.parse(dump(Q)), JSON.parse(dump(a.P)));

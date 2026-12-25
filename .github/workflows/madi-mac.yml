@@ -17,13 +17,13 @@ jobs:
       fail-fast: false
       matrix:
         # flow는 앱의 사용 흐름과 AI 연결, mac은 맥에서만 되는 시험. 설치가 15초라 나눠서 함께 돌리는 편이 빠르다
-        # 인텔 맥에는 쓸 만한 그래픽 장치가 없어 화면을 소프트웨어로 그린다. 애플 칩 macOS 15는 배정이 자주 밀린다
+        # 깃허브의 인텔 맥에는 그래픽 장치가 없고 소프트웨어 그리기도 켜지지 않는다. 그래서 core는 설치와 계산, AI 연결까지만 본다
         include:
           - { os: macos-15, part: mac }
           - { os: macos-26, part: mac }
-          # - { os: macos-15, part: flow }
-          # - { os: macos-26, part: flow }
-          # - { os: macos-15-intel, part: flow, chip: x86_64, args: --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist }
+          - { os: macos-15, part: flow }
+          - { os: macos-26, part: flow }
+          - { os: macos-15-intel, part: core, chip: x86_64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 32
     env:
@@ -31,7 +31,6 @@ jobs:
       MADI_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
       MADI_ARCH: ${{ matrix.chip || 'arm64' }}
-      MADI_ARGS: ${{ matrix.args }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -55,21 +54,19 @@ jobs:
         timeout-minutes: 14
         run: |
           cd madi && set -o pipefail
-          # 소프트웨어로 그리는 인텔 맥은 훨씬 느리다. 핵심 시험만 기다림을 늘려 돌린다
-          if [ "$MADI_ARCH" = x86_64 ]; then export MADI_SLOW=4; only=(--test-name-pattern='처음 켜면|영상을 만들어|⌘N으로|자르고, 지우고|다시 켜면'); fi
-          node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
+          node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
         if: matrix.part == 'mac'
         timeout-minutes: 18
         run: |
           cd madi && set -o pipefail
-          node --test --test-reporter=spec --test-name-pattern='진짜 마우스|옮겨 가' tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결과 계산 시험
-        if: ${{ !cancelled() && matrix.part == 'flow' }}
+        if: ${{ !cancelled() && matrix.part != 'mac' }}
         timeout-minutes: 10
         run: |
           cd madi && set -o pipefail
-          if [ "$MADI_ARCH" != x86_64 ]; then chat=tests/chat.test.cjs; fi
+          if [ '${{ matrix.part }}' = flow ]; then chat=tests/chat.test.cjs; fi
           node --test --test-concurrency=1 --test-reporter=spec tests/ai.test.cjs tests/*.test.mjs $chat 2>&1 | tee /tmp/ai.log
       - name: 결과 남기기
         if: always()

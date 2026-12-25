@@ -1,7 +1,7 @@
 // 앱을 띄우고 마우스와 키보드로 다루는 도구. app.test.cjs와 mac.test.cjs가 함께 쓴다.
 //   MADI_APP       설치한 앱의 실행 파일(맥)
 //   MADI_ELECTRON  Electron 실행 파일(리눅스). 이때는 이 폴더의 코드를 바로 띄운다
-//   MADI_ARGS      앱에 덧붙일 말. 그래픽 장치가 없는 맥에서는 --use-gl=angle --use-angle=swiftshader
+//   MADI_ARGS      앱에 덧붙일 크로미엄 옵션
 //   MADI_SHOTS     화면을 그림으로 남길 폴더
 //   MADI_SLOW      느린 곳에서 기다리는 시간을 몇 배로 할지
 //   MADI_LOG=1     앱이 콘솔에 쓰는 말을 모두 보여 준다

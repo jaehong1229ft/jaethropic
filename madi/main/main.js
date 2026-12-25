@@ -112,7 +112,7 @@ function createWindow() {
   const keep = () => { if (!win || win.isMinimized() || win.isFullScreen()) return; const r = win.getNormalBounds(); saveJson(path.join(DATA, 'window.json'), { ...r, max: win.isMaximized() }); };
   win.on('resized', keep); win.on('moved', keep); win.on('enter-full-screen', () => win?.webContents.send('full', true)); win.on('leave-full-screen', () => win?.webContents.send('full', false));
   win.on('close', e => { if (closing || !ready) return; e.preventDefault(); win.webContents.send('close'); });
-  win.on('closed', () => { win = null; ready = false; side?.webContents?.close(); side = null; });
+  win.on('closed', () => { win = null; ready = false; try { side?.webContents?.close(); } catch { /* 창과 함께 닫혔다 */ } side = null; });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://madi/')) { e.preventDefault(); external(url); } });
   win.webContents.on('context-menu', (_, p) => {                          // 글 칸에서 오른쪽을 누르면 여는 메뉴. 다른 메뉴는 화면이 그린다

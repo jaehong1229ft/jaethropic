@@ -64,7 +64,7 @@ export function installHangul(bridge) {
   /* 3. 잘린 조합 뒤에 입력기를 새로 시작시키기. 초점 신호를 먼저 가려야 하므로 맨 앞에 둔다 */
   let live = false, cut = false, held = false, away = null, clock, typed = 0; // away는 초점을 빌려준 동안 글을 쓰던 칸
   const home = () => { if (!away) return; clearTimeout(clock); away = null; moved(); }, renew = () => {
-    const el = document.activeElement; if (!cut || held || away || !field(el) || window.noRenew) return; cut = false; away = el; const end = () => { clock = setTimeout(home, 150); }; (bridge.renew?.() || Promise.resolve()).then(end, end);
+    const el = document.activeElement; if (!cut || held || away || !field(el)) return; cut = false; away = el; const end = () => { clock = setTimeout(home, 150); }; (bridge.renew?.() || Promise.resolve()).then(end, end);
   };
   for (const k of ['blur', 'focus', 'focusin', 'focusout']) on(k, e => { if (!away || (e.target !== away && e.target !== window)) return; e.stopImmediatePropagation(); if (k === 'focus' && e.target === away) setTimeout(home); });
   on('keydown', () => { typed = performance.now(); }); on('compositionupdate', () => { live = true; setTimeout(() => { live = false; }); });

@@ -98,11 +98,14 @@ export function bindKeys(app) {
     for (const x of flat(app)) { if (!x.key || !hits(e, parse(x.key), mac)) continue; e.preventDefault(); if (x.off || (e.repeat && !REPEAT.test(x.key))) return; app.lastKey = { id: x.path.join('/') + x.label, t: performance.now() }; if (btn && e.code === 'Space') btn.blur(); return fire(app, x); }
   };
   addEventListener('keydown', e => { if (!e.isComposing && !e.defaultPrevented && !editable(e.target)) press(e); });
-  // 글을 쓰는 칸에서는 ⌘이 든 단축키만 듣는다. 복사, 되돌리기, 커서 옮기기는 글에 쓰도록 둔다. 칸이 글쇠를 거두기 전에 먼저 본다
+  // 글을 쓰는 칸에서는 ⌘이 든 단축키만 듣는다. 모두 선택, 복사, 되돌리기는 메뉴 막대를 거쳐 글에 쓰이고, 커서를 옮기거나 글자를 지우는 글쇠는 칸이 맡는다. 칸이 글쇠를 거두기 전에 먼저 본다
   addEventListener('keydown', e => {
-    if (!editable(e.target) || !(mac ? e.metaKey : e.ctrlKey || e.metaKey) || /^(Key[ACVXZ]|Arrow|Backspace|Delete|Enter)/.test(e.code) || pal) return; if (!e.isComposing) return press(e);
-    // 조합하던 한글은 입력기가 이 글쇠 다음에 마저 넣는다. 기다리지 않으면 그 글자가 옮겨 간 칸에 들어간다
-    const go = () => { clearTimeout(t); removeEventListener('compositionend', go, true); setTimeout(() => press(e)); }, t = setTimeout(go, 200); addEventListener('compositionend', go, true);
+    if (!editable(e.target) || !(mac ? e.metaKey : e.ctrlKey || e.metaKey) || /^(Arrow|Backspace|Delete|Enter)/.test(e.code)) return; if (!e.isComposing) { if (!pal && !/^Key[ACVXZ]$/.test(e.code)) press(e); return; }
+    // 한글을 조합하던 중에 누른 단축키는 맥의 입력기가 조합을 끝내는 데 쓰고 메뉴 막대로 넘기지 않는다. 그래서 조합이 끝나면 같은 글쇠를 다시 누른 것으로 친다. 기다리지 않으면 조합하던 글자가 옮겨 간 칸에 들어간다
+    const x = flat(app).find(x => x.key && hits(e, parse(x.key), mac)); if (!x || e.repeat) return;
+    const { key, code, metaKey, ctrlKey, altKey, shiftKey } = e, id = x.path.join('/') + x.label, mark = () => { app.lastKey = { id, t: performance.now() }; }; mark(); // 메뉴 막대에도 갔으면 그쪽은 건너뛴다
+    const again = () => { app.lastKey = { id: null, t: 0 }; if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true }))) onNativeMenu(app, id); mark(); };
+    const go = () => { clearTimeout(t); removeEventListener('compositionend', go, true); setTimeout(again); }, t = setTimeout(go, 200); addEventListener('compositionend', go, true);
   }, true);
   // 도구 글쇠를 누르고 있는 동안만 잠깐 그 도구를 쓴다
   addEventListener('keyup', e => { if (e.code === 'KeyK') k0 = false; if (held && held.code === e.code) { if (performance.now() - held.t > 420) setTool(app, held.was); held = null; } });

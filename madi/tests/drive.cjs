@@ -27,7 +27,7 @@ async function driver() {
   D.launch = async (data, { w = 1440, h = 900, env: more, exe = process.env.MADI_APP } = {}) => {
     const env = { ...process.env, MADI_TEST: '1', MADI_DATA: data, MADI_CLAUDE_URL: claude.url, MADI_OPENAI_URL: gpt.url + '/v1', ...more };
     // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 이번에 띄운 것을 끄고 다시 띄운다
-    const how = exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env };
+    const how = { ...(exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean) } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT] }), env, timeout: 40000 * SLOW }; // 한계를 적지 않으면 Playwright가 3분을 재느라, 다시 띄운 때에는 시험이 끝난 뒤에도 그만큼 꺼지지 않는다
     for (let n = 1; ; n++) {
       const old = new Set(children()), up = await Promise.race([_electron.launch(how).catch(e => e), limit(40000)]); D.app = up?.evaluate ? up : null;
       if (D.app) { const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p)); if (await Promise.race([D.app.evaluate(() => true).catch(() => false), limit(10000)])) break; }

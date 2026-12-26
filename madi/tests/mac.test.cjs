@@ -178,7 +178,7 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t =
 
 // 느린 맥에서는 입력기가 조합으로 넘어가는 때가 달라진다(hangul.js 2번). 여러 방법으로 느리게 만들고 쳐 본다. MADI_FIRST로 횟수를 늘리면 드문 차례도 모을 수 있다. 모은 차례는 기록에 남는다
 // MADI_PICK으로 방법(hard), 칸(spot), 낱말(word)을 골라 한 가지만 많이 칠 수도 있다. 세 목록의 길이가 서로소이면 짝이 모두 나온다
-const PICK = JSON.parse(process.env.MADI_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = PICK.spot || ['새 이벤트', '클립 이름', '채팅', '타이틀의 고른 글'], WORD = PICK.word || ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.MADI_FIRST || 3);
+const PICK = JSON.parse(process.env.MADI_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }, { rate: 60 }, { rate: 40, gap: 60 }], SPOT = PICK.spot || ['새 이벤트', '클립 이름', '채팅', '타이틀의 고른 글'], WORD = PICK.word || ['닭과 값', '가나다', '한글', '2026년', '빨강', '안녕하세요 한글을 적습니다', '3월'], FIRST = Number(process.env.MADI_FIRST || 3);
 for (let n = 0; n < FIRST; n += 6) test(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, { timeout: 280000 }, async t => {
   if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % SPOT.length], word = WORD[i % WORD.length], hard = HARD[i % HARD.length], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
   fact(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, bad.length ? bad : '모두 맞음'); told(); await front(); assert.deepEqual(bad, []);
@@ -199,7 +199,7 @@ test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeo
   // 이름: [준비, 처음 쓸 칸, 옮겨 가기, 처음 칸에 남을 글, 옮겨 간 칸에 남을 글]
   const there = [box, '안녕'], go = {
     '단추(처음 열 때)': [first, words, button, [text, '닭과 값'], there], 단추: [shut, words, button, [text, '닭과 값'], there], '열린 칸': [open, words, () => press(BOX), [text, '닭과 값'], there], '같은 칸의 맨 앞': [shut, words, edge, [text, '안녕닭과 값']],
-    스크립트: [shut, words, async () => { await js(() => document.activeElement.blur()); await chat(); await ready(); }, [text, '닭과 값'], there], '단축키(처음 열 때)': [first, words, async () => { await tap('cmd alt 9'); await ready(); }, [text, '닭과 값'], there], '모두 고르고(⌘A) 새로 쓴다': [shut, words, () => tap('cmd a'), [text, '안녕']],
+    스크립트: [shut, words, async () => { await js(() => document.activeElement.blur()); await chat(); await ready(); }, [text, '닭과 값'], there], '단축키(처음 열 때)': [first, words, async () => { await tap('cmd alt 9'); await ready(); }, [text, '닭과 값'], there], '모두 고르고(⌘A) 새로 쓴다': [shut, words, () => tap('cmd a'), [text, '안녕']], '붙이고(⌘V) 이어 쓴다': [shut, words, async () => { await D.app.evaluate(({ clipboard }) => clipboard.writeText('붙임')); await tap('cmd v'); }, [text, '닭과 값붙임안녕']],
     '떠날 때 저장하는 칸에서': [open, label, () => press(BOX), [name, '닭과 값'], there], '사라지는 칸에서': [open, flag, () => press(BOX), [mark, '닭과 값'], there], '채팅에서 이벤트 이름으로': [open, say, () => D.page.locator('#side .nvb', { hasText: event }).first().dblclick(), [box, '닭과 값'], [called, '안녕']],
     '다른 앱에 다녀옴': [shut, words, async () => { const over = await press(CL); await away(); return over; }, [text, '닭과 값'], there], '다른 앱에 다녀와 같은 칸에': [shut, words, away, [text, '닭과 값안녕']],
   };

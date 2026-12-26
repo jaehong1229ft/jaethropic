@@ -132,17 +132,17 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   assert.deepEqual(typing, ['3', '6', '3', '2', '4', '7+', '8+', '5', '5', '3', '4', '3', '5', '5', '7+'], '치는 동안에는 입력기가 센 글자 수 그대로다(+는 자리만 채우는 글자가 있다는 뜻)');
   assert.deepEqual(got, { '다음 글쇠가 첫소리를 덮는다': '한글', '받침이 둘': '닭과 값', '첫 글자만 조합 없이': '한글', '보통 때': '한글', '빈 칸': '한글', '빈 칸: 받침이 둘': '닭과 값', '느린 맥: 중간에 조합으로 갈아탄다': '닭과 값', '느린 맥: 낱말이 끝날 때까지 조합하지 않는다': '밝기', '느린 맥: 빈칸을 친다': '한 글', '느린 맥: 다음 낱자가 첫소리를 덮는다': '한글', '느린 맥: 지우고 다시 친다': '한글', '빈 칸에서 커서가 첫소리 앞에 남는다': '한글', '빈 칸에서 커서가 숫자 앞에 남는다': '2026년', '글 앞에 쓰는데 커서가 첫소리 앞에 남는다': '한ㅎ 뒤', '채팅: 다른 AI에 다녀온다': '닭과 값', '채팅: 첫 글자를 조합하다가 앞에 이어 쓴다': '안별' });
 });
-/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기, ✂는 앱이 스스로 칸을 비우기, "2026은 숫자를 그대로 치기. 마지막에 조합하던 글은 입력기처럼 Return보다 먼저 끝낸다 */
+/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기(조합하던 중이면 신호만), …는 한참 쉬기, ✂는 앱이 스스로 칸을 비우기, ▣는 메뉴 막대를 마우스로 눌러 모두 고르기(글쇠도 마우스도 화면에는 알려 주지 않는다), "2026은 숫자를 그대로 치기. 마지막에 조합하던 글은 입력기처럼 Return보다 먼저 끝낸다 */
 const play = async ({ put, mark, press }, log) => {
   let text = '', over, first = true; for (const x of log.split(' ')) {
     const [, s, a, b] = /^[+[](\D*)(\d+)~(\d+)$/.exec(x) || [], say = s => s.replaceAll('_', ' ');
     if (x[0] === '+') { if (!first) await js(at => document.activeElement.setSelectionRange(...at), [+a, +b]); await put(say(s)); first = false; } // 처음에는 칸이 열릴 때 골라진 그대로 덮는다
-    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await put(text); text = ''; } else if (x === '…') await wait(900); else if (x === '✂') await js(() => { document.activeElement.value = ''; }); else if (x[0] === '"') await put(x.slice(1));
-    else if (x[0] === '~') { text = say(x.slice(1)); await mark(text, over); over = null; } else if (x[0] === '⌫') await key('Backspace'); else await press(say(x[0]));
+    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await put(text); text = ''; } else if (x === '…') await wait(900); else if (x === '✂') await js(() => { document.activeElement.value = ''; }); else if (x === '▣') await js(() => document.execCommand('selectAll')); else if (x[0] === '"') await put(x.slice(1));
+    else if (x[0] === '~') { text = say(x.slice(1)); await mark(text, over); over = null; } else if (x[0] === '⌫') await (text ? press('Backspace') : key('Backspace')); else await press(say(x[0]));
   }
   if (text) await put(text);
 };
-test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => {
+test('입력기가 글쇠를 버려도 낱말은 온전하다', async () => {
   // 누른 신호는 왔는데 글이 오지 않은 글쇠가 버려진 글쇠다(hangul.js 2번). 앞의 셋은 겹을 실제 맥(27, 26, 27)에서 시험하다가 틀렸던 차례 그대로다
   await renewals(); await fresh(); const t = await typist(), got = {}, want = {}, pop = async (n, right, log) => { got[n] = await old(() => play(t, log)); want[n] = right; }, name = async (n, right, log) => { got[n] = await blank(() => play(t, log)); want[n] = right; };
   await pop('받침 하나', '닭과 값', '+ㄷ0~2 ㄷ0 ㅏ38 [0~1 ~ㅏ ㄹ138 ~ㅏ ] [1~1 ~ㄹ ㄱ298 ~ㄹ ] ㄱ437 [2~2 ~ㄱ ㅗ768 ~고 ㅏ939 ~과 _1356 ~과_ ] ㄱ1618 [4~4 ~ㄱ ㅏ1891 ~가 ㅂ2198 ~갑 ㅅ2459 ~값');
@@ -155,6 +155,12 @@ test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => 
   await name('쉬엄쉬엄 친다', '한글', 'ㅎ0 … ㅏ900 [0~0 ~ㅏ … ㄴ1800 ~ㅏ ] [1~1 ~ㄴ ㄱ1890 ~ㄴ ] [2~2 ~ㄱ ㅡ1980 ~그 ㄹ2070 ~글'); await name('앱이 칸을 비운 뒤에 친다', '닭', 'ㄴ0 +ㄴ0~0 ㅔ90 [0~1 ~ㅔ ] ✂ ㄷ180 [0~0 ~ㄷ ㅏ270 ~다 ㄹ360 ~달 ㄱ450 ~닭');
   // 화면이 아주 바쁘면 입력기가 커서 자리를 늦게 알고 앞 글자를 덮는다. 첫 줄은 화면을 40배 느리게 만든 macOS 26에서 겹이 "202녀ㅕㄴ"으로 틀렸던 차례다. 마지막 줄은 앞 글을 잃은 뒤이므로, 늦게 온 글쇠를 버려진 글쇠로 보고 또 넣으면 안 된다
   await pop('자리를 잘못 알고 숫자를 덮는다', '2026년', '"2026 ㄴ0 +ㄴ4~4 +녀3~4 ㅕ468 ㄴ543 [4~5 ~ㄴ'); await name('자리를 잘못 알고 숫자를 덮는데 조합으로 갈아탄다', '3나라', '"3 ㄴ0 +ㄴ1~1 ㅏ90 [0~1 ~ㅏ ㄹ180 ~ㅏ ] [2~2 ~ㄹ ㅏ270 ~라'); await name('자리를 잘못 알고 앞 글자를 덮는다', '가나다', 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㄴ180 +ㄴ1~1 +나0~1 ㅏ270 ㄷ360 [2~2 ~ㄷ ㅏ450 ~다'); await name('앱이 칸을 비운 뒤에 늦은 글자가 온다', '녀ㄴ', 'ㄴ0 +ㄴ0~0 ✂ +녀0~0 ㅕ90 ㄴ180 [1~1 ~ㄴ');
+  // 느린 맥에서는 둘째 낱말에서도 버린다. 화면을 40배 느리게 만든 macOS 27에서 겹이 "안녕하세요 한ㅡㄹㅡㄹ"로 틀렸던 차례다. 둘째 줄은 손으로 지우고 이어 친 것이라 입력기가 넣은 그대로 두어야 한다
+  await pop('둘째 낱말에서 글쇠 셋을 버린다', '안녕하세요 한글을', 'ㅇ0 +ㅇ0~3 +아0~1 ㅏ433 ㄴ845 [1~1 ~ㄴ ㄴ888 ~ㄴ ] [2~2 ~ㄴ ㅕ1296 ~녀 ㅇ1404 ~녕 ㅎ1675 ~녕 ] [3~3 ~ㅎ ㅏ1872 ~하 ㅅ2034 ~핫 ㅔ2172 ~하 ] [4~4 ~세 ㅇ2588 ~셍 ㅛ2814 ~세 ] [5~5 ~요 _3078 ~요_ ] ㅎ3531 [7~7 ~ㅎ ㅏ3789 ~하 ㄴ4015 ~한 ㄱ4434 ~한 ] ㅡ4536 [8~8 ~ㅡ ㄹ4756 ~ㅡ ] [9~9 ~ㄹ ㅇ5052 ~ㄹ ] ㅡ5297 [10~10 ~ㅡ ㄹ5391 ~ㅡ ] [11~11 ~ㄹ');
+  await name('지우고 이어 친 것은 그대로 둔다', '하ㄴ', 'ㅎ0 [0~0 ~ㅎ ㅏ90 ~하 ㄴ180 ~한 ㅏ270 ~하 ] [1~1 ~나 ⌫ ~ㄴ ⌫ ~ ㄴ450 [1~1 ~ㄴ');
+  // 모두 골라 새로 쓰면, 앞서 친 글쇠를 버려진 글쇠로 보고 지운 글을 되살리면 안 된다
+  await name('메뉴로 모두 고르고 새로 쓴다', '하루', 'ㅇ0 [0~0 ~ㅇ ㅗ90 ~오 ㄴ180 ~온 ㅡ270 ~오 ] [1~1 ~느 ㄹ360 ~늘 _450 ~늘_ ] ㅇ540 [3~3 ~ㅇ ㅏ630 ~아 ㄴ720 ~안 ㄴ810 ~안 ] [4~4 ~ㄴ ㅕ900 ~녀 ㅇ990 ~녕 ] ▣ ㅎ1080 [0~0 ~ㅎ ㅏ1170 ~하 ㄹ1260 ~할 ㅜ1350 ~하 ] [1~1 ~루');
+  await name('한 낱말만 있는 칸을 메뉴로 모두 고르고 새로 쓴다', '사진', 'ㄱ0 [0~0 ~ㄱ ㅏ90 ~가 ] ▣ ㅅ180 [0~0 ~ㅅ ㅏ270 ~사 ㅈ360 ~샂 ㅣ450 ~사 ] [1~1 ~지 ㄴ540 ~진');
   await t.end(); assert.deepEqual(got, want);
 });
 /** 타이틀과 마커가 하나씩 있는 새 프로젝트에서 글 칸을 여는 도구들. half와 one은 맥을 켠 뒤 처음 치는 '한글'과 '별'이고, 마지막 글자를 조합하는 중에 멈춘다 */
@@ -178,10 +184,11 @@ test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 
   await t.end(); await k.box.fill(''); await js(() => app.closeChat());
 });
 test('한글을 조합하던 중에 누른 ⌘ 단축키도 한 번에 듣는다', async () => {
-  // 맥의 입력기는 단축키 신호를 먼저 보내고, 바로 뒤에 조합하던 글자를 마저 넣는다. 그 글자는 치던 칸에 남아야 한다
-  await renewals(); const t = await typist(), { mark, put } = t, k = await desk(t), many = () => js(() => app.L.all.length), short = async (s, last) => { await mark(last); await D.page.keyboard.press(`${CMD}+${s}`); await put(last); }; await k.tab('title');
-  await k.all(k.words); await mark('가'); await put('가'); await short('Alt+Digit9', '값'); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await k.title(), '가값', '타이틀을 쓰다가 채팅을 열었다'); assert.equal(await k.box.inputValue(), '');
-  await js(() => { app.pick({ items: [] }); app.goto(2 * 705600000); }); const was = await many(); await short('b', '녕'); await wait(300); assert.equal(await many(), was + 1, '메뉴 막대가 듣는 단축키는 한 번만 실행된다'); assert.equal(await k.box.inputValue(), '녕'); await t.end(); await k.box.fill(''); await js(() => app.closeChat());
+  // 맥의 입력기는 단축키 신호를 먼저 보내고, 바로 뒤에 조합하던 글자를 마저 넣는다. 그 글자는 치던 칸에 남아야 한다. 신호만 화면에 오고 메뉴 막대에는 가지 않으므로, 글에 쓰는 ⌘A와 ⌘V도 앱이 대신 해야 한다
+  await renewals(); const t = await typist(), { mark, put } = t, k = await desk(t), many = () => js(() => app.L.all.length), short = async (key, code, last, more = 0) => { await mark(last); await t.c.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: 229, modifiers: (MAC ? 4 : 2) + more }); await put(last); }; await k.tab('title');
+  await k.all(k.words); await mark('가'); await put('가'); await short('9', 'Digit9', '값', 1); await D.until(() => document.activeElement?.matches('.cbox textarea')); await wait(300); assert.equal(await k.title(), '가값', '타이틀을 쓰다가 채팅을 열었다'); assert.equal(await k.box.inputValue(), '');
+  await js(() => { app.pick({ items: [] }); app.goto(2 * 705600000); }); const was = await many(); await short('b', 'KeyB', '녕'); await wait(300); assert.equal(await many(), was + 1, '메뉴 막대가 듣는 단축키는 한 번만 실행된다'); assert.equal(await k.box.inputValue(), '녕');
+  await short('a', 'KeyA', '하'); await wait(300); await t.told('새'); assert.equal(await k.box.inputValue(), '새', '⌘A로 모두 고르고 새로 쓴다'); await D.app.evaluate(({ clipboard }) => clipboard.writeText('붙인 글')); await short('v', 'KeyV', ' 뒤'); await wait(400); assert.equal(await k.box.inputValue(), '새 뒤붙인 글', '⌘V는 한 번만 붙인다'); await t.end(); await k.box.fill(''); await js(() => app.closeChat());
 });
 test('이름 칸과 사라지는 칸에도 완성된 한글이 저장된다', async () => {
   // 겹과 달리 마디에는 칸을 떠날 때(change) 저장하는 칸과, 바깥을 누르면 통째로 사라지는 칸이 있다. 마지막 글자를 조합하는 중에 떠난다. change는 blur보다 먼저 온다

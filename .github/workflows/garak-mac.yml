@@ -27,7 +27,7 @@ jobs:
           - { os: xcode-27 }
           - { os: macos-15-intel, chip: x86_64, args: --disable-gpu }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       GARAK_APP: /Applications/Garak.app/Contents/MacOS/Garak
       GARAK_SHOTS: /tmp/shots

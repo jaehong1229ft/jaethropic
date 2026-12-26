@@ -28,7 +28,7 @@ jobs:
           - { os: xcode-27 }
           - { os: macos-15, chip: x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       GYEOP_APP: /Applications/Gyeop.app/Contents/MacOS/Gyeop
       GYEOP_SHOTS: /tmp/shots

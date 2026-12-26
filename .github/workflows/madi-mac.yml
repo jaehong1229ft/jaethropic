@@ -41,7 +41,7 @@ jobs:
       MADI_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
       MADI_ARCH: ${{ matrix.chip || 'arm64' }}
-      MADI_FIRST: ${{ inputs.first || '48' }}
+      MADI_FIRST: ${{ inputs.first || '48' }} # hangul.js를 고쳐서 잠시 48이다. 확인이 끝나면 3으로 되돌린다
       MADI_PICK: ${{ inputs.pick || '{}' }}
     steps:
       - uses: actions/checkout@v4

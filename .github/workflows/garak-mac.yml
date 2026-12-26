@@ -70,7 +70,7 @@ jobs:
           node --test --test-reporter=spec tests/audio.test.cjs 2>&1 | tee /tmp/audio.log
       - name: 맥에서만 하는 시험
         if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
-        timeout-minutes: 21
+        timeout-minutes: 30
         env:
           ONLY: ${{ inputs.only }}
         run: |

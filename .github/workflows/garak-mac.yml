@@ -6,6 +6,9 @@ on:
     branches: [claude/trusting-archimedes-ly61yn]
     paths: ['.github/workflows/garak-mac.yml', 'garak/**', '!garak/*.md']
   workflow_dispatch:
+    inputs:
+      only: { description: '맥에서만 하는 시험 가운데 이름이 맞는 것만 돌린다. 비우면 모두 돌린다', default: '' }
+      first: { description: '느리게 만든 맥에서 첫 한글을 쳐 볼 횟수', default: '3' }
 permissions:
   contents: read
 concurrency:
@@ -16,10 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 인텔 맥에는 쓸 만한 그래픽 장치가 없어 화면을 소프트웨어로 그린다. 애플 칩 macOS 15는 배정이 자주 밀린다
+        # 인텔 맥에는 쓸 만한 그래픽 장치가 없어 화면을 소프트웨어로 그린다. 애플 칩 macOS 15는 배정이 자주 밀린다. xcode-27 실행기는 macOS 27이다
         include:
           - { os: macos-15 }
           - { os: macos-26 }
+          - { os: xcode-27 }
           - { os: macos-15-intel, chip: x86_64, args: --disable-gpu }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -29,6 +33,7 @@ jobs:
       NODE_PATH: /tmp/pw/node_modules
       GARAK_ARCH: ${{ matrix.chip || 'arm64' }}
       GARAK_ARGS: ${{ matrix.args }}
+      GARAK_FIRST: ${{ inputs.first || '3' }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -48,6 +53,7 @@ jobs:
             bare /bin/bash garak/install.sh; clean; cmp /tmp/gpt.png "$IN/gpt.png"; echo "간직한 로고를 다시 씀"; cmp /tmp/claude.png "$IN/claude.png"; echo "겹의 로고를 가져옴"; codesign --verify --deep --strict /Applications/Garak.app; plutil -extract NSMicrophoneUsageDescription raw /Applications/Garak.app/Contents/Info.plist; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 앱 시험
+        if: ${{ !inputs.only }}
         timeout-minutes: 12
         run: |
           cd garak && set -o pipefail
@@ -55,19 +61,22 @@ jobs:
           if [ "$GARAK_ARCH" = x86_64 ]; then export GARAK_SLOW=4; only=(--test-name-pattern='연습용 곡|연필로|피아노 롤|라이브러리에서|저장하고, 닫고|저장하지 않고'); fi
           node --test --test-reporter=spec "${only[@]}" tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 소리 파일 시험
-        if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
+        if: ${{ !cancelled() && matrix.chip != 'x86_64' && !inputs.only }}
         timeout-minutes: 8
         run: |
           cd garak && set -o pipefail
           node --test --test-reporter=spec tests/audio.test.cjs 2>&1 | tee /tmp/audio.log
       - name: 맥에서만 하는 시험
         if: ${{ !cancelled() && matrix.chip != 'x86_64' }}
-        timeout-minutes: 12
+        timeout-minutes: 15
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
-          cd garak && set -o pipefail
-          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          cd garak && set -o pipefail; only=()
+          if [ -n "$ONLY" ]; then only=(--test-name-pattern="$ONLY"); fi
+          node --test --test-reporter=spec "${only[@]}" tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결과 엔진 시험
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only }}
         timeout-minutes: 8
         run: |
           cd garak && set -o pipefail

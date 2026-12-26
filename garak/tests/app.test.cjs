@@ -90,12 +90,12 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   assert.deepEqual(typing, ['3', '6', '3', '2', '4', '7+', '8+', '5', '5', '3', '4', '3', '5', '5', '7+', '6'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(pal, [4, true], '명령 찾기');
   assert.deepEqual(got, { '구간 이름: 다음 글쇠가 첫소리를 덮는다': '한글', '구간 이름: 받침이 둘': '닭과 값', '구간 이름: 첫 글자만 조합 없이': '한글', '구간 이름: 보통 때': '한글', '트랙 이름': '한글', '트랙 이름: 받침이 둘': '닭과 값', '트랙 이름: 한 글자를 치고 바깥을 누른다': '별', '느린 맥: 중간에 조합으로 갈아탄다': '닭과 값', '느린 맥: 낱말이 끝날 때까지 조합하지 않는다': '밝기', '느린 맥: 빈칸을 친다': '한 글', '느린 맥: 다음 낱자가 첫소리를 덮는다': '한글', '느린 맥: 지우고 다시 친다': '한글', '빈 칸에서 커서가 첫소리 앞에 남는다': '한글', '빈 칸에서 커서가 숫자 앞에 남는다': '2026년', '글 앞에 쓰는데 커서가 첫소리 앞에 남는다': '한ㅎ 뒤', '채팅: 다른 AI에 다녀온다': '닭과 값', '채팅: 첫 글자를 조합하다가 앞에 이어 쓴다': '안별', '조각 이름 대화상자': '닭과 값' });
 });
-/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기. 돌려주는 것은 아직 조합하는 글이다. 맥에서 엔터를 치면 입력기가 이것부터 끝낸다 */
+/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기, ✂는 앱이 스스로 칸을 비우기. 돌려주는 것은 아직 조합하는 글이다. 맥에서 엔터를 치면 입력기가 이것부터 끝낸다 */
 const play = async (ime, log) => {
   let text = '', over, first = true; for (const x of log.split(' ')) {
     const [, put, a, b] = /^[+[](\D*)(\d+)~(\d+)$/.exec(x) || [], say = s => s.replaceAll('_', ' ');
     if (x[0] === '+') { if (!first) await js(at => document.activeElement.setSelectionRange(...at), [+a, +b]); await ime.send('Input.insertText', { text: say(put) }); first = false; } // 처음에는 칸이 열릴 때 골라진 그대로 덮는다
-    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await ime.send('Input.insertText', { text }); text = ''; } else if (x === '…') await wait(900);
+    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await ime.send('Input.insertText', { text }); text = ''; } else if (x === '…') await wait(900); else if (x === '✂') await js(() => { document.activeElement.value = ''; });
     else if (x[0] === '~') { text = say(x.slice(1)); await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }); over = null; }
     else if (x[0] === '⌫') await key('Backspace'); else await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: say(x[0]), windowsVirtualKeyCode: 229 });
   }
@@ -113,6 +113,7 @@ test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => 
   // 채우면 안 되는 때: 빠진 것을 보고 다시 쳤다, 지우고 다시 쳤다, 버려진 것이 없다
   await name('빠진 것을 보고 다시 친다', '한글', 'ㅎ0 … ㅎ900 +ㅎ0~0 ㅏ990 [0~1 ~ㅏ ㄴ1080 ~ㅏ ] [1~1 ~ㄴ ㄱ1170 ~ㄴ ] [2~2 ~ㄱ ㅡ1260 ~그 ㄹ1350 ~글'); await name('지우고 다시 친다', '강', 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㅁ180 ⌫ ㄱ270 +ㄱ0~0 +가0~1 ㅏ360 ㅇ450 [1~1 ~ㅇ');
   await name('평소대로', '하나 ㅋㅋ 갑시', 'ㅎ0 [0~0 ~ㅎ ㅏ90 ~하 ㄴ180 ~한 ㅏ270 ~하 ] [1~1 ~나 _360 ~나_ ] ㅋ450 [3~3 ~ㅋ ㅋ540 ~ㅋ ] [4~4 ~ㅋ _630 ~ㅋ_ ] ㄱ720 [6~6 ~ㄱ ㅏ810 ~가 ㅂ900 ~갑 ㅅ990 ~값 ㅣ1080 ~갑 ] [7~7 ~시');
+  await name('쉬엄쉬엄 친다', '한글', 'ㅎ0 … ㅏ900 [0~0 ~ㅏ … ㄴ1800 ~ㅏ ] [1~1 ~ㄴ ㄱ1890 ~ㄴ ] [2~2 ~ㄱ ㅡ1980 ~그 ㄹ2070 ~글'); await name('앱이 칸을 비운 뒤에 친다', '닭', 'ㄴ0 +ㄴ0~0 ㅔ90 [0~1 ~ㅔ ] ✂ ㄷ180 [0~0 ~ㄷ ㅏ270 ~다 ㄹ360 ~달 ㄱ450 ~닭');
   await ime.detach(); await js(() => app.setPref('global', false)); assert.deepEqual(got, want);
 });
 test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {

@@ -86,10 +86,12 @@ export function installHangul(bridge) {
     const { value: v, selectionStart: s, selectionEnd: t, selectionDirection: dir } = el, far = s ? 0 : v.length; quiet = true;
     try { if (v) { el.setSelectionRange(far, far); el.setSelectionRange(s, t, dir); } else { wiped = el; el.value = ' '; el.select(); document.execCommand('delete'); } } finally { quiet = false; } // 빈 칸은 커서를 옮길 데가 없어 한 글자를 넣었다가 지운다
   });
-  on('focus', e => { cut ||= composing; composing = false; b = null; forget(); if (field(e.target)) { moved(); setTimeout(renew); } }); // 다른 앱에 갔다가 돌아온 때에도 온다. 조합이 끝나지 않은 채였으면 그 칸이 사라진 것이다
+  on('focus', e => { cut ||= composing; composing = false; comp = ''; b = null; forget(); if (field(e.target)) { moved(); setTimeout(renew); } }); // 다른 앱에 갔다가 돌아온 때에도 온다. 조합이 끝나지 않은 채였으면 그 칸이 사라진 것이다
 
   /* 2. 갈라진 첫 글자 모으기 */
   const forget = () => { keys = ''; sure = true; }, made = text => keysOf(whole(text)).join('');
+  /** 보낸 뒤에 채팅 칸을 비우는 것처럼 앱이 그사이 글을 바꾸었으면, 적어 둔 것은 옛 글이므로 잊는다 */
+  const check = () => { if (b && !composing && b.el.value !== b.all) { b = null; forget(); } };
   /** 글 text가 keys의 어디까지인지. 글쇠 수보다 길면 그 사이의 글쇠를 입력기가 버린 것이고, 차례가 맞지 않으면 0이다 */
   const reach = text => { let n = 0; if (sure) for (const k of made(text)) if (!(n = keys.indexOf(k, n) + 1)) break; return n; };
   /** 칸의 글에서 b의 끝자락만 text로 바뀌었으면 이어 적고, 다른 데가 바뀌었으면 잊는다. fresh는 입력기가 앞 글자를 잊고 새로 시작했다는 뜻이다 */
@@ -105,7 +107,7 @@ export function installHangul(bridge) {
     const text = join(b.raw, to - from), { selectionStart: s, selectionEnd: t } = el; if (text === all.slice(from, to)) return;
     el.setRangeText(text, from, to, 'end'); b.to = from + text.length; if (t !== to) el.setSelectionRange(...[s, t].map(i => i < to ? i : i + b.to - to)); b.all = el.value; loose = el; tell(el);
   }, finish = () => { knit(true); b = null; forget(); };
-  on('beforeinput', e => { spot = field(e.target) ? e.target.selectionStart : null; });
+  on('beforeinput', e => { check(); spot = field(e.target) ? e.target.selectionStart : null; });
   on('input', e => {
     if (quiet) return e.stopImmediatePropagation(); const el = e.target, at = spot, was = b; spot = null; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
     if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return; const text = e.inputType === 'insertText' ? e.data : e.inputType === 'deleteContentBackward' ? '' : null;
@@ -114,7 +116,7 @@ export function installHangul(bridge) {
     let to = el.selectionStart; if (el.selectionEnd !== to || (at === to && el.value.startsWith(text, at))) { to += text.length; el.setSelectionRange(to, to); } // 크로미움이 예전 선택이나 예전 커서 자리를 되살렸다
     if (jamo(text)) b = { el, from: to - 1, to, raw: text, all: el.value };
   });
-  on('compositionstart', () => { composing = true; if (b) b.fresh = null; });
+  on('compositionstart', () => { check(); composing = true; if (b) b.fresh = null; });
   on('compositionupdate', e => { comp = e.data; left = false; if (b) b.fresh ??= keysOf(comp).length < 2; }); // 앞 글자를 잊고 새로 시작한 조합은 낱자 하나로 시작한다
   on('compositionend', e => {
     const el = e.target, text = e.data, end = left || /[^ㄱ-ㅣ가-힣]$/.test(text); composing = left = false; comp = ''; if (!text) sure = false; if (!field(el)) return b = null; // end는 낱말이 끝났다는 뜻
@@ -132,8 +134,8 @@ export function installHangul(bridge) {
     const k = e.key, char = k.length === 1, hot = e.metaKey || e.ctrlKey, wait = performance.now() - last; if (char) last += wait;
     if (k === 'Backspace') sure = false; // 지운 뒤에는 글쇠와 글이 맞지 않는다. 다음 낱말부터 다시 믿는다
     else if (e.isComposing || jamo(k)) {
-      if (!char || hot || !field(e.target)) return; if (e.altKey || e.repeat || (wait > 800 && !made((b?.raw || '') + comp).startsWith(keys))) sure = false; // 글자가 빠진 채로 한참 뒤에 쳤으면, 빠진 것을 보고 다시 친 글쇠일 수 있다
-      keys += k;
+      if (!char || hot || !field(e.target)) return; check(); if (e.altKey || e.repeat) sure = false;
+      if (wait < 800 || !keys.endsWith(k) || made((b?.raw || '') + comp).endsWith(k)) keys += k; // 앞서 친 같은 글쇠가 글에 없고 한참 쉬었다 쳤으면, 빠진 것을 보고 다시 친 것이다. 한 번만 적는다
     } else if (/^(Enter|Escape|Tab|Arrow|Home|End|Page)/.test(k) || (char && hot)) tidy(); else if (!['Process', 'Shift', 'CapsLock'].includes(k)) finish();
   });
   on('pointerdown', () => { if (!composing) tidy(); else left = true; }); on('blur', tidy); // 조합하던 중에 글을 바꾸면 조합이 끝났다는 신호가 오지 않는다. 신호가 온 뒤, 칸을 떠날 때 한다

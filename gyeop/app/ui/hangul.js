@@ -12,9 +12,9 @@
 //    조합이 끝날 때, 한글이 아닌 글쇠를 칠 때, 칸을 떠날 때다. 입력기가 아직 붙들고 있는 글자는 건드리지 않는다.
 //    입력기는 제가 쓴 글자 수를 세므로, 하ㄴ(두 글자)을 한(한 글자)으로 줄이면 1번처럼 글쇠를 버린다. 그래서 하 뒤에
 //    받침 자모를 붙여 두 글자로 둔다. 화면에는 한으로 보인다. 칸을 떠나거나 글쇠로 커서를 옮길 때 완성형으로 바꾼다.
-//    이때 골라 둔 글이 있었으면 크로미움이 예전 선택을 되살려, 막 들어온 첫소리가 골라진 채로 남는다. 커서를 그 글자
-//    뒤에 놓아도 입력기는 모른다. 그래서 다음 글쇠가 첫소리를 덮는다("ㅏㄴ글"). 덮인 낱자도 적어 둔 글에는 남아 있다.
-//    ㅎ+ㅏ는 하 한 글자라서 입력기가 세는 글자 수와도 맞는다.
+//    크로미움이 글을 넣은 뒤 예전 선택을 되살리기도 한다. 골라 둔 글이 있었으면 막 들어온 첫소리가 골라진 채로 남고,
+//    빈 칸이었으면 커서가 첫소리 앞에 남는다. 커서를 그 글자 뒤로 옮겨도 입력기는 모른다. 그래서 다음 글쇠가 첫소리를
+//    덮는다("ㅏㄴ글"). 덮인 낱자도 적어 둔 글에는 남아 있다. ㅎ+ㅏ는 하 한 글자라서 입력기가 세는 글자 수와도 맞는다.
 //
 // 3. 조합하던 글자를 두고 다른 칸으로 옮기면, 새 칸의 첫 낱말에서 글쇠 하나가 사라진다: "안녕"이 "안ㅕㅇ"
 //    글쇠로 옮기면 입력기가 조합을 스스로 끝낸다. 마우스나 스크립트로 옮기면 크로미움이 끝내고 입력기에는 버리라고만
@@ -64,7 +64,7 @@ export const moved = () => ask?.();
 export function installHangul(bridge) {
   ask = () => bridge.nudge?.(); const on = (k, f) => addEventListener(k, f, true), jamo = s => /^[ㄱ-ㅎㅏ-ㅣ]$/.test(s || ''), field = el => !!el?.matches?.('input, textarea') && el.selectionStart != null && !el.readOnly;
   const tell = el => el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
-  let composing = false, quiet = false, wiped = null, b = null, loose = null; // b는 조합 없이 들어온 낱자부터 이어서 친 글 { el, from, to, raw, all }: 칸의 from부터 to까지다. raw는 친 차례대로 적은 글, all은 그때 칸에 있던 글 전부. loose는 받침 자모로 붙여 둔 글자가 있는 칸
+  let composing = false, quiet = false, wiped = null, b = null, loose = null, spot = null; // b는 조합 없이 들어온 낱자부터 이어서 친 글 { el, from, to, raw, all }: 칸의 from부터 to까지다. raw는 친 차례대로 적은 글, all은 그때 칸에 있던 글 전부. loose는 받침 자모로 붙여 둔 글자가 있는 칸, spot은 글이 막 들어갈 자리
 
   /* 3. 잘린 조합 뒤에 입력기를 새로 시작시키기. 초점 신호를 먼저 가려야 하므로 맨 앞에 둔다 */
   let live = false, cut = false, held = false, away = null, clock, typed = 0; // away는 초점을 빌려준 동안 글을 쓰던 칸
@@ -97,12 +97,13 @@ export function installHangul(bridge) {
     if (!b) return; const { el, from, to, raw, all } = b, now = join(raw, to - from), { selectionStart: s, selectionEnd: t } = el; if (el.value !== all || now === all.slice(from, to)) return;
     el.setRangeText(now, from, to, 'end'); if (t !== to) el.setSelectionRange(s, t); b.to = from + now.length; b.all = el.value; loose = el; tell(el);
   };
+  on('beforeinput', e => { spot = field(e.target) ? e.target.selectionStart : null; });
   on('input', e => {
-    if (quiet) return e.stopImmediatePropagation(); const el = e.target; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
+    if (quiet) return e.stopImmediatePropagation(); const el = e.target, at = spot; spot = null; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
     if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return; const text = e.inputType === 'insertText' ? e.data : e.inputType === 'deleteContentBackward' ? '' : null;
     if (text != null && grow(el, text)) { if (el.selectionStart !== b.to || el.selectionEnd !== b.to) el.setSelectionRange(b.to, b.to); return; }
-    b = null; if (!text) return; if (el.selectionStart !== el.selectionEnd) { const p = el.selectionStart + text.length; el.setSelectionRange(p, p); } // 크로미움이 되살린 예전 선택
-    const to = el.selectionStart; if (jamo(text)) b = { el, from: to - 1, to, raw: text, all: el.value };
+    b = null; if (!text) return; let to = el.selectionStart; const one = jamo(text), stuck = el.selectionEnd !== to || (one && at === to && el.value[at] === text); // 크로미움이 예전 선택이나 예전 커서 자리를 되살렸다
+    if (stuck) { to += text.length; el.setSelectionRange(to, to); } if (one) b = { el, from: to - 1, to, raw: text, all: el.value };
   });
   on('compositionstart', () => { composing = true; if (b) b.fresh = null; });
   on('compositionupdate', e => { if (!b) return; b.left = false; b.fresh ??= keysOf(e.data).length < 2; }); // 앞 글자를 잊고 새로 시작한 조합은 낱자 하나로 시작한다

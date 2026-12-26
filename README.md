@@ -72,3 +72,7 @@ bash garak/install.sh
 ## 라이선스
 
 MIT License
+
+## Mac 모니터
+
+`mac-monitor/` 폴더에 CPU 코어별 부하, GPU, NPU, 메모리, 배터리 소모를 1초마다 보여 주는 프로그램이 있습니다. 실행 방법과 숫자 읽는 법은 [mac-monitor/README.md](mac-monitor/README.md)에 있습니다.

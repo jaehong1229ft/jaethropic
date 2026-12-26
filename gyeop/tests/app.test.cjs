@@ -69,7 +69,7 @@ const play = async (ime, log) => {
 test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => {
   // 누른 신호는 왔는데 글이 오지 않은 글쇠가 버려진 글쇠다(hangul.js 2번). 앞의 셋은 실제 맥(27, 26, 27)에서 틀렸던 차례 그대로다
   await D.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => false); });
-  const ime = await D.page.context().newCDPSession(D.page), nm = D.page.locator('.lr .nm').first(), got = {}, want = {}, name = async (n, right, log) => { await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await enter(ime, log); got[n] = (await layers()).at(-1).name; want[n] = right; }, canvas = async (n, right, y, log) => { await click(80, y); await wait(60); await play(ime, log); await js(() => gyeop.finish(true)); got[n] = (await layers()).at(-1).text; want[n] = right; };
+  const ime = await D.page.context().newCDPSession(D.page), nm = D.page.locator('.lr .nm').first(), got = {}, want = {}, name = async (n, right, log) => { await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await enter(ime, log); got[n] = (await layers()).at(-1).name; want[n] = right; }, canvas = async (n, right, y, log, x = 80) => { await click(x, y); await wait(60); await play(ime, log); await js(() => gyeop.finish(true)); got[n] = (await layers()).at(-1).text; want[n] = right; };
   await run('file.new', { w: 900, h: 600 }); await js(() => gyeop.setTool('move'));
   await name('받침 하나', '닭과 값', '+ㄷ0~2 ㄷ0 ㅏ38 [0~1 ~ㅏ ㄹ138 ~ㅏ ] [1~1 ~ㄹ ㄱ298 ~ㄹ ] ㄱ437 [2~2 ~ㄱ ㅗ768 ~고 ㅏ939 ~과 _1356 ~과_ ] ㄱ1618 [4~4 ~ㄱ ㅏ1891 ~가 ㅂ2198 ~갑 ㅅ2459 ~값');
   await name('첫소리와 마지막 글쇠', '한글', '+ㅎ0~2 ㅎ0 ㅏ91 [0~1 ~ㅏ ㄴ449 ~ㅏ ] [1~1 ~ㄴ ㄱ783 ~ㄴ ] ㅡ896 [2~2 ~ㅡ ㄹ1203 ~ㅡ ]'); await key('t');
@@ -77,6 +77,7 @@ test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => 
   // 채우면 안 되는 때: 빠진 것을 보고 다시 쳤다, 지우고 다시 쳤다, 버려진 것이 없다
   await canvas('빠진 것을 보고 다시 친다', '한글', 270, 'ㅎ0 … ㅎ900 +ㅎ0~0 ㅏ990 [0~1 ~ㅏ ㄴ1080 ~ㅏ ] [1~1 ~ㄴ ㄱ1170 ~ㄴ ] [2~2 ~ㄱ ㅡ1260 ~그 ㄹ1350 ~글'); await canvas('지우고 다시 친다', '강', 360, 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㅁ180 ⌫ ㄱ270 +ㄱ0~0 +가0~1 ㅏ360 ㅇ450 [1~1 ~ㅇ');
   await canvas('평소대로', '하나 ㅋㅋ 갑시', 450, 'ㅎ0 [0~0 ~ㅎ ㅏ90 ~하 ㄴ180 ~한 ㅏ270 ~하 ] [1~1 ~나 _360 ~나_ ] ㅋ450 [3~3 ~ㅋ ㅋ540 ~ㅋ ] [4~4 ~ㅋ _630 ~ㅋ_ ] ㄱ720 [6~6 ~ㄱ ㅏ810 ~가 ㅂ900 ~갑 ㅅ990 ~값 ㅣ1080 ~갑 ] [7~7 ~시');
+  await canvas('빠진 것을 다시 치는데 글이 글쇠보다 먼저 온다', '한글', 90, 'ㅎ0 … +ㅎ0~0 ㅎ900 ㅏ990 [0~1 ~ㅏ ㄴ1080 ~ㅏ ] [1~1 ~ㄴ ㄱ1170 ~ㄴ ] [2~2 ~ㄱ ㅡ1260 ~그 ㄹ1350 ~글', 560); await canvas('이어지는 같은 글자 가운데 빠진 것을 다시 친다', '안녕', 180, 'ㅇ0 +ㅇ0~0 ㅏ90 [0~1 ~ㅏ ㄴ180 ~ㅏ ] [1~1 ~ㄴ ㄴ270 … ㄴ1170 ~ㄴ ] [2~2 ~ㄴ ㅕ1260 ~녀 ㅇ1350 ~녕', 560);
   await canvas('쉬엄쉬엄 친다', '한글', 480, 'ㅎ0 … ㅏ900 [0~0 ~ㅏ … ㄴ1800 ~ㅏ ] [1~1 ~ㄴ ㄱ1890 ~ㄴ ] [2~2 ~ㄱ ㅡ1980 ~그 ㄹ2070 ~글'); await canvas('앱이 칸을 비운 뒤에 친다', '닭', 540, 'ㄴ0 +ㄴ0~0 ㅔ90 [0~1 ~ㅔ ] ✂ ㄷ180 [0~0 ~ㄷ ㅏ270 ~다 ㄹ360 ~달 ㄱ450 ~닭');
   await ime.detach(); assert.deepEqual(got, want); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });

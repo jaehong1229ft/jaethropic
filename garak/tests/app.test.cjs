@@ -90,12 +90,12 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   assert.deepEqual(typing, ['3', '6', '3', '2', '4', '7+', '8+', '5', '5', '3', '4', '3', '5', '5', '7+', '6'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(pal, [4, true], '명령 찾기');
   assert.deepEqual(got, { '구간 이름: 다음 글쇠가 첫소리를 덮는다': '한글', '구간 이름: 받침이 둘': '닭과 값', '구간 이름: 첫 글자만 조합 없이': '한글', '구간 이름: 보통 때': '한글', '트랙 이름': '한글', '트랙 이름: 받침이 둘': '닭과 값', '트랙 이름: 한 글자를 치고 바깥을 누른다': '별', '느린 맥: 중간에 조합으로 갈아탄다': '닭과 값', '느린 맥: 낱말이 끝날 때까지 조합하지 않는다': '밝기', '느린 맥: 빈칸을 친다': '한 글', '느린 맥: 다음 낱자가 첫소리를 덮는다': '한글', '느린 맥: 지우고 다시 친다': '한글', '빈 칸에서 커서가 첫소리 앞에 남는다': '한글', '빈 칸에서 커서가 숫자 앞에 남는다': '2026년', '글 앞에 쓰는데 커서가 첫소리 앞에 남는다': '한ㅎ 뒤', '채팅: 다른 AI에 다녀온다': '닭과 값', '채팅: 첫 글자를 조합하다가 앞에 이어 쓴다': '안별', '조각 이름 대화상자': '닭과 값' });
 });
-/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기, ✂는 앱이 스스로 칸을 비우기. 돌려주는 것은 아직 조합하는 글이다. 맥에서 엔터를 치면 입력기가 이것부터 끝낸다 */
+/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기, ✂는 앱이 스스로 칸을 비우기, "2026은 숫자를 그대로 치기. 돌려주는 것은 아직 조합하는 글이다. 맥에서 엔터를 치면 입력기가 이것부터 끝낸다 */
 const play = async (ime, log) => {
   let text = '', over, first = true; for (const x of log.split(' ')) {
     const [, put, a, b] = /^[+[](\D*)(\d+)~(\d+)$/.exec(x) || [], say = s => s.replaceAll('_', ' ');
     if (x[0] === '+') { if (!first) await js(at => document.activeElement.setSelectionRange(...at), [+a, +b]); await ime.send('Input.insertText', { text: say(put) }); first = false; } // 처음에는 칸이 열릴 때 골라진 그대로 덮는다
-    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await ime.send('Input.insertText', { text }); text = ''; } else if (x === '…') await wait(900); else if (x === '✂') await js(() => { document.activeElement.value = ''; });
+    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await ime.send('Input.insertText', { text }); text = ''; } else if (x === '…') await wait(900); else if (x === '✂') await js(() => { document.activeElement.value = ''; }); else if (x[0] === '"') await ime.send('Input.insertText', { text: x.slice(1) });
     else if (x[0] === '~') { text = say(x.slice(1)); await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }); over = null; }
     else if (x[0] === '⌫') await key('Backspace'); else await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: say(x[0]), windowsVirtualKeyCode: 229 });
   }
@@ -115,6 +115,8 @@ test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => 
   await name('평소대로', '하나 ㅋㅋ 갑시', 'ㅎ0 [0~0 ~ㅎ ㅏ90 ~하 ㄴ180 ~한 ㅏ270 ~하 ] [1~1 ~나 _360 ~나_ ] ㅋ450 [3~3 ~ㅋ ㅋ540 ~ㅋ ] [4~4 ~ㅋ _630 ~ㅋ_ ] ㄱ720 [6~6 ~ㄱ ㅏ810 ~가 ㅂ900 ~갑 ㅅ990 ~값 ㅣ1080 ~갑 ] [7~7 ~시');
   await name('빠진 것을 다시 치는데 글이 글쇠보다 먼저 온다', '한글', 'ㅎ0 … +ㅎ0~0 ㅎ900 ㅏ990 [0~1 ~ㅏ ㄴ1080 ~ㅏ ] [1~1 ~ㄴ ㄱ1170 ~ㄴ ] [2~2 ~ㄱ ㅡ1260 ~그 ㄹ1350 ~글'); await name('이어지는 같은 글자 가운데 빠진 것을 다시 친다', '안녕', 'ㅇ0 +ㅇ0~0 ㅏ90 [0~1 ~ㅏ ㄴ180 ~ㅏ ] [1~1 ~ㄴ ㄴ270 … ㄴ1170 ~ㄴ ] [2~2 ~ㄴ ㅕ1260 ~녀 ㅇ1350 ~녕');
   await name('쉬엄쉬엄 친다', '한글', 'ㅎ0 … ㅏ900 [0~0 ~ㅏ … ㄴ1800 ~ㅏ ] [1~1 ~ㄴ ㄱ1890 ~ㄴ ] [2~2 ~ㄱ ㅡ1980 ~그 ㄹ2070 ~글'); await name('앱이 칸을 비운 뒤에 친다', '닭', 'ㄴ0 +ㄴ0~0 ㅔ90 [0~1 ~ㅔ ] ✂ ㄷ180 [0~0 ~ㄷ ㅏ270 ~다 ㄹ360 ~달 ㄱ450 ~닭');
+  // 화면이 아주 바쁘면 입력기가 커서 자리를 늦게 알고 앞 글자를 덮는다. 첫 줄은 화면을 40배 느리게 만든 macOS 26에서 겹이 "202녀ㅕㄴ"으로 틀렸던 차례다. 마지막 줄은 앞 글을 잃은 뒤이므로, 늦게 온 글쇠를 버려진 글쇠로 보고 또 넣으면 안 된다
+  await pop('자리를 잘못 알고 숫자를 덮는다', '2026년', '"2026 ㄴ0 +ㄴ4~4 +녀3~4 ㅕ468 ㄴ543 [4~5 ~ㄴ'); await name('자리를 잘못 알고 숫자를 덮는데 조합으로 갈아탄다', '3나라', '"3 ㄴ0 +ㄴ1~1 ㅏ90 [0~1 ~ㅏ ㄹ180 ~ㅏ ] [2~2 ~ㄹ ㅏ270 ~라'); await name('자리를 잘못 알고 앞 글자를 덮는다', '가나다', 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㄴ180 +ㄴ1~1 +나0~1 ㅏ270 ㄷ360 [2~2 ~ㄷ ㅏ450 ~다'); await name('앱이 칸을 비운 뒤에 늦은 글자가 온다', '녀ㄴ', 'ㄴ0 +ㄴ0~0 ✂ +녀0~0 ㅕ90 ㄴ180 [1~1 ~ㄴ');
   await ime.detach(); await js(() => app.setPref('global', false)); assert.deepEqual(got, want);
 });
 test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {

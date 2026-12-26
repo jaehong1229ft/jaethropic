@@ -73,7 +73,7 @@ test('진짜 키보드로 건반을 친다', async () => {
 });
 
 /** 두벌식으로 친 글쇠 번호. +나 -를 붙이면 누르기만, 떼기만 한다 */
-const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 밝기: '12 40 3 15 15 37', 별: '12 32 3', 가나다: '15 40 1 40 14 40', '2026년': '19 29 19 22 1 32 1', 빨강: '56+ 12 56- 40 3 15 40 2' };
+const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 밝기: '12 40 3 15 15 37', 별: '12 32 3', 가나다: '15 40 1 40 14 40', '2026년': '19 29 19 22 1 32 1', '3월': '20 2 45 38 3', '7나라': '26 1 40 3 40', 빨강: '56+ 12 56- 40 3 15 40 2' };
 const taps = s => (HAN[s] || s).split(' ').flatMap(k => /[+-]$/.test(k) ? k : [k + '+', k + '-']).join(' '), type = async s => { help('keys', taps(s)); await sleep(350); }, ENTER = '36', ESC = '53';
 const korean = async t => { let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); t.skip('한글 입력기를 켜지 못함'); return false; } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) { t.skip('한글 입력기를 고르지 못함'); return false; } t.after(() => help('input', 'com.apple.keylayout.ABC')); return true; }; // 한글로 남겨 두면 다음 시험의 ⌘C가 ⌥⌘C가 된다
 
@@ -120,9 +120,10 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t =
 });
 
 // 느린 맥에서는 입력기가 조합으로 넘어가는 때가 달라진다(hangul.js 2번). 여러 방법으로 느리게 만들고 쳐 본다. GARAK_FIRST로 횟수를 늘리면 드문 차례도 모을 수 있다. 모은 차례는 기록에 남는다
-const HARD = [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = ['트랙 이름', '구간 이름', '채팅', '조각 이름 대화상자'], WORD = ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.GARAK_FIRST || 3);
+// GARAK_PICK으로 방법(hard), 칸(spot), 낱말(word)을 골라 한 가지만 많이 칠 수도 있다. 세 목록의 길이가 서로소이면 짝이 모두 나온다
+const PICK = JSON.parse(process.env.GARAK_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = PICK.spot || ['트랙 이름', '구간 이름', '채팅', '조각 이름 대화상자'], WORD = PICK.word || ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.GARAK_FIRST || 3);
 for (let n = 0; n < FIRST; n += 6) test(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, { timeout: 280000 }, async t => {
-  if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % 4], word = WORD[i % 5], hard = HARD[i % 9], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
+  if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % SPOT.length], word = WORD[i % WORD.length], hard = HARD[i % HARD.length], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
   fact(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, bad.length ? bad : '모두 맞음'); told(); await front(); assert.deepEqual(bad, []);
 });
 

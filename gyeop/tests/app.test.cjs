@@ -140,6 +140,8 @@ test('맥 메뉴 막대와 앱 이름', { skip: !MAC }, async () => {
   const m = await D.app.evaluate(({ Menu, app }) => ({ name: app.name, top: Menu.getApplicationMenu().items.map(i => i.label), file: Menu.getApplicationMenu().items[1].submenu.items.map(i => `${i.label} ${i.accelerator || ''}`) })); assert.equal(m.name, '겹'); assert.ok(m.top.includes('파일') && m.top.includes('레이어') && m.top.includes('윈도우'), m.top.join()); assert.ok(m.file.some(x => x.startsWith('저장') && x.includes('CmdOrCtrl+S')), m.file.join());
 });
 test('갑자기 꺼져도 자동 저장에서 되살린다', async () => {
-  await run('layer.text', { text: '되살릴 글', x: 60, y: 90, size: 52, color: '#ffffff' }); await js(() => gyeop.autosaveNow()); await wait(300); await D.quit(); await new Promise(r => setTimeout(r, 900)); await D.launch(DATA); await shot('recover'); await D.page.locator('.recsec .btn', { hasText: '되살리기' }).first().click(); await D.until(() => gyeop.doc); await wait(300); assert.ok((await layers()).some(l => l.text === '되살릴 글'));
+  await run('layer.text', { text: '되살릴 글', x: 60, y: 90, size: 52, color: '#ffffff' });
+  // 45초마다 도는 자동 저장과 겹치면 autosaveNow()는 하는 일 없이 돌아온다. 저장된 것을 보고, 글을 쓰기 전에 시작한 저장이었을 수 있으므로 한 번 더 부른다
+  const t = await js(() => Date.now()), save = () => js(async t => { await gyeop.autosaveNow(); return (await gyeop.bridge.autosave.list()).some(x => x.t >= t); }, t); for (let i = 0; i < 100 && !await save(); i++) await wait(100); await save(); await D.quit(); await new Promise(r => setTimeout(r, 900)); await D.launch(DATA); await shot('recover'); await D.page.locator('.recsec .btn', { hasText: '되살리기' }).first().click(); await D.until(() => gyeop.doc); await wait(300); assert.ok((await layers()).some(l => l.text === '되살릴 글'));
 });
 test('쓰는 동안 오류가 없었다', () => { assert.deepEqual(D.errors, []); });

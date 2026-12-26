@@ -56,7 +56,7 @@ jobs:
         timeout-minutes: 12
         run: |
           cd gyeop && set -o pipefail
-          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          node --test --test-concurrency=1 --test-reporter=spec tests/chat.test.cjs tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결 시험
         if: ${{ !cancelled() }}
         timeout-minutes: 5

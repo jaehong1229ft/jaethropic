@@ -134,7 +134,7 @@ test('끝내기를 취소하면 계속 쓰고, 창을 닫아도 메뉴가 듣는
 });
 
 test('API 키가 껐다 켜도 남는다', async () => {
-  await js(() => gy.ai.ask('setKey', 'claude', 'sk-ant-test-0123456789')); const f = path.join(DATA, 'ai', 'keys.json'), raw = fs.readFileSync(f, 'utf8'); assert.ok(!raw.includes('sk-ant') && !raw.includes('6789'), '키가 그대로 적혀 있다'); assert.equal(fs.statSync(f).mode & 0o77, 0); await D.quit(); await sleep(1200); await D.launch(DATA); const s = await js(() => gy.ai.ask('status', 'claude')); fact('다시 켠 뒤 키', s.key); assert.equal(s.key, '…6789');
+  await js(() => gy.ai.ask('setKey', 'claude', 'sk-ant-test-0123456789')); const f = path.join(DATA, 'ai', 'keys.json'), raw = fs.readFileSync(f, 'utf8'); assert.ok(!raw.includes('sk-ant') && !raw.includes('6789'), '키가 그대로 적혀 있다'); assert.equal(fs.statSync(f).mode & 0o77, 0); await D.quit(); await sleep(1200); await D.launch(DATA); const key = () => js(async () => (await gy.ai.ask('status', 'claude')).key); assert.equal(await key(), '저장됨', '상태만 볼 때는 키를 풀지 않는다'); await js(() => gy.ai.ask('models', 'claude', 'api')); fact('다시 켠 뒤 키', await key()); assert.equal(await key(), '…6789');
 });
 
 test('파인더에서 복사한 파일을 붙인다', async () => {

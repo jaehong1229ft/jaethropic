@@ -35,7 +35,7 @@ electron --no-sandbox tests/run-engine.cjs
 ```
 
 ```bash
-GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tests/app.test.cjs tests/ai.test.cjs tests/undo.test.mjs
+GYEOP_ELECTRON=<electron 실행 파일> NODE_PATH=$(npm root -g) node --test tests/app.test.cjs tests/chat.test.cjs tests/ai.test.cjs tests/undo.test.mjs
 ```
 
 - `tests/mac.test.cjs`는 맥에서만 돈다. 진짜 키보드 신호, 클립보드, 한글 입력기를 쓴다.
@@ -74,6 +74,8 @@ git archive --prefix=gyeop/ -o gyeop.zip HEAD:gyeop
 - `h()`의 `mount`는 요소가 화면에 붙기 전에 불린다. 초점은 `setTimeout`으로 옮긴다.
 - 눌린 상태가 있는 단추(`aria-pressed`)는 맥의 화면 읽기 기능에 체크 상자로 보인다.
 - API 키 저장 폴더는 첫 실행 때 없을 수 있다.
+- 새 판은 서명이 달라 맥이 처음 보는 앱으로 여긴다. 저장한 API 키를 풀 때 키체인 암호를 묻고, 답할 때까지 앱이 멈춘다. 그래서 상태를 볼 때는 키를 풀지 않는다(`Keys.hint`).
+- 채팅을 처음 열 때는 연결을 확인하는 동안 글 칸이 잠겨 있다. 확인이 끝나면 다시 그린 뒤에 커서를 넣는다. 그사이 연 대화상자나 쓰던 글 칸에서 커서를 뺏지 않는다.
 - `claude`와 `codex`에는 요금제가 아니라 쓴 만큼 내는 API 계정으로도 로그인할 수 있다. `status()`의 `billed`가 그 표시다. `plan`도 `billed`도 없으면 모르는 것이므로 화면에 요금제라고 쓰지 않는다.
 - Claude Code 설치 프로그램은 PATH를 바꾸지 않는다. 막 설치한 맥에서 `claude`만 적으면 "command not found"가 난다. 화면에 적는 명령에는 `find.js`의 `spell()`이 만든 전체 자리를 쓴다.
 - `install.sh`는 macOS에 처음부터 있는 명령만 쓴다. 개발자 도구(Xcode)가 없는 맥에서도 설치되어야 한다.

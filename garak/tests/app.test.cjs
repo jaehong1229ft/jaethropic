@@ -90,6 +90,31 @@ test('맥 입력기가 첫 글자를 따로 넣어도 한글이 모인다', asyn
   assert.deepEqual(typing, ['3', '6', '3', '2', '4', '7+', '8+', '5', '5', '3', '4', '3', '5', '5', '7+', '6'], '치는 동안에는 입력기가 센 글자 수 그대로다'); assert.deepEqual(pal, [4, true], '명령 찾기');
   assert.deepEqual(got, { '구간 이름: 다음 글쇠가 첫소리를 덮는다': '한글', '구간 이름: 받침이 둘': '닭과 값', '구간 이름: 첫 글자만 조합 없이': '한글', '구간 이름: 보통 때': '한글', '트랙 이름': '한글', '트랙 이름: 받침이 둘': '닭과 값', '트랙 이름: 한 글자를 치고 바깥을 누른다': '별', '느린 맥: 중간에 조합으로 갈아탄다': '닭과 값', '느린 맥: 낱말이 끝날 때까지 조합하지 않는다': '밝기', '느린 맥: 빈칸을 친다': '한 글', '느린 맥: 다음 낱자가 첫소리를 덮는다': '한글', '느린 맥: 지우고 다시 친다': '한글', '빈 칸에서 커서가 첫소리 앞에 남는다': '한글', '빈 칸에서 커서가 숫자 앞에 남는다': '2026년', '글 앞에 쓰는데 커서가 첫소리 앞에 남는다': '한ㅎ 뒤', '채팅: 다른 AI에 다녀온다': '닭과 값', '채팅: 첫 글자를 조합하다가 앞에 이어 쓴다': '안별', '조각 이름 대화상자': '닭과 값' });
 });
+/** 맥 시험이 기록에 남긴 차례(mac.test.cjs의 brief)를 그대로 되풀이한다. ㄱ298은 누른 글쇠, +ㄷ0~2는 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㄱ은 조합하는 글, ]는 조합 끝, _는 빈칸, ⌫은 지우기, …는 한참 쉬기. 돌려주는 것은 아직 조합하는 글이다. 맥에서 엔터를 치면 입력기가 이것부터 끝낸다 */
+const play = async (ime, log) => {
+  let text = '', over, first = true; for (const x of log.split(' ')) {
+    const [, put, a, b] = /^[+[](\D*)(\d+)~(\d+)$/.exec(x) || [], say = s => s.replaceAll('_', ' ');
+    if (x[0] === '+') { if (!first) await js(at => document.activeElement.setSelectionRange(...at), [+a, +b]); await ime.send('Input.insertText', { text: say(put) }); first = false; } // 처음에는 칸이 열릴 때 골라진 그대로 덮는다
+    else if (x[0] === '[') over = a === b ? null : [+a, +b]; else if (x === ']') { await ime.send('Input.insertText', { text }); text = ''; } else if (x === '…') await wait(900);
+    else if (x[0] === '~') { text = say(x.slice(1)); await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, ...(over && { replacementStart: over[0], replacementEnd: over[1] }) }); over = null; }
+    else if (x[0] === '⌫') await key('Backspace'); else await ime.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: say(x[0]), windowsVirtualKeyCode: 229 });
+  }
+  return text;
+}, enter = async (ime, log) => { const text = await play(ime, log); if (text) await ime.send('Input.insertText', { text }); await key('Enter'); };
+test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => {
+  // 누른 신호는 왔는데 글이 오지 않은 글쇠가 버려진 글쇠다(hangul.js 2번). 앞의 셋은 겹을 실제 맥(27, 26, 27)에서 시험하다가 틀렸던 차례 그대로다
+  await D.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => false); });
+  const p = D.page, ime = await p.context().newCDPSession(p), nm = p.locator('.th .nm').first(), got = {}, want = {}; await fresh(); await run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await run('song.marker', { at: 0, name: '옛 이름' }); await js(() => app.setPref('global', true)); await wait(300); const R = await p.locator('.rul').boundingBox();
+  // 구간 이름 칸은 옛 이름이 골라진 채로, 트랙 이름 칸은 빈 채로 열린다
+  const pop = async (n, right, log) => { await p.mouse.dblclick(R.x + 20, R.y + 34 + 10); await p.locator('.gpop input').waitFor(); await wait(60); await enter(ime, log); got[n] = await js(() => app.P.markers[0].name); want[n] = right; }, name = async (n, right, log) => { await nm.dblclick(); await p.locator('.inl').waitFor(); await wait(60); await enter(ime, log); got[n] = (await names())[0]; want[n] = right; };
+  await pop('받침 하나', '닭과 값', '+ㄷ0~2 ㄷ0 ㅏ38 [0~1 ~ㅏ ㄹ138 ~ㅏ ] [1~1 ~ㄹ ㄱ298 ~ㄹ ] ㄱ437 [2~2 ~ㄱ ㅗ768 ~고 ㅏ939 ~과 _1356 ~과_ ] ㄱ1618 [4~4 ~ㄱ ㅏ1891 ~가 ㅂ2198 ~갑 ㅅ2459 ~값');
+  await pop('첫소리와 마지막 글쇠', '한글', '+ㅎ0~2 ㅎ0 ㅏ91 [0~1 ~ㅏ ㄴ449 ~ㅏ ] [1~1 ~ㄴ ㄱ783 ~ㄴ ] ㅡ896 [2~2 ~ㅡ ㄹ1203 ~ㅡ ]');
+  await name('맨 처음 글쇠', '한글', 'ㅎ0 ㅏ45 +ㅏ0~0 +ㅏ0~1 ㄴ224 +ㄴ1~1 +ㄴ1~2 ㄱ324 +ㄱ2~2 +그2~3 ㅡ512 ㄹ696 [3~3 ~ㄹ'); await name('맨 처음 글쇠, 바로 조합으로 갈아탄다', '한글', 'ㅎ0 ㅏ90 [0~0 ~ㅏ ㄴ180 ~ㅏ ] [1~1 ~ㄴ ㄱ270 ~ㄴ ] [2~2 ~ㄱ ㅡ360 ~그 ㄹ450 ~글');
+  // 채우면 안 되는 때: 빠진 것을 보고 다시 쳤다, 지우고 다시 쳤다, 버려진 것이 없다
+  await name('빠진 것을 보고 다시 친다', '한글', 'ㅎ0 … ㅎ900 +ㅎ0~0 ㅏ990 [0~1 ~ㅏ ㄴ1080 ~ㅏ ] [1~1 ~ㄴ ㄱ1170 ~ㄴ ] [2~2 ~ㄱ ㅡ1260 ~그 ㄹ1350 ~글'); await name('지우고 다시 친다', '강', 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㅁ180 ⌫ ㄱ270 +ㄱ0~0 +가0~1 ㅏ360 ㅇ450 [1~1 ~ㅇ');
+  await name('평소대로', '하나 ㅋㅋ 갑시', 'ㅎ0 [0~0 ~ㅎ ㅏ90 ~하 ㄴ180 ~한 ㅏ270 ~하 ] [1~1 ~나 _360 ~나_ ] ㅋ450 [3~3 ~ㅋ ㅋ540 ~ㅋ ] [4~4 ~ㅋ _630 ~ㅋ_ ] ㄱ720 [6~6 ~ㄱ ㅏ810 ~가 ㅂ900 ~갑 ㅅ990 ~값 ㅣ1080 ~갑 ] [7~7 ~시');
+  await ime.detach(); await js(() => app.setPref('global', false)); assert.deepEqual(got, want);
+});
 test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {
   // 맥에서만 필요한 일이라, 본체에 부탁하는 때와 부탁하면 안 되는 때만 본다(hangul.js 3번)
   await D.keys(); await fresh(); await run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await js(() => app.setPref('global', true)); await wait(300);

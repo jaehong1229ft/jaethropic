@@ -29,7 +29,7 @@ const photo = (name, type, turn, p3) => { const f = path.join(TMP, name), c = he
 const where = async ([x, y], T = D) => {
   const b = await T.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, x);
   await sleep(250); return [b.x + x, b.y + y];
-}, real = async (at, T = D) => { const over = help('mouse', ...await where(at, T)); await sleep(250); return over; }, middle = sel => js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), press = async sel => real(await middle(sel));
+}, real = async (at, T = D, times = 1) => { const over = help('mouse', ...await where(at, T), times); await sleep(250); return over; }, middle = sel => js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), press = async sel => real(await middle(sel));
 /** 메뉴 막대에서 고른다 */
 const choose = async (bar, item) => { const pid = await D.app.evaluate(() => process.pid); osa(`tell application "System Events" to tell (first process whose unix id is ${pid})`, `click menu item "${item}" of menu 1 of menu bar item "${bar}" of menu bar 1`, 'end tell'); await sleep(400); };
 
@@ -143,7 +143,7 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t =
 
 // 느린 맥에서는 입력기가 조합으로 넘어가는 때가 달라진다(hangul.js 2번). 여러 방법으로 느리게 만들고 쳐 본다. GYEOP_FIRST로 횟수를 늘리면 드문 차례도 모을 수 있다. 모은 차례는 기록에 남는다
 // GYEOP_PICK으로 방법(hard), 칸(spot), 낱말(word)을 골라 한 가지만 많이 칠 수도 있다. 세 목록의 길이가 서로소이면 짝이 모두 나온다
-const PICK = JSON.parse(process.env.GYEOP_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = PICK.spot || ['캔버스의 빈 자리', '이름', '채팅', '캔버스의 고른 글'], WORD = PICK.word || ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.GYEOP_FIRST || 3);
+const PICK = JSON.parse(process.env.GYEOP_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = PICK.spot || ['캔버스의 빈 자리', '이름', '채팅', '캔버스의 고른 글'], WORD = PICK.word || ['닭과 값', '안녕하세요 한글을 적습니다', '가나다', '한글', '2026년', '빨강', '3월'], FIRST = Number(process.env.GYEOP_FIRST || 3);
 for (let n = 0; n < FIRST; n += 6) test(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, { timeout: 280000 }, async t => {
   if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % SPOT.length], word = WORD[i % WORD.length], hard = HARD[i % HARD.length], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
   fact(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, bad.length ? bad : '모두 맞음'); told(); await front(); assert.deepEqual(bad, []);
@@ -157,7 +157,7 @@ test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeo
   const go = {
     '단추(처음 열 때)': [first, () => press(CL)], 단추: [none, () => press(CL)], '열린 칸': [open, () => press(BOX)], '같은 글의 맨 앞': [none, () => spot(61, 90), ['안녕닭과 값'], ''], '새 글': [none, async () => { await spot(400, 500); await spot(60, 350); }, ['닭과 값', '안녕'], ''],
     '레이어 이름': [none, () => D.page.locator('.lr .nm').first().dblclick()], '메뉴 막대로 글쓰기를 끝내고 새 글': [none, async () => { await choose('레이어', '새 레이어'); await spot(60, 350); }, ['닭과 값', '안녕'], ''], '단축키(처음 열 때)': [first, () => help('keys', '55+ 58+ 18+ 18- 58- 55-')],
-    '모두 고르고(⌘A) 새로 쓴다': [none, () => help('keys', '55+ 0+ 0- 55-'), ['안녕'], ''],
+    '모두 고르고(⌘A) 새로 쓴다': [none, () => help('keys', '55+ 0+ 0- 55-'), ['안녕'], ''], '낱말을 두 번 눌러 고르고 새로 쓴다': [none, async () => real(await D.at(80, 80), D, 2), ['안녕 값'], ''],
     '다른 앱에 다녀옴': [none, async () => { await press(CL); execFileSync('/usr/bin/open', ['-a', 'Finder']); await sleep(900); await front(); }],
   };
   for (const k in go) {

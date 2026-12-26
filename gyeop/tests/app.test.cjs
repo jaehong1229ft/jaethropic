@@ -66,7 +66,7 @@ const play = async (ime, log) => {
   }
   return text;
 }, enter = async (ime, log) => { const text = await play(ime, log); if (text) await ime.send('Input.insertText', { text }); await key('Enter'); };
-test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => {
+test('입력기가 글쇠를 버려도 글이 온전하다', async () => {
   // 누른 신호는 왔는데 글이 오지 않은 글쇠가 버려진 글쇠다(hangul.js 2번). 앞의 셋은 실제 맥(27, 26, 27)에서 틀렸던 차례 그대로다
   await D.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ime-renew'); ipcMain.handle('ime-renew', () => false); });
   const ime = await D.page.context().newCDPSession(D.page), nm = D.page.locator('.lr .nm').first(), got = {}, want = {}, name = async (n, right, log) => { await nm.dblclick(); await D.page.locator('input.rename').waitFor(); await wait(60); await enter(ime, log); got[n] = (await layers()).at(-1).name; want[n] = right; }, canvas = async (n, right, y, log, x = 80) => { await click(x, y); await wait(60); await play(ime, log); await js(() => gyeop.finish(true)); got[n] = (await layers()).at(-1).text; want[n] = right; };
@@ -81,6 +81,9 @@ test('입력기가 글쇠를 버려도 첫 낱말은 온전하다', async () => 
   await canvas('쉬엄쉬엄 친다', '한글', 480, 'ㅎ0 … ㅏ900 [0~0 ~ㅏ … ㄴ1800 ~ㅏ ] [1~1 ~ㄴ ㄱ1890 ~ㄴ ] [2~2 ~ㄱ ㅡ1980 ~그 ㄹ2070 ~글'); await canvas('앱이 칸을 비운 뒤에 친다', '닭', 540, 'ㄴ0 +ㄴ0~0 ㅔ90 [0~1 ~ㅔ ] ✂ ㄷ180 [0~0 ~ㄷ ㅏ270 ~다 ㄹ360 ~달 ㄱ450 ~닭');
   // 화면이 아주 바쁘면 입력기가 커서 자리를 늦게 알고 앞 글자를 덮는다. 첫 줄은 화면을 40배 느리게 만든 macOS 26에서 겹이 "202녀ㅕㄴ"으로 틀렸던 차례다. 마지막 줄은 앞 글을 잃은 뒤이므로, 늦게 온 글쇠를 버려진 글쇠로 보고 또 넣으면 안 된다
   await canvas('자리를 잘못 알고 숫자를 덮는다', '2026년', 270, '"2026 ㄴ0 +ㄴ4~4 +녀3~4 ㅕ468 ㄴ543 [4~5 ~ㄴ', 560); await canvas('자리를 잘못 알고 숫자를 덮는데 조합으로 갈아탄다', '3나라', 360, '"3 ㄴ0 +ㄴ1~1 ㅏ90 [0~1 ~ㅏ ㄹ180 ~ㅏ ] [2~2 ~ㄹ ㅏ270 ~라', 560); await canvas('자리를 잘못 알고 앞 글자를 덮는다', '가나다', 450, 'ㄱ0 +ㄱ0~0 +가0~1 ㅏ90 ㄴ180 +ㄴ1~1 +나0~1 ㅏ270 ㄷ360 [2~2 ~ㄷ ㅏ450 ~다', 560); await canvas('앱이 칸을 비운 뒤에 늦은 글자가 온다', '녀ㄴ', 540, 'ㄴ0 +ㄴ0~0 ✂ +녀0~0 ㅕ90 ㄴ180 [1~1 ~ㄴ', 560);
+  // 화면이 아주 바쁘면 뒤의 낱말에서도 버린다. 첫 줄은 화면을 40배 느리게 만든 macOS 27에서 겹이 "안녕하세요 한ㅡㄹㅡㄹ 적습니다"로 틀렸던 차례다. 마지막은 조합하던 낱말을 두 번 눌러 고르고 새로 쓰는 때다. 앞서 적어 둔 글쇠를 버리지 않으면 지운 글자가 되살아난다("몫ㅇ")
+  await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); }); await run('file.new', { w: 900, h: 600 }); await js(() => gyeop.setTool('text')); await canvas('뒤의 낱말에서 버린다', '안녕하세요 한글을 적습니다', 90, 'ㅇ0 +ㅇ0~3 +아0~1 ㅏ433 ㄴ845 [1~1 ~ㄴ ㄴ888 ~ㄴ ] [2~2 ~ㄴ ㅕ1296 ~녀 ㅇ1404 ~녕 ㅎ1675 ~녕 ] [3~3 ~ㅎ ㅏ1872 ~하 ㅅ2034 ~핫 ㅔ2172 ~하 ] [4~4 ~세 ㅇ2588 ~셍 ㅛ2814 ~세 ] [5~5 ~요 _3078 ~요_ ] ㅎ3531 [7~7 ~ㅎ ㅏ3789 ~하 ㄴ4015 ~한 ㄱ4434 ~한 ] ㅡ4536 [8~8 ~ㅡ ㄹ4756 ~ㅡ ] [9~9 ~ㄹ ㅇ5052 ~ㄹ ] ㅡ5297 [10~10 ~ㅡ ㄹ5391 ~ㅡ ] [11~11 ~ㄹ _5682 ~ㄹ_ ] ㅈ5899 [13~13 ~ㅈ ㅓ6290 ~저 ㄱ6466 ~적 ㅅ6769 ~젃 ㅡ6920 ~적 ] [14~14 ~스 ㅂ7151 ~습 ㄴ7444 ~습 ] [15~15 ~ㄴ ㅣ7679 ~니 ㄷ7998 ~닏 ㅏ8129 ~니 ] [16~16 ~다'); await canvas('뒤 낱말의 마지막 글쇠를 버린다', '가 닭 나', 180, 'ㄱ0 [0~0 ~ㄱ ㅏ90 ~가 _180 ~가_ ] ㄷ270 [2~2 ~ㄷ ㅏ360 ~다 ㄹ450 ~달 ㄱ540 ~달 ] _630 +_3~3 ㄴ720 [4~4 ~ㄴ ㅏ810 ~나'); await canvas('뒤 낱말에서 빠진 것을 보고 다시 친다', '가 웬일', 270, 'ㄱ0 [0~0 ~ㄱ ㅏ90 ~가 _180 ~가_ ] ㅇ270 [2~2 ~ㅇ ㅜ360 ~우 ㅔ450 ~웨 ㄴ540 ~웨 ] … ㄴ1540 [3~3 ~ㄴ ㅇ1630 ~ㄴ ] [4~4 ~ㅇ ㅣ1720 ~이 ㄹ1810 ~일');
+  const ren = D.page.locator('input.rename'); await js(() => gyeop.setTool('move')); await nm.dblclick(); await ren.waitFor(); await wait(60); await play(ime, 'ㅁ0 [0~0 ~ㅁ ㅗ90 ~모 ㄱ180 ~목'); await ren.dblclick({ position: { x: 10, y: 8 } }); await enter(ime, 'ㅅ900 ~ㅅ ㅇ990 ~ㅅ ] [1~1 ~ㅇ'); assert.equal((await layers()).at(-1).name, 'ㅅㅇ', '고르고 새로 쓴다');
   await ime.detach(); assert.deepEqual(got, want); await js(() => { gyeop.doc.savedState = gyeop.doc.state; gyeop.remove(gyeop.doc); });
 });
 test('조합하던 한글을 두고 다른 칸을 누르면 입력기를 새로 시작시킨다', async () => {

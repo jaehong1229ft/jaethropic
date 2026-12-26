@@ -4,6 +4,7 @@
 
 `shogi/`는 픽셀 캐릭터 Clawd와 마주 앉아 두는 쇼기(일본 장기) 게임이다. claude.ai 아티팩트로 실행된다.
 사용자는 한국어를 쓰는 코딩 초보자다. 답과 화면 문구는 한국어로 쓴다.
+영상 편집 앱 `madi/`도 이 문서와 별개다. 그 폴더를 고칠 때는 `madi/CLAUDE.md`를 먼저 읽는다.
 
 - 아티팩트: https://claude.ai/artifact/AfL49StqxEeBvBR8pUh4BH
 - slug: `4e3c40f8-57e8-4b3e-b924-a7d666a9ccd0` (소유자만 열 수 있다)

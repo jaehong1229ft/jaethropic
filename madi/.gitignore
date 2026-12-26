@@ -1,0 +1,5 @@
+# 내려받아 쓰는 큰 파일(영상 읽기·쓰기 부품, 글꼴, 사람 구분, 말 받아쓰기). tools/fetch.sh가 받는다
+app/vendor/
+main/vendor/sherpa/
+# 단추에 쓰는 Claude와 OpenAI 로고. 두 회사의 상표라서 공개 저장소에는 넣지 않는다
+assets/logos/

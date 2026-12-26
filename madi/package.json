@@ -1,0 +1,9 @@
+{
+  "name": "madi",
+  "productName": "마디",
+  "version": "1.0.0",
+  "private": true,
+  "description": "혼자 쓰는 맥 영상 편집기. Claude, GPT와 같은 타임라인에서 함께 자른다.",
+  "main": "main/main.js",
+  "license": "UNLICENSED"
+}

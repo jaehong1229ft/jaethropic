@@ -102,8 +102,8 @@ export function installHangul(bridge) {
     if (quiet) return e.stopImmediatePropagation(); const el = e.target, at = spot; spot = null; if (e.inputType === 'historyUndo' && el === wiped && el.value === ' ') { el.value = ''; moved(); } // 되돌리기로 살아난 그 한 글자
     if (!e.isTrusted || e.isComposing || e.inputType === 'insertCompositionText' || !field(el)) return; const text = e.inputType === 'insertText' ? e.data : e.inputType === 'deleteContentBackward' ? '' : null;
     if (text != null && grow(el, text)) { if (el.selectionStart !== b.to || el.selectionEnd !== b.to) el.setSelectionRange(b.to, b.to); return; }
-    b = null; if (!text) return; let to = el.selectionStart; const one = jamo(text), stuck = el.selectionEnd !== to || (one && at === to && el.value[at] === text); // 크로미움이 예전 선택이나 예전 커서 자리를 되살렸다
-    if (stuck) { to += text.length; el.setSelectionRange(to, to); } if (one) b = { el, from: to - 1, to, raw: text, all: el.value };
+    b = null; if (!text) return; let to = el.selectionStart; if (el.selectionEnd !== to || (at === to && el.value.startsWith(text, at))) { to += text.length; el.setSelectionRange(to, to); } // 크로미움이 예전 선택이나 예전 커서 자리를 되살렸다
+    if (jamo(text)) b = { el, from: to - 1, to, raw: text, all: el.value };
   });
   on('compositionstart', () => { composing = true; if (b) b.fresh = null; });
   on('compositionupdate', e => { if (!b) return; b.left = false; b.fresh ??= keysOf(e.data).length < 2; }); // 앞 글자를 잊고 새로 시작한 조합은 낱자 하나로 시작한다

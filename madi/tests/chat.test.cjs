@@ -29,6 +29,11 @@ test('단추나 단축키로 채팅을 열면 바로 칠 수 있다', async () =
   const p = D.page, go = { claude: () => p.locator('.aib').nth(0).click(), gpt: () => key(CMD + '+Alt+Digit0') };
   for (const w of ['claude', 'gpt']) { await js(w => { app.closeChat(); app.talks[w].link = null; }, w); await go[w](); await D.until(w => app.chatWho === w && app.talks[w].ready && !document.querySelector('.cbox textarea').disabled, w); await wait(150); assert.equal(await js(() => document.activeElement === document.querySelector('.cbox textarea')), true, w + ': 글 칸에 커서'); await p.keyboard.type('hello'); assert.equal(await p.locator('.cbox textarea').inputValue(), 'hello'); await p.locator('.cbox textarea').fill(''); }
 });
+test('입력기를 새로 시작시키는 빈 화면을 열어도 하던 대화가 이어진다', async () => {
+  // 본체는 화면이 다시 열리면 AI와의 대화를 정리한다. 앱의 창이 아닌 화면(main.js의 ime-renew가 여는 빈 화면)이 열릴 때는 그러면 안 된다. 맥에서만 여는 화면이라 여기서는 똑같은 것을 직접 연다
+  await js(() => app.talks.claude.reset()); await open('claude'); await talk('claude', '첫째 말'); await D.app.evaluate(async ({ BrowserWindow, WebContentsView }) => { const w = BrowserWindow.getAllWindows()[0], side = new WebContentsView({ webPreferences: { sandbox: true } }); w.contentView.addChildView(side); await side.webContents.loadURL('about:blank'); w.contentView.removeChildView(side); side.webContents.close(); });
+  await talk('claude', '둘째 말'); assert.deepEqual(await js(() => app.talks.claude.items.map(x => x.kind)), ['me', 'ai', 'me', 'ai']); await js(() => app.talks.claude.reset());
+});
 test('명령이 틀리면 하나도 남기지 않고 까닭을 알려 준다', async () => {
   await fresh(); await open('claude'); const id = await ids(), was = await brief(); await talk('claude', order([['edit', { note: '없는 명령', commands: [{ id: 'edit.blade', params: { at: 1 } }, { id: 'track.fly', params: {} }] }], ['edit', { note: '없는 효과', commands: [{ id: 'edit.blade', params: { at: 1 } }, { id: 'fx.add', params: { items: [id[0]], kind: '반짝이' } }] }], ['edit', { note: '없는 클립', commands: [{ id: 'edit.delete', params: { items: ['c999999'] } }] }]])); const e = await acts('claude'); assert.ok(e.every(x => x[1] === 'fail' && x[2].length > 5), JSON.stringify(e)); assert.equal(await brief(), was); await shot('fail');
 });

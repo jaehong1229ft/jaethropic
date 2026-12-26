@@ -5,7 +5,7 @@
 //   실행   MADI_APP=/Applications/Madi.app/Contents/MacOS/Madi NODE_PATH=$(npm root -g) node --test --test-concurrency=1 tests/mac.test.cjs
 //   주의   시험하는 동안 키보드와 마우스를 건드리지 않는다. 입력기가 바뀐다. 진짜 마이크는 시험하지 않는다(크롬의 가짜 마이크를 쓴다).
 //          받아쓰기 모델 약 163MB를 한 번 내려받는다. 마지막 시험은 앱을 평소처럼 켜므로 내 보관함에 시험용 영상이 하나 남는다.
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync, spawnSync } = require('node:child_process');
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { driver, guard, MAC } = require('./drive.cjs'), M = require('./media.cjs');
 if (!MAC || !process.env.MADI_APP) { test('맥에서만 하는 시험', { skip: true }, () => {}); return; }
 
@@ -14,21 +14,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)), facts = [], fact = (k, 
 const osa = (...lines) => execFileSync('/usr/bin/osascript', lines.flatMap(l => ['-e', l]), { encoding: 'utf8', timeout: 45000 }).trim(), help = (...a) => { const r = spawnSync(HELP, a.map(String), { encoding: 'utf8', timeout: 45000 }); if (r.status) throw new Error(`도우미 ${a[0]}: ${r.stdout || r.stderr || r.signal}`); return r.stdout.trim(); };
 let D, film, sound; const js = (...a) => D.js(...a), SEC = 705600000;
 /** 앱을 맨 앞으로 부른다 */
-const front = async () => { await D.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0]?.focus(); }); await sleep(450); };
+const front = async (T = D) => { await T.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0]?.focus(); }); await sleep(450); };
 /** 진짜 키보드 신호. 글쇠 번호 앞에 함께 누를 키를 붙인다: 'cmd shift 6' */
 const MOD = { cmd: 55, shift: 56, alt: 58, ctrl: 59 }, hit = async k => { const L = k.split(' ').map(x => MOD[x] ?? x); help('keys', [...L.map(x => x + '+'), ...L.reverse().map(x => x + '-')].join(' ')); await sleep(300); };
 const K = { a: 0, s: 1, d: 2, f: 3, h: 4, z: 6, x: 7, c: 8, v: 9, b: 11, q: 12, w: 13, e: 14, r: 15, t: 17, o: 31, i: 34, p: 35, l: 37, j: 38, k: 40, n: 45, m: 46, ',': 43, '[': 33, ']': 30, 9: 25, 0: 29, enter: 36, space: 49, del: 51, esc: 53, left: 123, right: 124, home: 115 }, tap = k => hit(k.split(' ').map(x => MOD[x] ? x : K[x]).join(' '));
 const dialogs = () => js(() => [...document.querySelectorAll('.dlgwrap')].map(d => d.textContent.slice(0, 60))), ids = () => js(() => app.L.all.filter(e => !e.owner).map(e => e.it.id)), now = () => js(() => app.now / 705600000), count = () => js(() => app.L.all.length);
 /** 새 프로젝트를 연다. 영상 클립을 차례로 놓아 둔다 */
 const fresh = async (...clips) => { for (let i = 0; i < 4 && (await dialogs()).length; i++) await D.key('Escape'); await js(() => { if (app.chatOpen) app.closeChat(); app.player.on && app.halt(); app.setPref('fx', ''); }); await D.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); for (const c of clips) await D.run('edit.append', { clips: [c] }); await js(() => { app.pick({ items: [], clips: [], range: null }); app.goto(0); app.tl?.fit(); app.setFocus('tl'); document.activeElement?.blur?.(); }); await sleep(250); };
-/** 진짜 마우스로 누르거나 끈다. 자리는 창 안의 좌표다. 시험용 맥은 화면이 창보다 좁아서, 누를 곳이 화면 안에 오도록 창을 옆으로 민다 */
-const mid = sel => js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), real = async (...L) => {
-  const b = await D.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, L.reduce((n, p) => n + p[0], 0) / L.length); await sleep(250); const over = help('mouse', ...L.flatMap(([x, y]) => [b.x + x, b.y + y])); await sleep(250); return over; }, press = async sel => real(await mid(sel));
+/** 창 안의 자리들을 화면의 좌표로 바꾼다. 시험용 맥은 화면이 창보다 좁아서, 누를 곳이 화면 안에 오도록 창을 옆으로 민다 */
+const where = async (L, T = D) => { const b = await T.app.evaluate(({ BrowserWindow, screen }, x) => { const w = BrowserWindow.getAllWindows()[0], d = screen.getPrimaryDisplay().workArea, r = w.getBounds(), X = Math.round(Math.min(d.x, Math.max(d.x + d.width - r.width, d.x + d.width / 2 - x))); if (r.x !== X) w.setPosition(X, r.y); return w.getContentBounds(); }, L.reduce((n, p) => n + p[0], 0) / L.length); await sleep(250); return L.flatMap(([x, y]) => [b.x + x, b.y + y]); };
+/** 진짜 마우스로 누르거나 끈다. 자리는 창 안의 좌표다 */
+const mid = sel => js(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel), real = async (...L) => { const over = help('mouse', ...await where(L)); await sleep(250); return over; }, press = async sel => real(await mid(sel));
 /** sec초 동안 재생하며 보인 프레임과 건너뛴 프레임을 센다 */
 const watch = async (sec, t = 0) => { await js(t => { app.goto(t); window.seen = []; window.unsee?.(); window.unsee = app.player.listen('time', m => seen.push([performance.now(), m.t / app.S.fd, m.drops])); return app.player.play({ t }); }, t); await sleep(sec * 1000); return js(() => { app.halt(); unsee(); const n = seen.length; return n < 2 ? { 초당: 0 } : { 초당: +((n - 1) / (seen[n - 1][0] - seen[0][0]) * 1000).toFixed(1), 건너뜀: seen[n - 1][2] }; }); };
 const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 240000 });
 
-guard(test, 240); test.before(async () => {
+guard(test, 280); test.before(async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); [sound] = await D.media(M.wav(at('박자.wav'), M.beat(120, 6)));
   const ms = await M.film(D, at('산책.mp4'), { sec: 4, w: 1280, h: 720, sound }); fact('720p 4초를 H.264로 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); [film] = await D.media(at('산책.mp4')); await front();
 }, { timeout: 420000 });
@@ -115,32 +116,72 @@ test('재생 속도: 1080p와 4K, 겹친 화면과 효과', async () => {
   await D.run('project.new', { name: '4K', w: 3840, h: 2160, fps: '30' }); await D.run('edit.append', { clips: [c4] }); out['4K 한 겹'] = await watch(2.5); const [a] = await ids(); await D.run('edit.connect', { clips: [c4], at: 0 }); const b = await js(() => app.L.all.find(e => e.owner).it.id); await D.run('pose.set', { items: [b], scale: 40, pos: [900, 500] }); await D.run('color.adjust', { items: [a], exp: 20, sat: 20 }); await D.run('fx.add', { items: [a], kind: 'gauss' }); out['4K 두 겹에 색과 흐림'] = await watch(2.5); fact('재생 프레임', out); assert.ok(out['720p 한 겹'].초당 > 20, JSON.stringify(out));
 });
 
-/** 두벌식으로 친 글쇠 번호 */
-const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 자막: '13 40 0 40 15' };
-const type = async s => { help('keys', (HAN[s] || s).split(' ').flatMap(k => [k + '+', k + '-']).join(' ')); await sleep(350); }, ENTER = '36', ESC = '53';
+/* ---------- 한글 입력. 까닭은 app/ui/hangul.js에 있다 ---------- */
+/** 두벌식으로 친 글쇠 번호. +나 -를 붙이면 누르기만, 떼기만 한다 */
+const HAN = { 한글: '5 40 1 15 46 3', 안녕: '2 40 1 1 32 2', '안녕하세요 한글을 적습니다': '2 40 1 1 32 2 5 40 17 35 2 16 49 5 40 1 15 46 3 2 46 3 49 13 38 15 17 46 12 1 37 14 40', '닭과 값': '14 40 3 15 15 4 40 49 15 40 12 17', 자막: '13 40 0 40 15', 별: '12 32 3', 가나다: '15 40 1 40 14 40', 밝기: '12 40 3 15 15 37', '2026년': '19 29 19 22 1 32 1', '3월': '20 2 45 38 3', '7나라': '26 1 40 3 40', 빨강: '56+ 12 56- 40 3 15 40 2' };
+const taps = s => (HAN[s] || s).split(' ').flatMap(k => /[+-]$/.test(k) ? k : [k + '+', k + '-']).join(' '), type = async s => { help('keys', taps(s)); await sleep(350); }, ENTER = '36', ESC = '53';
 const korean = async t => { let on; try { on = help('input', 'com.apple.inputmethod.Korean.2SetKorean'); } catch (e) { fact('입력기', e.message); t.skip('한글 입력기를 켜지 못함'); return false; } fact('입력기', on); if (!/2SetKorean/.test(on.split('지금')[1] || '')) { t.skip('한글 입력기를 고르지 못함'); return false; } t.after(() => help('input', 'com.apple.keylayout.ABC')); return true; };
 
-/** 입력기가 화면에 보내는 것을 차례대로 적어 둔다. 어긋났을 때 told로 남겨 원인을 찾는다 */
-const listen = D => D.js(() => { if (!window.said) for (const k of ['keydown', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend', 'focus', 'blur', 'pointerdown', 'selectionchange']) (k === 'selectionchange' ? document : window).addEventListener(k, e => { const t = k === 'selectionchange' ? document.activeElement : e.target === window ? { value: '(창)' } : e.target; said.push([k.replace('composition', 'c-').replace('selectionchange', 'sel'), e.key || e.data || '', e.inputType || '', t.value ?? '', `${t.selectionStart ?? ''}~${t.selectionEnd ?? ''}`].join('/')); }, { capture: true, passive: true }); window.said = []; });
-const told = async (D, n) => (await D.js(() => said.join(' ')).then(s => s.match(/.{1,400}/gs) || [])).slice(0, 6).forEach((x, i) => fact(`입력기가 보낸 것(${n}) ${i}`, x));
-/** 옛 이름이 골라진 채로 열리는 칸에 새 이름을 친다 */
-const rename = async (D, id, w) => { await D.js(id => { app.pick({ items: [id] }); app.dlg('renameItem'); }, id); await sleep(400); await type(w); await type(ENTER); await sleep(250); if (await D.js(() => !!document.querySelector('.dlgwrap'))) { await type(ENTER); await sleep(200); } return D.js(id => app.L.by.get(id).it.name, id); };
-/** 치는 동안 칸에 든 글을 완성형으로. 첫 글자는 입력기가 글자 수를 세는 동안 자모로 나뉘어 있을 수 있다(hangul.js의 join) */
-const whole = s => s.normalize('NFC').replaceAll('\u2060', '');
-/** 타이틀을 넣고, 인스펙터의 글 칸에서 ⌘A로 모두 고른 뒤 친다. 마지막 글자는 조합하던 채로 둔다 */
-const retitle = async (D, w) => { const { item } = await D.run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 2 }); await D.js(id => app.pick({ items: [id] }), item); await sleep(300); await D.page.locator('#insp textarea').first().click(); await sleep(150); await tap('cmd a'); await type(w); await sleep(300); return whole(await D.js(id => app.L.by.get(id).it.p.t, item)); };
+/** 입력기가 화면에 보내는 것을 차례대로 적어 둔다. 어긋났을 때 hear로 모아 두었다가 told로 남겨 원인을 찾는다 */
+const listen = (T = D) => T.js(() => { if (!window.said) for (const k of ['keydown', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend', 'focus', 'blur', 'pointerdown', 'selectionchange']) (k === 'selectionchange' ? document : window).addEventListener(k, e => { const t = k === 'selectionchange' ? document.activeElement : e.target === window ? { value: '(창)' } : e.target; saidAt.push(Math.round(performance.now())); said.push([k.replace('composition', 'c-').replace('selectionchange', 'sel'), e.key || e.data || '', e.inputType || '', t.value ?? '', `${t.selectionStart ?? ''}~${t.selectionEnd ?? ''}`].join('/')); }, { capture: true, passive: true }); window.said = []; window.saidAt = []; });
+const wrong = [], hear = async (n, T = D) => wrong.push([n, await T.js(() => said.join(' '))]), told = () => { for (const [n, s] of wrong.splice(0)) (s.match(/.{1,400}/gs) || []).slice(0, 4).forEach((x, i) => fact(`입력기가 보낸 것(${n}) ${i}`, x)); };
+/** 적어 둔 것을 짧게: ㅎ120은 120ms에 온 글쇠, +ㅎ0~0은 조합 없이 그 자리에 들어온 글, [2~2는 조합 시작, ~ㅏ는 조합하는 글, ]는 조합 끝, =은 hangul.js가 고쳐 쓴 글 */
+const brief = async T => { const [L, at] = await T.js(() => [said, saidAt]); let t0; return L.map((x, i) => { const [k, d, type, v, spot] = x.split('/'); return k === 'keydown' ? d + (at[i] - (t0 ??= at[i])) : k === 'beforeinput' ? (type === 'insertText' ? `+${d}${spot}` : type === 'insertCompositionText' ? '~' + d : `(${type}${spot})`) : k === 'c-start' ? '[' + spot : k === 'c-end' ? ']' : k === 'input' && type === 'insertReplacementText' ? '=' + v : ''; }).filter(Boolean).join(' '); };
 
-test('처음 보는 앱에서 치는 첫 한글', { timeout: 240000 }, async t => {
-  // 입력기는 앱마다 따로 기억한다. 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. 골라 둔 글 위에 치는 때, 받침이 둘인 글자, 빈 칸을 하나씩 본다.
-  // 베낀 앱은 이름도 다르게 준다. 같은 이름이면 키체인의 같은 칸을 쓰는데, 서명이 다른 앱이 그 칸을 열면 맥이 암호를 묻는 창을 띄우고 앱을 멈춘다
-  if (!await korean(t)) return; const got = {}, want = { 이름: '한글', '이름(겹받침)': '닭과 값', 타이틀: '한글', 채팅: '닭과 값' };
-  for (const [i, k] of Object.keys(want).entries()) {
-    const to = at(`베낀 마디 ${i}.app`), MADI_NAME = '마디 시험 ' + i, T = await driver(); run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.madi.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
-    try { await T.launch(at('베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Madi'), env: { MADI_NAME } }); await T.app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); }); await T.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); await T.run('title.gen', { kind: 'solid', at: 0, dur: 2, how: 'append' }); await T.js(() => document.activeElement?.blur?.()); await sleep(700); await listen(T);
-      if (k.startsWith('이름')) got[k] = await rename(T, await T.js(() => app.L.all[0].it.id), want[k]); else if (k === '타이틀') { got[k] = await retitle(T, want[k]); await tap('esc'); await sleep(200); got['타이틀(다 친 뒤)'] = await T.js(() => app.L.all.find(e => e.it.type === 'title').it.p.t); } else { await T.keys(); await T.js(() => app.chat('claude', true)); await T.until(() => app.talks.claude.ready); await sleep(500); await T.page.locator('.cbox textarea').click(); await type(want[k]); await tap('left'); got[k] = await T.page.locator('.cbox textarea').inputValue(); }
-      if (got[k] !== want[k]) await told(T, k);
-    } finally { await T.end(); spawnSync('/usr/bin/security', ['delete-generic-password', '-s', MADI_NAME + ' Safe Storage']); } }
-  fact('처음 치는 한글', got); await front(); assert.deepEqual(got, { ...want, '타이틀(다 친 뒤)': '한글' });
+/** 타이틀 하나와 마커 하나를 놓고, 글을 쓸 칸을 여는 도구들. words는 치는 대로 저장되는 타이틀 글, label은 떠날 때 저장되는 인스펙터의 이름, flag는 바깥을 누르면 통째로 사라지는 마커 이름이다. 옛 글은 골라 둔다 */
+const desk = async (T = D) => {
+  const { item } = await T.run('title.add', { kind: 'lower', text: '제목', at: 0, dur: 3 }), { marker } = await T.run('mark.add', { at: 1, name: '옛 마커' });
+  const side = (tab, sel) => async () => { await T.js(([id, tab]) => { document.activeElement?.blur?.(); app.pick({ items: [id] }); app.setPref('inspector', true); app.setPref('inTab', { ...app.prefs.inTab, title: tab }); }, [item, tab]); await sleep(300); await T.page.locator(sel).first().click(); await sleep(150); await tap('cmd a'); };
+  const S = { words: side('title', '#insp textarea'), label: side('info', '#insp input.long'), flag: async () => { await T.js(id => { app.tl.markerPop({ m: { id } }, 300, 40); }, marker); await T.until(() => document.activeElement?.matches('.pop input')); await sleep(300); },
+    text: () => T.js(id => app.L.by.get(id).it.p.t, item), name: () => T.js(id => app.L.by.get(id).it.name, item), mark: () => T.js(id => app.L.all.flatMap(e => e.it.markers || []).find(m => m.id === id).name, marker),
+    reset: async () => { await T.js(() => document.activeElement?.blur?.()); await T.run('title.set', { items: [item], text: '제목' }); await T.run('item.set', { items: [item], name: '옛 이름' }); await T.run('mark.set', { marker, name: '옛 마커' }); await T.js(id => app.pick({ items: [id] }), item); } };
+  await S.reset(); return S;
+};
+/** 대화상자의 이름 칸에 친 것을 Return으로 마친다. 창이 그대로 열려 있으면 한 번 더 누른다 */
+const enter = async (T = D, ms = 1500) => { for (let n = 0; n < 2 && await T.js(() => !!document.querySelector('.dlgwrap')); n++) { await type(ENTER); await T.until(() => !document.querySelector('.dlgwrap'), null, ms).catch(() => {}); } await sleep(200); };
+
+/** 맥을 느리게 만든다. rate는 화면 쪽만 그만큼 느리게, load는 다른 프로그램이 계산을 차지하게, stall은 앱의 본체가 가끔 0.15초씩 멈추게 한다. 돌려주는 함수를 부르면 풀린다 */
+const strain = async (T, { rate, load, stall }) => {
+  const busy = load ? Array.from({ length: os.cpus().length * 2 }, () => spawn('/usr/bin/yes', [], { stdio: 'ignore' })) : [], cdp = rate && await T.page.context().newCDPSession(T.page); await cdp?.send('Emulation.setCPUThrottlingRate', { rate });
+  if (stall) await T.app.evaluate(() => { global.stall = setInterval(() => { const t = Date.now() + 150; while (Date.now() < t); }, 400); });
+  return async () => { for (const p of busy) p.kill('SIGKILL'); await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 1 }); if (stall) await T.app.evaluate(() => clearInterval(global.stall)); };
+};
+/** 맥이 처음 보는 앱을 띄우고 첫 낱말을 친다. 입력기는 앱마다 따로 기억하므로, 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. hard는 맥을 느리게 만드는 방법, gap은 신호 사이(ms)다.
+    베낀 앱은 이름도 다르게 준다. 같은 이름이면 키체인의 같은 칸을 쓰는데, 서명이 다른 앱이 그 칸을 열면 맥이 암호를 묻는 창을 띄우고 앱을 멈춘다 */
+let copies = 0; const firstWord = async (k, word, { gap, ...hard } = {}) => {
+  const i = copies++, to = at(`베낀 마디 ${i}.app`), MADI_NAME = '마디 시험 ' + i, T = await driver(), slow = hard.rate || hard.load || hard.stall; let got, seen = '', ease, early, missing;
+  run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.madi.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
+  // 느린 맥에서는 글쇠가 늦게 처리된다. 누른 글쇠가 모두 화면에 오고 글이 더 바뀌지 않을 때까지 기다린다. 글만 보면 글쇠 사이가 벌어진 때를 다 친 것으로 본다.
+  // early는 글만 보았으면 일찍 읽었을 글, missing은 15초가 지나도 오지 않은 글쇠 수다. 둘 다 기록에 남긴다
+  const value = () => T.js(() => document.activeElement?.value ?? ''), heard = () => T.js(() => said.filter(x => x.startsWith('keydown/')).length), still = async () => { for (let n = 0, was; n < 40; n++) { const v = await value(); if (v === was) return v; was = v; await sleep(slow ? 500 : 150); } };
+  const put = async s => {
+    ease ||= await strain(T, hard); const keys = taps(s), all = await heard() + keys.split(' ').filter(k => k.endsWith('+')).length; help('keys', (gap ? `%${gap} ` : '') + keys);
+    const was = await still(); let left; for (let n = 0; n < 60 && (left = all - await heard()) > 0; n++) await sleep(250); if (left > 0) missing = left; if (await still() !== was) early = was; seen ||= await brief(T);
+  }, out = async () => { help('mouse', ...await where([[700, 330]], T)); await sleep(400); };
+  try {
+    await T.launch(at('베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Madi'), env: { MADI_NAME } }); await front(T); await T.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); await T.run('title.gen', { kind: 'solid', at: 0, dur: 4, how: 'append' }); const S = await desk(T); await sleep(700); await listen(T);
+    if (k.startsWith('클립 이름')) { await T.js(() => { app.dlg('renameItem'); }); await sleep(400); await put(word); await enter(T, slow ? 12000 : 1500); got = await S.name(); }
+    else if (k.startsWith('새 이벤트')) { const n = await T.js(() => { app.dlg('newEvent'); return app.lib.events.length; }); await sleep(400); await put(word); await enter(T, slow ? 12000 : 1500); got = await T.js(n => app.lib.events[n]?.name, n); }
+    else if (k.startsWith('타이틀')) { await S.words(); await listen(T); await put(word); const live = await S.text(); await put(ESC); got = await S.text(); if (/[\u1100-\u11ff\u2060]/.test(live)) got += ' (치는 동안 화면에 풀린 자모가 나왔다)'; }
+    else if (k.startsWith('인스펙터 이름')) { await S.label(); await listen(T); await put(word); await out(); got = await S.name(); }
+    else if (k.startsWith('마커 이름')) { await S.flag(); await put(word); await out(); got = await S.mark(); }
+    else { await T.keys(); await T.js(() => app.chat('claude', true)); await T.until(() => app.talks.claude.ready); await sleep(500); await T.page.locator('.cbox textarea').click(); await put(word); await put('123'); got = await T.page.locator('.cbox textarea').inputValue(); }
+    console.log('처음 치는 한글', k, JSON.stringify({ gap, ...hard, early, missing }), JSON.stringify(got), got === word ? '' : '틀림', seen); if (got !== word) await hear(k, T); return got;
+  } finally { await ease?.().catch(() => {}); await T.end(); spawnSync('/usr/bin/security', ['delete-generic-password', '-s', MADI_NAME + ' Safe Storage']); }
+};
+
+test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t => {
+  // 골라 둔 글 위에 치는 때, 받침이 둘인 글자, 한 글자만 치고 다른 곳을 누르는 때, 빈 칸을 하나씩 본다
+  if (!await korean(t)) return; const got = {}, want = { '클립 이름': '한글', '클립 이름(겹받침)': '닭과 값', '인스펙터 이름(한 글자 치고 바깥을 누름)': '별', '마커 이름(한 글자 치고 바깥을 누름)': '별', '새 이벤트': '닭과 값', '타이틀의 고른 글': '한글', 채팅: '닭과 값' };
+  for (const k in want) got[k] = await firstWord(k, want[k]); fact('처음 치는 한글', got); told(); await front(); assert.deepEqual(got, want);
+});
+
+// 느린 맥에서는 입력기가 조합으로 넘어가는 때가 달라진다(hangul.js 2번). 여러 방법으로 느리게 만들고 쳐 본다. MADI_FIRST로 횟수를 늘리면 드문 차례도 모을 수 있다. 모은 차례는 기록에 남는다
+// MADI_PICK으로 방법(hard), 칸(spot), 낱말(word)을 골라 한 가지만 많이 칠 수도 있다. 세 목록의 길이가 서로소이면 짝이 모두 나온다
+const PICK = JSON.parse(process.env.MADI_PICK || '{}'), HARD = PICK.hard || [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = PICK.spot || ['새 이벤트', '클립 이름', '채팅', '타이틀의 고른 글'], WORD = PICK.word || ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.MADI_FIRST || 3);
+for (let n = 0; n < FIRST; n += 6) test(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, { timeout: 280000 }, async t => {
+  if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % SPOT.length], word = WORD[i % WORD.length], hard = HARD[i % HARD.length], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
+  fact(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, bad.length ? bad : '모두 맞음'); told(); await front(); assert.deepEqual(bad, []);
 });
 
 test('진짜 마우스로 누르고 끈다', async () => {
@@ -149,22 +190,34 @@ test('진짜 마우스로 누르고 끈다', async () => {
   await real(await D.at(id[1], 5), await D.at(id[0], .3)); assert.deepEqual(await ids(), [id[1], id[0]], '끌어서 순서를 바꾼다'); await press('button[aria-label^="Claude와"]'); assert.ok(await js(() => app.chatOpen), '오른쪽 위의 단추'); await js(() => app.closeChat()); fact('진짜 마우스', got);
 });
 
-test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeout: 240000 }, async t => {
-  // 타이틀의 마지막 글자를 조합하던 중에 옮겨 간다. 입력기가 앞 칸의 일을 들고 오면 새 칸에서 글쇠 하나가 사라진다(hangul.js 3번). 결과는 나오는 대로 적는다
-  if (!await korean(t)) return; await fresh(film); await front(); await D.keys(); const CL = 'button[aria-label^="Claude와"]', BOX = '.cbox textarea', got = {}, chat = () => js(() => app.chat('claude', true)), first = () => js(() => { app.closeChat(); app.talks.claude.link = null; }), shut = () => js(() => app.closeChat()), opened = async () => { await chat(); await D.until(() => app.talks.claude.ready); };
-  const front1 = async () => { const [x, y, h] = await js(() => { const r = document.querySelector('#insp textarea').getBoundingClientRect(); return [r.x, r.y, r.height]; }); await real([x + 5, y + Math.min(16, h / 2)]); }, away = async () => { await press(CL); run('/usr/bin/open', '-a', 'Finder'); await sleep(900); await front(); };
-  const go = { '단추(처음 열 때)': [first, () => press(CL)], 단추: [shut, () => press(CL)], '열린 칸': [opened, () => press(BOX)], '같은 칸의 맨 앞': [shut, front1, '안녕닭과 값'], 스크립트: [shut, async () => { await js(() => document.activeElement.blur()); await chat(); }], '단축키(처음 열 때)': [first, () => tap('cmd alt 9')], '다른 앱에 다녀옴': [shut, away] };
+test('한글을 치다가 다른 칸으로 옮겨 가 이어서 친다', { timeout: 280000 }, async t => {
+  // 마지막 글자를 조합하던 중에 옮겨 간다. 입력기가 앞 칸의 일을 들고 오면 새 칸에서 글쇠 하나가 사라진다(hangul.js 3번). 결과는 나오는 대로 적는다
+  if (!await korean(t)) return; await fresh(film); await front(); await D.keys(); const { words, label, flag, text, name, mark, reset } = await desk(), CL = 'button[aria-label^="Claude와"]', BOX = '.cbox textarea', got = {}, event = await js(() => app.lib.events[0].name), called = () => js(() => app.lib.events[0].name);
+  const lend = () => js(async () => { const t = performance.now(), ok = await md.renew?.(); return [ok, Math.round(performance.now() - t)]; }), made = await D.app.evaluate(({ webContents }) => webContents.getAllWebContents().length), took = [await lend(), await lend(), await lend()]; assert.equal(made, 2, '빈 화면을 미리 만들어 둔다'); fact('입력기를 새로 시작시키는 데 걸린 시간(ms)', took);
+  const shut = () => js(() => app.closeChat()), first = () => js(() => { app.closeChat(); app.talks.claude.link = null; }), chat = () => js(() => app.chat('claude', true)), open = async () => { await chat(); await D.until(() => app.talks.claude.ready); await sleep(200); }, box = () => js(() => document.querySelector('.cbox textarea')?.value ?? ''), say = async () => { await press(BOX); await sleep(200); };
+  const ready = () => D.until(() => app.talks.claude.ready && document.activeElement?.matches('.cbox textarea'), null, 2500).catch(() => {}), button = async () => { const over = await press(CL); await ready(); return over; }, away = async () => { run('/usr/bin/open', '-a', 'Finder'); await sleep(900); await front(); }, edge = async () => { const [x, y, h] = await js(() => { const r = document.querySelector('#insp textarea').getBoundingClientRect(); return [r.x, r.y, r.height]; }); return real([x + 5, y + Math.min(16, h / 2)]); };
+  // 이름: [준비, 처음 쓸 칸, 옮겨 가기, 처음 칸에 남을 글, 옮겨 간 칸에 남을 글]
+  const there = [box, '안녕'], go = {
+    '단추(처음 열 때)': [first, words, button, [text, '닭과 값'], there], 단추: [shut, words, button, [text, '닭과 값'], there], '열린 칸': [open, words, () => press(BOX), [text, '닭과 값'], there], '같은 칸의 맨 앞': [shut, words, edge, [text, '안녕닭과 값']],
+    스크립트: [shut, words, async () => { await js(() => document.activeElement.blur()); await chat(); await ready(); }, [text, '닭과 값'], there], '단축키(처음 열 때)': [first, words, async () => { await tap('cmd alt 9'); await ready(); }, [text, '닭과 값'], there], '모두 고르고(⌘A) 새로 쓴다': [shut, words, () => tap('cmd a'), [text, '안녕']],
+    '떠날 때 저장하는 칸에서': [open, label, () => press(BOX), [name, '닭과 값'], there], '사라지는 칸에서': [open, flag, () => press(BOX), [mark, '닭과 값'], there], '채팅에서 이벤트 이름으로': [open, say, () => D.page.locator('#side .nvb', { hasText: event }).first().dblclick(), [box, '닭과 값'], [called, '안녕']],
+    '다른 앱에 다녀옴': [shut, words, async () => { const over = await press(CL); await away(); return over; }, [text, '닭과 값'], there], '다른 앱에 다녀와 같은 칸에': [shut, words, away, [text, '닭과 값안녕']],
+  };
   for (const k in go) {
-    const [ready, act, same] = go[k]; await ready(); await sleep(200); const title = await retitle(D, '닭과 값'); await listen(D); await act(); if (!same) await D.until(() => app.talks.claude.ready && document.activeElement?.matches('.cbox textarea'), null, 2500).catch(() => {}); await sleep(300);
-    await type('안녕'); await tap('left'); const box = await js(() => document.querySelector('.cbox textarea')?.value ?? ''), after = await js(() => app.L.all.filter(e => e.it.type === 'title').at(-1).it.p.t), want = same ? [same, ''] : ['닭과 값', '안녕'], ok = whole(after) === want[0] && whole(box) === want[1]; got[k] = ok ? '맞음' : [title, after, box]; console.log('옮겨 가기', k, JSON.stringify(got[k])); if (!ok) await told(D, k);
-    await js(() => { const b = document.querySelector('.cbox textarea'); if (b) { b.value = ''; app.talks.claude.draft = ''; } document.activeElement?.blur?.(); }); await sleep(150); }
-  fact('조합하다가 다른 칸으로', got); await js(() => app.closeChat()); assert.deepEqual(Object.entries(got).filter(([, v]) => v !== '맞음'), []);
+    const [prep, start, act, ...ends] = go[k]; await prep(); await reset(); await sleep(250); await start(); await type('닭과 값'); await sleep(200); await listen(); const over = await act(); await sleep(300);
+    await type('안녕'); await tap('left'); if (await js(() => document.activeElement?.matches('.inl'))) await type(ENTER); await sleep(200); const now = []; for (const [f] of ends) now.push(await f()); const ok = ends.every((e, i) => e[1] === now[i]); got[k] = ok ? '맞음' : [now, over]; console.log('옮겨 가기', k, JSON.stringify(got[k])); if (!ok) await hear(k);
+    await js(() => { const b = document.querySelector('.cbox textarea'); if (b) b.value = ''; app.talks.claude.draft = ''; }); if (await called() !== event) await D.run('lib.renameEvent', { event: await js(() => app.lib.events[0].id), name: event }); }
+  // 누르고 얼마 만에 쳐도 되는지 잰다. 초점이 빈 화면에 가 있는 동안 친 글쇠는 사라진다. 빠르기는 맥마다 다르므로 적기만 한다
+  const soon = {}; for (const ms of [40, 80, 150, 300]) { await open(); await reset(); await words(); await type('닭과 값'); await sleep(200); help('keys', `@${(await where([await mid(BOX)])).join()} ~${ms} ${taps('안녕')}`); await sleep(350); await tap('left'); soon[ms] = await js(() => { const b = document.querySelector('.cbox textarea'), v = b.value; b.value = app.talks.claude.draft = ''; return v; }); }
+  // 조합하던 중에 Esc를 한 번 누르면 창이 닫히는 것 말고 또 무엇이 바뀌는지 적어 둔다: [남은 창, 저장된 이름, 고른 클립 수]
+  const esc = {}; for (const [k, start, f] of [['마커', flag, mark], ['클립 이름', async () => { await js(() => { app.dlg('renameItem'); }); await sleep(400); }, name]]) { await shut(); await reset(); await start(); await type('별'); await type(ESC); await sleep(200); esc[k] = [await js(() => document.querySelectorAll('.pop, .dlgwrap').length), await f(), await js(() => app.sel.items.length)]; for (let i = 0; i < 2 && await js(() => !!document.querySelector('.pop, .dlgwrap')); i++) await type(ESC); }
+  fact('누르고 이만큼(ms) 뒤에 바로 친 글', soon); fact('조합하던 중에 Esc', esc); fact('조합하다가 다른 칸으로', got); told(); await shut(); assert.deepEqual(Object.entries(got).filter(([, v]) => v !== '맞음'), []); assert.ok(took.every(x => x[0]), '초점을 빌려주지 못했다 ' + JSON.stringify(took));
 });
 
 test('한글 입력기: 단축키, 이름, 타이틀, 채팅, 명령 찾기', async t => {
   if (!await korean(t)) return; await fresh(film); await front(); await js(() => app.goto(705600000)); await type('11'); assert.equal(await js(() => app.tool), 'blade', '한글 상태의 B'); await type('0'); assert.equal(await js(() => app.tool), 'select', '한글 상태의 A'); await tap('cmd b'); assert.equal(await count(), 2, '한글 상태의 ⌘B');
-  const id = (await ids())[0], got = []; await listen(D); for (const w of ['한글', '안녕']) got.push(await rename(D, id, w)); fact('클립 이름', got); if (got[0] !== '한글') await told(D, '이름');
-  await listen(D); const title = await retitle(D, '닭과 값'); fact('타이틀 글', title); if (title !== '닭과 값') await told(D, '타이틀'); assert.equal(title, '닭과 값', '치는 대로 화면에 나온다'); await js(() => document.activeElement?.blur?.());
+  const S = await desk(), got = []; await listen(); for (const w of ['한글', '안녕']) { await js(() => { app.dlg('renameItem'); }); await sleep(400); await type(w); await enter(); got.push(await S.name()); } fact('클립 이름', got); if (got[0] !== '한글') await hear('이름');
+  await S.words(); await listen(); await type('닭과 값'); await sleep(300); const title = await S.text(); fact('타이틀 글', title); if (title !== '닭과 값') await hear('타이틀'); told(); assert.equal(title, '닭과 값', '치는 대로 화면에 나온다'); await js(() => document.activeElement?.blur?.());
   await D.keys(); await js(() => app.chat('claude', true)); await D.until(() => app.talks.claude.ready); await D.wait(500); await front(); const box = D.page.locator('.cbox textarea'), sent = [], want = ['안녕', '한글', '안녕하세요 한글을 적습니다']; await box.click();
   for (const w of want) { const n = await js(() => app.talks.claude.items.length); await type(w); fact('채팅 칸', await box.inputValue()); await type(ENTER); await D.answered('claude', n); sent.push(await js(n => app.talks.claude.items[n].text, n)); assert.equal(await box.inputValue(), '', '채팅 칸에 남은 글자'); } fact('보낸 말', sent); assert.deepEqual(sent, want); assert.deepEqual(got, ['한글', '안녕']);
   await js(() => { app.closeChat(); document.activeElement?.blur?.(); }); await tap('cmd shift p'); await type('자막'); assert.equal(await js(() => document.querySelector('.palq input')?.value), '자막'); fact('자막으로 찾은 명령', await js(() => [...document.querySelectorAll('.pal .pl')].slice(0, 5).map(x => x.textContent))); await type(ESC); if (await js(() => !!document.querySelector('.pal'))) await type(ESC);

@@ -3,6 +3,7 @@
 import { h, icon, clamp } from './dom.js';
 import { slider, numBox, field, check, pick, swatch, angle } from './controls.js';
 import { menu, popover } from './pop.js';
+import { whole } from './hangul.js';
 import { val, keyed, hasKey, nextKey } from '../model/keys.js';
 import { SEC } from '../model/time.js';
 
@@ -35,7 +36,7 @@ export function param(app, E, path, def, raw, on, o = {}) {
   const [label, type, d, a, b, unit] = def, v = val(raw, E?.t ?? 0, d); if (type === 'n') return row(app, E, path, raw, slider({ label, v, min: a, max: b, step: stepOf(def), def: d, unit: unit || '', on, log: unit === 'Hz' || (a > 0 && b / a >= 200) }));
   if (type === 'a') return row(app, E, path, raw, angle({ label, v, min: a, max: b, on })); if (type === 'pt') return row(app, E, path, raw, pair(label, v, ['X', 'Y'], on));
   if (type === 'c') return h('div.prm', { key: path }, field(label, swatch({ color: v, label, on }))); if (type === 'b') return h('div.prm', { key: path }, field(null, check({ label, v, on: x => on(x, true) }))); if (type === 'o') return h('div.prm', { key: path }, field(label, pick({ v, options: a, label, on, hover: o.hover, leave: o.leave })));
-  if (type === 't') return h('div.prm', { key: path }, field(label, h('input.num.long', { type: 'text', value: v, 'aria-label': label, oninput: e => on(e.target.value, false), onchange: e => on(e.target.value, true), onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); } }))); if (type === 'f') return h('div.prm', { key: path }, field(label, fontPick(app, v, x => on(x, true)))); return null;
+  if (type === 't') return h('div.prm', { key: path }, field(label, h('input.num.long', { type: 'text', value: v, 'aria-label': label, oninput: e => on(whole(e.target.value), false), onchange: e => on(whole(e.target.value), true), onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); } }))); if (type === 'f') return h('div.prm', { key: path }, field(label, fontPick(app, v, x => on(x, true)))); return null;
 }
 
 /* ───────── 글꼴 ───────── */
@@ -48,7 +49,7 @@ export async function loadFonts() {
 const face = f => f === 'Pretendard Variable' ? 'Pretendard' : f;
 /** 이름을 그 글꼴로 보여 주고, 올려놓으면 뷰어의 글에 미리 입혀 본다 */
 export function fontPick(app, v, on, peek) {
-  return h('button.pick.font', { 'aria-label': '글꼴: ' + face(v), 'aria-haspopup': 'listbox', onclick: e => { loadFonts().then(() => p?.update()); let q = ''; const p = popover(e.currentTarget, () => h('div.fontpop', h('input.num.find', { type: 'text', placeholder: '글꼴 찾기', 'aria-label': '글꼴 찾기', mount: el => setTimeout(() => el.focus()), oninput: x => { q = x.target.value.normalize('NFC').trim().toLowerCase(); p.update(); } }), h('div.fontlist', { role: 'listbox', onpointerleave: () => peek?.(null) }, fonts.list.filter(f => !q || face(f[0]).toLowerCase().includes(q)).slice(0, 400).map(([f]) => h('button.mi', { key: f, role: 'option', 'aria-selected': String(f === v), class: f === v ? 'on' : '', style: { fontFamily: `"${f}"` }, onpointerenter: () => peek?.(f), onclick: () => { peek?.(null); p.close(); on(f); } }, face(f))))), { side: 'left', cls: 'fontp', label: '글꼴 고르기', onClose: () => peek?.(null) }); } }, h('span', { style: { fontFamily: `"${v}"` } }, face(v)), icon('down', 13));
+  return h('button.pick.font', { 'aria-label': '글꼴: ' + face(v), 'aria-haspopup': 'listbox', onclick: e => { loadFonts().then(() => p?.update()); let q = ''; const p = popover(e.currentTarget, () => h('div.fontpop', h('input.num.find', { type: 'text', placeholder: '글꼴 찾기', 'aria-label': '글꼴 찾기', mount: el => setTimeout(() => el.focus()), oninput: x => { q = whole(x.target.value).trim().toLowerCase(); p.update(); } }), h('div.fontlist', { role: 'listbox', onpointerleave: () => peek?.(null) }, fonts.list.filter(f => !q || face(f[0]).toLowerCase().includes(q)).slice(0, 400).map(([f]) => h('button.mi', { key: f, role: 'option', 'aria-selected': String(f === v), class: f === v ? 'on' : '', style: { fontFamily: `"${f}"` }, onpointerenter: () => peek?.(f), onclick: () => { peek?.(null); p.close(); on(f); } }, face(f))))), { side: 'left', cls: 'fontp', label: '글꼴 고르기', onClose: () => peek?.(null) }); } }, h('span', { style: { fontFamily: `"${v}"` } }, face(v)), icon('down', 13));
 }
 export const weightPick = (font, v, on) => { const W = (fonts.list.find(f => f[0] === font) || fonts.list[0])[1]; return pick({ v, label: '굵기', options: (W.includes(v) ? W : [...W, v].sort((a, b) => a - b)).map(x => [x, WNAME[x] || String(x)]), on }); };
 export { val, keyed, clamp, SEC };

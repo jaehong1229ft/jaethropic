@@ -29,7 +29,7 @@ async function driver() {
     // 여러 개를 한꺼번에 띄우면 Playwright가 앱의 메인 프로세스와 이어지지 못하고 끝없이 기다릴 때가 있다(앱은 멀쩡히 떠 있다). 답이 없으면 이번에 띄운 것을 끄고 다시 띄운다
     const how = exe ? { executablePath: exe, args: (process.env.MADI_ARGS || '').split(' ').filter(Boolean), env } : { executablePath: process.env.MADI_ELECTRON, args: ['--no-sandbox', ROOT], env };
     for (let n = 1; ; n++) {
-      const old = new Set(children()), up = await Promise.race([_electron.launch(how).catch(e => e), limit(25000)]); D.app = up?.evaluate ? up : null;
+      const old = new Set(children()), up = await Promise.race([_electron.launch(how).catch(e => e), limit(40000)]); D.app = up?.evaluate ? up : null;
       if (D.app) { const p = D.app.process(); live.add(p); p.once('exit', () => live.delete(p)); if (await Promise.race([D.app.evaluate(() => true).catch(() => false), limit(10000)])) break; }
       hush(); for (const id of children()) if (!old.has(id)) try { process.kill(id, 'SIGKILL'); } catch { /* 이미 꺼졌다 */ }
       if (n === 3) throw up instanceof Error ? up : new Error('띄운 앱과 이어지지 못했다'); console.log('앱과 이어지지 못해 다시 띄운다');
@@ -41,7 +41,7 @@ async function driver() {
   /** 창을 새로 열었을 때도 이어서 다룬다 */
   D.attach = async page => {
     D.page = page; page.setDefaultTimeout(10000 * SLOW); page.on('pageerror', e => D.errors.push(e.stack || String(e))); page.on('console', m => { if (process.env.MADI_LOG) console.log('[화면]', m.type(), m.text()); if (m.type() === 'error' && !/XNNPACK|Failed to load resource/.test(m.text())) D.errors.push(m.text()); });
-    await page.waitForFunction(() => window.app?.ready, null, { timeout: 15000 * SLOW });
+    await page.waitForFunction(() => window.app?.ready, null, { timeout: 30000 * SLOW });
   };
   /** 앱을 끄고, 완전히 끝날 때까지 기다린다. 답이 없으면 강제로 끈다 */
   D.quit = async () => { let c; try { c = D.app.process(); } catch { return; /* 이미 꺼졌다 */ } const gone = new Promise(ok => { if (c.exitCode != null || c.signalCode) ok(); else c.once('exit', ok); }); D.app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await Promise.race([gone, sleep(8000 * SLOW).then(() => c.kill('SIGKILL') && gone)]); };

@@ -2,6 +2,7 @@
 
 import { h, icon, render, later, clamp } from './dom.js';
 import { menu, toast } from './pop.js';
+import { moved, whole } from './hangul.js';
 import { FX, FX_CATS, TRANS, TR_CATS, GENS, defaults } from '../engine/fxdefs.js';
 import { AFX, AFX_CATS } from '../engine/dsp.js';
 import { SEC } from '../model/time.js';
@@ -22,7 +23,7 @@ export class FxBrowser {
   }
   build() {
     const app = this.app; if (!this.mode || !this.host.clientWidth || !app.doc) { render(this.host); return; } const tr = this.mode === 'trans', c = this.cat[this.mode] || '', L = this.items(), cat = (id, n) => h('button', { key: id || 'all', class: c === id && !this.q ? 'on' : '', 'aria-pressed': String(c === id && !this.q), onclick: () => { this.cat[this.mode] = id; this.q = ''; const i = this.host.querySelector('.bfind input'); if (i) i.value = ''; this.list(); } }, n);
-    render(this.host, h('div.fxh', { key: 'h' }, h('b', tr ? '트랜지션' : '효과'), h('div.bfind', icon('search', 13), h('input', { type: 'text', placeholder: '이름으로 찾기', 'aria-label': '이름으로 찾기', value: this.q, spellcheck: false, oninput: e => { this.q = e.target.value; this.list(); }, onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); this.q = ''; e.target.value = ''; this.list(); } } })), h('button.ib', { 'aria-label': '닫기', title: '닫기', onclick: () => app.setPref('fx', '') }, icon('x', 14))),
+    render(this.host, h('div.fxh', { key: 'h' }, h('b', tr ? '트랜지션' : '효과'), h('div.bfind', icon('search', 13), h('input', { type: 'text', placeholder: '이름으로 찾기', 'aria-label': '이름으로 찾기', value: this.q, spellcheck: false, oninput: e => { this.q = whole(e.target.value); this.list(); }, onkeydown: e => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); this.q = ''; e.target.value = ''; moved(); this.list(); } } })), h('button.ib', { 'aria-label': '닫기', title: '닫기', onclick: () => app.setPref('fx', '') }, icon('x', 14))),
       h('div.fxm', { key: 'm' + this.mode }, h('div.fxc', { role: 'group', 'aria-label': '갈래' }, cat('', tr ? '모두' : '영상 모두'), (tr ? TR_CATS : FX_CATS).map(x => cat(x, x)), tr ? null : [h('i', { key: 'i' }), ...AFX_CATS.map(x => cat('소리: ' + x, x === '크기' ? '소리 크기' : x === '움직임' ? '소리 움직임' : x)), app.prefs.myFx.length ? cat('내 효과', '내 효과') : null]),
         h('div.fxg', { onscroll: () => this.draw() }, L.length ? L.map(([k, n, g]) => h('button.fxt', { key: k, 'data-k': k, class: k === 't:' + app.prefs.trans ? 'def' : '', title: k[0] === 't' ? `${n}: 끌어서 컷에 놓거나 두 번 누르세요` : `${n}: 끌어서 클립에 놓거나 두 번 누르세요`, onkeydown: e => { if (e.key === 'Enter') { e.stopPropagation(); this.add(k); } } }, k[0] === 'a' ? h('span.fxa', icon(AICON[g.slice(4)] || 'wave', 20)) : h('canvas'), h('span', n))) : h('p.hollow', '맞는 것이 없습니다.')))); this.draw();
   }

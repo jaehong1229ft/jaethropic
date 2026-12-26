@@ -3,6 +3,7 @@
 import { h, icon, clamp } from './dom.js';
 import { check, field, numBox, pick, seg, slider } from './controls.js';
 import { dialog, ask, toast } from './pop.js';
+import { moved, whole } from './hangul.js';
 import { typeView, tcBox } from './inspector.js';
 import { SIZES } from '../cmd/library.js';
 import { runs } from '../cmd/edit.js';
@@ -27,16 +28,16 @@ function sizeRow(s, d) { const P = SIZES.find(z => z[1] === s.w && z[2] === s.h)
 function newProject(app) {
   const s = { name: '', event: app.eventId, auto: true, w: 1920, h: 1080, fd: 23520000 };
   return dialog({ title: '새 프로젝트', width: 430, okText: '만들기', body: d => [
-    field('이름', line({ 'data-focus': true, value: s.name, placeholder: '새 프로젝트', 'aria-label': '이름', oninput: e => { s.name = e.target.value; } })), app.lib.events.length > 1 ? field('이벤트', pick({ v: s.event, options: app.lib.events.map(e => [e.id, e.name]), label: '이벤트', on: v => { s.event = v; d.update(); } })) : null,
+    field('이름', line({ 'data-focus': true, value: s.name, placeholder: '새 프로젝트', 'aria-label': '이름', oninput: e => { s.name = whole(e.target.value); } })), app.lib.events.length > 1 ? field('이벤트', pick({ v: s.event, options: app.lib.events.map(e => [e.id, e.name]), label: '이벤트', on: v => { s.event = v; d.update(); } })) : null,
     field('비디오', seg({ v: s.auto ? 'a' : 'm', label: '비디오 설정', options: [['a', '첫 클립에 맞춤'], ['m', '직접 정하기']], on: v => { s.auto = v === 'a'; d.update(); } })), s.auto ? h('p.faint', '처음 넣는 영상의 크기와 초당 프레임 수를 그대로 씁니다.') : [...sizeRow(s, d), field('프레임', fpsPick(s.fd, v => { s.fd = v; d.update(); })), h('p.faint', '초당 프레임 수는 클립을 넣은 뒤에는 바꿀 수 없습니다.')]],
     ok: () => app.run('project.new', { name: s.name.trim(), event: s.event, ...(s.auto ? {} : { w: s.w, h: s.h, fps: rateName(s.fd) }) }) });
 }
 function projectSet(app, o = {}) {
   const P = app.lib.projects[o.project || app.view?.id]; if (!P) return app.fail(Object.assign(new Error('프로젝트를 먼저 여세요.'), { soft: true })); const s = { name: P.name, w: P.w, h: P.h, fd: P.fd }, busy = P.spine.length > 0;
-  return dialog({ title: '프로젝트 속성', width: 430, okText: '바꾸기', body: d => [field('이름', line({ 'data-focus': true, value: s.name, 'aria-label': '이름', oninput: e => { s.name = e.target.value; } })), ...sizeRow(s, d), field('프레임', fpsPick(s.fd, v => { s.fd = v; d.update(); }, busy)), busy ? h('p.faint', '클립을 넣은 뒤라 초당 프레임 수는 바꿀 수 없습니다. 화면 크기를 바꾸면 클립은 새 화면에 맞게 다시 놓입니다.') : null],
+  return dialog({ title: '프로젝트 속성', width: 430, okText: '바꾸기', body: d => [field('이름', line({ 'data-focus': true, value: s.name, 'aria-label': '이름', oninput: e => { s.name = whole(e.target.value); } })), ...sizeRow(s, d), field('프레임', fpsPick(s.fd, v => { s.fd = v; d.update(); }, busy)), busy ? h('p.faint', '클립을 넣은 뒤라 초당 프레임 수는 바꿀 수 없습니다. 화면 크기를 바꾸면 클립은 새 화면에 맞게 다시 놓입니다.') : null],
     ok: () => app.run('project.set', { project: P.id, ...(s.name.trim() && s.name !== P.name ? { name: s.name.trim() } : {}), ...(s.w !== P.w || s.h !== P.h ? { w: s.w, h: s.h } : {}), ...(s.fd !== P.fd ? { fps: rateName(s.fd) } : {}) }) });
 }
-function newEvent(app) { let v = ''; return dialog({ title: '새 이벤트', okText: '만들기', body: () => [field('이름', line({ value: v, placeholder: '예: 제주 여행', 'aria-label': '이름', oninput: e => { v = e.target.value; } })), h('p.faint', '이벤트는 클립과 프로젝트를 담는 묶음입니다. 촬영한 날이나 주제로 나누면 찾기 쉽습니다.')], ok: () => app.run('lib.event', { name: v.trim() }) }); }
+function newEvent(app) { let v = ''; return dialog({ title: '새 이벤트', okText: '만들기', body: () => [field('이름', line({ value: v, placeholder: '예: 제주 여행', 'aria-label': '이름', oninput: e => { v = whole(e.target.value); } })), h('p.faint', '이벤트는 클립과 프로젝트를 담는 묶음입니다. 촬영한 날이나 주제로 나누면 찾기 쉽습니다.')], ok: () => app.run('lib.event', { name: v.trim() }) }); }
 async function deleteProject(app, { project }) { const P = app.lib.projects[project]; if (P && await ask('프로젝트를 지울까요?', `‘${P.name}’을 보관함에서 지웁니다. 원본 파일은 그대로 남고, 실행 취소(⌘Z)로 되살릴 수 있습니다.`, '지우기')) app.run('project.delete', { project }); }
 
 /* ───────── 보관함 ───────── */
@@ -76,7 +77,7 @@ function speed(app) {
   let E; try { E = app.ctx().items({}, { fit: runs(app.lib) }).filter(e => runs(app.lib)(e.it)); } catch (e) { return app.fail(e); } if (!E.length) return app.fail(Object.assign(new Error('영상이나 소리 클립을 고르세요.'), { soft: true })); const ids = E.map(e => e.it.id), sec0 = E[0].it.dur; let how = 'rate', rate = 100, dur = sec0;
   return dialog({ title: '속도', width: 370, okText: '바꾸기', body: d => [field('정하는 법', seg({ v: how, label: '정하는 법', options: [['rate', '빠르기'], ['dur', '길이']], on: v => { how = v; d.update(); } })), how === 'rate' ? h('div.prm', slider({ label: '빠르기', v: rate, min: 5, max: 2000, step: 1, log: true, def: 100, unit: '%', on: v => { rate = v; d.update(); } })) : field('길이', tcBox(dur, app.fd, t => { dur = t; d.update(); }, '길이')), h('p.faint', how === 'rate' ? `지금 길이 ${human(sec0)}가 ${human(sec0 * 100 / rate)}쯤이 됩니다. 50%는 절반 속도, 200%는 두 배입니다.` : '정한 길이에 맞도록 속도를 계산합니다. 뒤 클립은 함께 밀립니다.')], ok: () => how === 'rate' ? app.run('speed.set', { items: ids, rate }) : app.run('speed.fit', { item: ids[0], dur: dur / SEC }) });
 }
-const nameBox = (title, v, okText, go, hint) => { let s = v; return dialog({ title, width: 350, okText, body: () => [field('이름', line({ value: s, 'aria-label': '이름', oninput: e => { s = e.target.value; } })), hint ? h('p.faint', hint) : null], ok: () => go(s.trim()) }); };
+const nameBox = (title, v, okText, go, hint) => { let s = v; return dialog({ title, width: 350, okText, body: () => [field('이름', line({ value: s, 'aria-label': '이름', oninput: e => { s = whole(e.target.value); } })), hint ? h('p.faint', hint) : null], ok: () => go(s.trim()) }); };
 const compound = app => app.focus === 'br' || !app.S ? nameBox('새 컴파운드 클립', '컴파운드 클립', '만들기', n => app.run('clip.compound', { name: n }), '고른 클립들을 차례로 담은 새 클립을 브라우저에 만듭니다.') : app.sel.items.length ? nameBox('새 컴파운드 클립', '컴파운드 클립', '묶기', n => app.run('edit.compound', { name: n }), '고른 것들을 클립 하나로 묶습니다. 두 번 누르면 안을 고칠 수 있고, ⇧⌘G로 다시 풉니다.') : app.fail(Object.assign(new Error('묶을 클립을 고르세요.'), { soft: true }));
 const renameItem = app => { const e = app.L?.by.get(app.sel.items[0]); if (!e) return app.fail(Object.assign(new Error('이름을 바꿀 클립을 고르세요.'), { soft: true })); return nameBox('이름 바꾸기', e.it.name || '', '바꾸기', n => n && app.run('item.set', { items: app.sel.items, name: n })); };
 const ATTR = [['fx', '효과와 색', 'effect'], ['x', '자리, 크기, 크롭, 합성', 'transform'], ['a', '음량과 소리 효과', 'volume']];
@@ -87,7 +88,7 @@ function dropAttr(app) {
 }
 function keywords(app) {
   let v = ''; const C = () => app.sel.clips.map(id => app.lib.clips[id]).filter(Boolean); if (!C().length) return app.fail(Object.assign(new Error('브라우저에서 클립을 고르세요.'), { soft: true })); const all = () => [...new Set(Object.values(app.lib.clips).flatMap(c => (c.kw || []).map(k => k.w)))].sort((a, b) => a.localeCompare(b, 'ko')), add = (w, d) => { w = w.trim(); if (w) app.run('clip.keyword', { clips: app.sel.clips, add: w }).then(() => d.update()); };
-  return dialog({ title: '키워드', width: 400, modal: false, okText: '닫기', cancelText: null, body: d => { const L = C(), have = [...new Set(L.flatMap(c => (c.kw || []).map(k => k.w)))], more = all().filter(w => !have.includes(w)); return [h('p.faint', L.length > 1 ? `클립 ${L.length}개` : L[0].name), h('div.chips', have.map(w => h('span.chip', { key: w }, w, h('button.mini', { 'aria-label': `${w} 빼기`, onclick: () => app.run('clip.keyword', { clips: app.sel.clips, remove: w }).then(() => d.update()) }, icon('x', 11))))), line({ 'data-focus': true, value: v, placeholder: '키워드를 적고 Return을 누르세요', 'aria-label': '새 키워드', oninput: e => { v = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && v.trim()) { e.preventDefault(); e.stopPropagation(); add(v, d); v = e.target.value = ''; } } }), more.length ? [h('h3', '전에 쓴 키워드'), h('div.chips', more.slice(0, 30).map(w => h('button.chip', { key: w, onclick: () => add(w, d) }, w)))] : null, h('p.faint', '브라우저에서 I와 O로 범위를 정해 두면 그 부분에만 붙습니다.')]; } });
+  return dialog({ title: '키워드', width: 400, modal: false, okText: '닫기', cancelText: null, body: d => { const L = C(), have = [...new Set(L.flatMap(c => (c.kw || []).map(k => k.w)))], more = all().filter(w => !have.includes(w)); return [h('p.faint', L.length > 1 ? `클립 ${L.length}개` : L[0].name), h('div.chips', have.map(w => h('span.chip', { key: w }, w, h('button.mini', { 'aria-label': `${w} 빼기`, onclick: () => app.run('clip.keyword', { clips: app.sel.clips, remove: w }).then(() => d.update()) }, icon('x', 11))))), line({ 'data-focus': true, value: v, placeholder: '키워드를 적고 Return을 누르세요', 'aria-label': '새 키워드', oninput: e => { v = whole(e.target.value); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing && v.trim()) { e.preventDefault(); e.stopPropagation(); add(v, d); v = e.target.value = ''; moved(); } } }), more.length ? [h('h3', '전에 쓴 키워드'), h('div.chips', more.slice(0, 30).map(w => h('button.chip', { key: w, onclick: () => add(w, d) }, w)))] : null, h('p.faint', '브라우저에서 I와 O로 범위를 정해 두면 그 부분에만 붙습니다.')]; } });
 }
 /** 본보기 화면을 골라 색을 맞춘다. 클립 위에서 마우스를 움직이면 그 시각의 화면이 보인다 */
 function match(app) {

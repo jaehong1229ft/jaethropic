@@ -66,9 +66,9 @@ function install({ getWin, DATA, MAC, TEST }) {
   const mine = e => { const w = getWin(); return w && e.sender === w.webContents && e.senderFrame === w.webContents.mainFrame; };
   ipcMain.handle('ai', (e, op, who, ...a) => { if (!mine(e) || !Object.hasOwn(OPS, op)) throw new Error('할 수 없는 일입니다'); if (!['release', 'terminal', 'openApp'].includes(op) && !WHO.includes(who)) throw new Error('모르는 AI입니다'); return OPS[op](who, ...a); });
   ipcMain.on('ai-tell', (e, id, r) => { if (!mine(e)) return; const c = calls.get(id); calls.delete(id); c?.ok(r); });
-  // 화면이 새로 열리면 하던 대화를 이어 줄 곳이 없으므로 정리한다
+  // 앱의 화면이 새로 열리면 하던 대화를 이어 줄 곳이 없으므로 정리한다. 입력기를 새로 시작시키는 빈 화면(main.js의 ime-renew)은 창의 화면이 아니므로 세지 않는다
   const wipe = () => { for (const c of calls.values()) c.no(new Error('화면이 다시 열렸습니다')); calls.clear(); WHO.forEach(close); screen.release(); };
-  app.on('web-contents-created', (_, wc) => wc.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument && Object.keys(live).length) wipe(); }));
+  app.on('web-contents-created', (_, wc) => wc.on('did-start-navigation', d => { if (wc === getWin()?.webContents && d.isMainFrame && !d.isSameDocument && Object.keys(live).length) wipe(); }));
   app.on('will-quit', () => { wipe(); server.close(); });
 }
 module.exports = { install };

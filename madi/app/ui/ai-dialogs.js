@@ -6,6 +6,7 @@
 import { h, icon } from './dom.js';
 import { check, field, pick, seg } from './controls.js';
 import { dialog, toast } from './pop.js';
+import { whole } from './hangul.js';
 import { AI, frameLogos, logo } from './shell.js';
 import { layout } from '../model/seq.js';
 import { human } from '../model/time.js';
@@ -118,7 +119,7 @@ export function handover(app) {
   };
   return dialog({ title: '화면 전체를 맡기기', width: 700, cls: 'handy', okText: '닫기', cancelText: null, body: () => [
     h('p.dtext', '마디 안의 채팅은 이 창 안에서만 움직입니다. 파일을 찾아 열거나 다른 앱까지 오가는 일은 각 회사의 기능에 맡기세요. 두 기능 모두 다른 앱에 끼워 넣는 방법을 공개하지 않아, 그 회사의 앱에서 시작해야 합니다.'),
-    h('label.stackv', h('b', '할 일'), h('textarea.ta', { rows: 2, 'data-focus': true, placeholder: '예: 다운로드 폴더의 여행 영상들을 마디로 가져와 1분으로 엮고 MP4로 내보내 줘', value: task, oninput: e => { task = e.target.value; } })),
+    h('label.stackv', h('b', '할 일'), h('textarea.ta', { rows: 2, 'data-focus': true, placeholder: '예: 다운로드 폴더의 여행 영상들을 마디로 가져와 1분으로 엮고 MP4로 내보내 줘', value: task, oninput: e => { task = whole(e.target.value); } })),
     h('div.hand2', AI.map(one)), h('p.faint', '요금제 조건은 2026년 12월에 확인했습니다. 바뀔 수 있으니 공식 안내를 함께 보세요.')] });
 }
 export const AI_DIALOGS = { aiSettings, handover };

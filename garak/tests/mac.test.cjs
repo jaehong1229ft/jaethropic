@@ -94,17 +94,22 @@ const strain = async (T, { rate, load, stall }) => {
 /** 맥이 처음 보는 앱을 띄우고 첫 낱말을 친다. 입력기는 앱마다 따로 기억하므로, 앱을 다른 이름표로 베껴 띄우면 맥을 막 켠 때와 같아진다. hard는 맥을 느리게 만드는 방법, gap은 신호 사이(ms)다.
     베낀 앱은 이름도 다르게 준다. 같은 이름이면 키체인의 같은 칸을 쓰는데, 서명이 다른 앱이 그 칸을 열면 맥이 암호를 묻는 창을 띄우고 앱을 멈춘다 */
 let copies = 0; const firstWord = async (k, word, { gap, ...hard } = {}) => {
-  const i = copies++, to = path.join(TMP, `베낀 가락 ${i}.app`), GARAK_NAME = '가락 시험 ' + i, T = await driver(), run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 120000 }); let got, seen = '', ease;
+  const i = copies++, to = path.join(TMP, `베낀 가락 ${i}.app`), GARAK_NAME = '가락 시험 ' + i, T = await driver(), run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 120000 }); let got, seen = '', ease, early, missing;
   run('/bin/cp', '-Rc', BUNDLE, to); run('/usr/bin/plutil', '-replace', 'CFBundleIdentifier', '-string', `local.garak.test${i}x${Date.now()}`, path.join(to, 'Contents/Info.plist')); run('/usr/bin/codesign', '--force', '--sign', '-', to);
-  // 느린 맥에서는 글쇠가 늦게 처리된다. 글이 더 바뀌지 않을 때까지 기다린다
-  const still = async () => { for (let n = 0, was; n < 40; n++) { const v = await T.js(() => document.activeElement?.value ?? ''); if (v === was) return; was = v; await sleep(hard.rate || hard.load || hard.stall ? 500 : 150); } }, put = async s => { ease ||= await strain(T, hard); help('keys', (gap ? `%${gap} ` : '') + taps(s)); await still(); seen ||= await brief(T); };
+  // 느린 맥에서는 글쇠가 늦게 처리된다. 누른 글쇠가 모두 화면에 오고 글이 더 바뀌지 않을 때까지 기다린다. 글만 보면 글쇠 사이가 벌어진 때를 다 친 것으로 본다.
+  // early는 글만 보았으면 일찍 읽었을 글, missing은 10초가 지나도 오지 않은 글쇠 수다. 둘 다 기록에 남긴다
+  const value = () => T.js(() => document.activeElement?.value ?? ''), heard = () => T.js(() => said.filter(x => x.startsWith('keydown/')).length), still = async () => { for (let n = 0, was; n < 40; n++) { const v = await value(); if (v === was) return v; was = v; await sleep(hard.rate || hard.load || hard.stall ? 500 : 150); } };
+  const put = async s => {
+    ease ||= await strain(T, hard); const keys = taps(s), all = await heard() + keys.split(' ').filter(k => k.endsWith('+')).length; help('keys', (gap ? `%${gap} ` : '') + keys);
+    const was = await still(); let left; for (let n = 0; n < 40 && (left = all - await heard()) > 0; n++) await sleep(250); if (left > 0) missing = left; if (await still() !== was) early = was; seen ||= await brief(T);
+  };
   try {
     await T.launch(path.join(TMP, '베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Garak'), env: { GARAK_NAME } }); await front(T); await T.js(async () => { const m = await import('/app/ui/dialogs.js'); await m.build(app, 'none', { name: '시험' }); app.setPref('global', true); }); await T.run('track.new', { kind: 'inst', patch: '스튜디오 그랜드', name: '하나' }); await T.run('song.marker', { at: 0, name: '옛 이름' }); await T.run('region.new', { track: '하나', at: 0, len: 4 }); await T.js(() => document.activeElement?.blur?.()); await sleep(600); await listen(T);
     if (k.startsWith('구간')) { await lane(T); await put(word); await type(ENTER); await sleep(250); got = await T.js(() => app.P.markers[0].name); }
     else if (k.startsWith('조각')) { await T.js(() => { const r = app.P.tracks[0].regions[0]; app.run('region.set', { regions: [r.id], name: '옛 조각' }); app.sel.regions = [r.id]; app.sel.edit = r.id; app.emit('sel'); app.dlg('rename', { region: r.id }); }); await sleep(400); await put(word); await type(ENTER); await sleep(300); if (await T.js(() => !!document.querySelector('.dlgwrap'))) await type(ENTER); await sleep(250); got = await T.js(() => app.P.tracks[0].regions[0].name); }
     else if (k.startsWith('트랙')) { await name(T); await put(word); if (k.includes('바깥')) await real(await T.at(12, 0, .7), { T }); else await type(ENTER); await sleep(250); got = await T.js(() => app.P.tracks[0].name); }
     else { await T.keys(); await T.js(() => app.chat('claude', true)); await T.until(() => app.talks.claude.ready); await sleep(500); await T.page.locator('.cbox textarea').click(); await put(word); await put('123'); got = await T.page.locator('.cbox textarea').inputValue(); }
-    console.log('처음 치는 한글', k, JSON.stringify({ gap, ...hard }), JSON.stringify(got), got === word ? '' : '틀림', seen); if (got !== word) await hear(T, k); return got;
+    console.log('처음 치는 한글', k, JSON.stringify({ gap, ...hard, early, missing }), JSON.stringify(got), got === word ? '' : '틀림', seen); if (got !== word) await hear(T, k); return got;
   } finally { await ease?.().catch(() => {}); await T.end(); spawnSync('/usr/bin/security', ['delete-generic-password', '-s', GARAK_NAME + ' Safe Storage']); }
 };
 
@@ -115,9 +120,9 @@ test('처음 보는 앱에서 치는 첫 한글', { timeout: 280000 }, async t =
 });
 
 // 느린 맥에서는 입력기가 조합으로 넘어가는 때가 달라진다(hangul.js 2번). 여러 방법으로 느리게 만들고 쳐 본다. GARAK_FIRST로 횟수를 늘리면 드문 차례도 모을 수 있다. 모은 차례는 기록에 남는다
-const HARD = [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }], SPOT = ['트랙 이름', '구간 이름', '채팅', '조각 이름 대화상자'], WORD = ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.GARAK_FIRST || 3);
+const HARD = [{ rate: 6 }, { load: true }, { stall: true }, { gap: 35 }, { rate: 20 }, { load: true, gap: 35 }, { stall: true, gap: 35 }, { rate: 6, gap: 35 }, { rate: 40 }], SPOT = ['트랙 이름', '구간 이름', '채팅', '조각 이름 대화상자'], WORD = ['닭과 값', '가나다', '한글', '2026년', '빨강'], FIRST = Number(process.env.GARAK_FIRST || 3);
 for (let n = 0; n < FIRST; n += 6) test(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, { timeout: 280000 }, async t => {
-  if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[(i + Math.floor(i / 8)) % 4], word = WORD[(i + Math.floor(i / 20)) % 5], hard = HARD[i % 8], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
+  if (!await korean(t)) return; const bad = []; for (let i = n; i < Math.min(FIRST, n + 6); i++) { const k = SPOT[i % 4], word = WORD[i % 5], hard = HARD[i % 9], got = await firstWord(k, word, hard); if (got !== word) bad.push([k, hard, word, got]); }
   fact(`느린 맥에서 치는 첫 한글 ${n / 6 + 1}`, bad.length ? bad : '모두 맞음'); told(); await front(); assert.deepEqual(bad, []);
 });
 

@@ -54,6 +54,8 @@ async function driver() {
   /** 명령을 바로 실행한다. 실패하면 오류를 던진다 */
   D.run = (id, p = {}) => D.js(([id, p]) => app.run(id, p, { quiet: true }), [id, p]); D.key = async k => { await D.page.keyboard.press(k); await D.wait(160); };
   D.shot = async n => { if (process.env.MADI_SHOTS) await D.page.screenshot({ path: path.join(process.env.MADI_SHOTS, n + '.png') }); };
+  /** 눌러도 아무 일이 없는 자리: 뷰어의 왼쪽 위 구석. 창 크기는 맥마다 다르므로(깃허브의 맥은 1440×683으로 줄어든다) 숫자로 적어 두면 단추에 닿는다 */
+  D.bare = () => D.js(() => { const r = document.querySelector('canvas.ov').getBoundingClientRect(); return [r.x + 4, r.y + 4]; });
   /** 여는 창과 저장 창에 미리 답해 둔다 */
   D.answer = (kind, list) => D.app.evaluate(({ dialog }, [kind, list]) => { if (kind === 'open') dialog.showOpenDialog = async () => ({ canceled: false, filePaths: list }); else dialog.showSaveDialog = async () => ({ canceled: false, filePath: list[0] }); }, [kind, list]);
   /** 미디어를 가져오고, 다 읽을 때까지 기다린다. 넣은 순서대로 클립 번호를 준다 */

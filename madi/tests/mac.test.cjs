@@ -31,7 +31,7 @@ const run = (bin, ...a) => execFileSync(bin, a, { stdio: 'pipe', timeout: 240000
 
 guard(test, 280); test.before(async () => {
   execFileSync('/usr/bin/swiftc', ['-O', path.join(__dirname, 'mac-help.swift'), '-o', HELP], { stdio: 'pipe', timeout: 240000 }); D = await driver(); await D.launch(DATA); [sound] = await D.media(M.wav(at('박자.wav'), M.beat(120, 6)));
-  const ms = await M.film(D, at('산책.mp4'), { sec: 4, w: 1280, h: 720, sound }); fact('720p 4초를 H.264로 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); [film] = await D.media(at('산책.mp4')); await front();
+  fact('창 크기', await js(() => [innerWidth, innerHeight])); const ms = await M.film(D, at('산책.mp4'), { sec: 4, w: 1280, h: 720, sound }); fact('720p 4초를 H.264로 내보내는 데 걸린 시간(초)', +(ms / 1000).toFixed(1)); [film] = await D.media(at('산책.mp4')); await front();
 }, { timeout: 420000 });
 test.after(async () => { try { help('input', 'com.apple.keylayout.ABC'); } catch { /* 이미 영문 */ } await D?.end(); await D?.sweep(TMP); });
 
@@ -157,7 +157,7 @@ let copies = 0; const firstWord = async (k, word, { gap, ...hard } = {}) => {
   const put = async s => {
     ease ||= await strain(T, hard); const keys = taps(s), all = await heard() + keys.split(' ').filter(k => k.endsWith('+')).length; help('keys', (gap ? `%${gap} ` : '') + keys);
     const was = await still(); let left; for (let n = 0; n < 60 && (left = all - await heard()) > 0; n++) await sleep(250); if (left > 0) missing = left; if (await still() !== was) early = was; seen ||= await brief(T);
-  }, out = async () => { help('mouse', ...await where([[700, 330]], T)); await sleep(400); };
+  }, out = async () => { help('mouse', ...await where([await T.bare()], T)); await sleep(400); };
   try {
     await T.launch(at('베낀 자료 ' + i), { exe: path.join(to, 'Contents/MacOS/Madi'), env: { MADI_NAME } }); await front(T); await T.run('project.new', { name: '시험', w: 1280, h: 720, fps: '30' }); await T.run('title.gen', { kind: 'solid', at: 0, dur: 4, how: 'append' }); const S = await desk(T); await sleep(700); await listen(T);
     if (k.startsWith('클립 이름')) { await T.js(() => { app.dlg('renameItem'); }); await sleep(400); await put(word); await enter(T, slow ? 12000 : 1500); got = await S.name(); }

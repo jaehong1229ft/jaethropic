@@ -3,9 +3,13 @@
 name: 마디 맥 시험
 on:
   push:
-    branches: [claude/sharp-noether-yzqghs]
+    branches: [claude/bold-planck-ynnmlq]
     paths: ['.github/workflows/madi-mac.yml']
   workflow_dispatch:
+    inputs:
+      only: { description: '맥에서만 하는 시험 가운데 이름이 맞는 것만 돌린다. 비우면 모두 돌린다', default: '' }
+      first: { description: '느리게 만든 맥에서 첫 한글을 쳐 볼 횟수', default: '3' }
+      pick: { description: '첫 한글을 칠 때 느리게 만드는 방법, 칸, 낱말을 고른다. 보기: {"hard":[{"rate":40}],"word":["2026년"]}', default: '' }
 permissions:
   contents: read
 # 도는 동안 새로 올리면 앞의 것은 멈추고 새것만 돈다
@@ -18,21 +22,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # flow는 앱의 사용 흐름과 AI 연결, mac은 맥에서만 되는 시험(진짜 글쇠와 마우스, 맥의 변환기, 진짜 받아쓰기 모델). 설치가 15초라 나눠서 함께 돌리는 편이 빠르다
+        # flow는 앱의 사용 흐름과 AI 연결, mac은 맥에서만 되는 시험(진짜 글쇠와 마우스, 맥의 변환기, 진짜 받아쓰기 모델), han은 그 가운데 한글 입력. 설치가 15초라 나눠서 함께 돌리는 편이 빠르다
+        # xcode-27 실행기는 macOS 27이다. 한글 입력기는 맥의 판마다 조금씩 다르게 움직인다
         # 깃허브의 인텔 맥에는 그래픽 장치가 없고 소프트웨어 그리기도 켜지지 않는다. 그래서 core는 설치와 계산, AI 연결까지만 본다
         include:
           - { os: macos-15, part: mac }
           - { os: macos-26, part: mac }
+          - { os: macos-15, part: han }
+          - { os: macos-26, part: han }
+          - { os: xcode-27, part: han }
           - { os: macos-15, part: flow }
           - { os: macos-26, part: flow }
           - { os: macos-15-intel, part: core, chip: x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 32
+    timeout-minutes: 45
     env:
       MADI_APP: /Applications/Madi.app/Contents/MacOS/Madi
       MADI_SHOTS: /tmp/shots
       NODE_PATH: /tmp/pw/node_modules
       MADI_ARCH: ${{ matrix.chip || 'arm64' }}
+      MADI_FIRST: ${{ inputs.first || '48' }}
+      MADI_PICK: ${{ inputs.pick || '{}' }}
     steps:
       - uses: actions/checkout@v4
       - name: 설치
@@ -52,19 +62,22 @@ jobs:
             bare /bin/bash madi/install.sh; clean; cmp /tmp/gpt.png "$KEEP/gpt.png"; echo "간직한 로고를 다시 씀"; cmp /tmp/claude.png "$KEEP/claude.png"; echo "겹의 로고를 가져옴"; codesign --verify --deep --strict /Applications/Madi.app; plutil -extract NSMicrophoneUsageDescription raw /Applications/Madi.app/Contents/Info.plist; } 2>&1 | tee /tmp/install.log
           cd /tmp/pw && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-audit --no-fund playwright@1.63.0 2>&1 | tail -1
       - name: 사용 흐름 시험
-        if: matrix.part == 'flow'
+        if: ${{ matrix.part == 'flow' && !inputs.only }}
         timeout-minutes: 14
         run: |
           cd madi && set -o pipefail
           node --test --test-reporter=spec tests/app.test.cjs 2>&1 | tee /tmp/test.log
       - name: 맥에서만 하는 시험
-        if: matrix.part == 'mac'
-        timeout-minutes: 18
+        if: matrix.part == 'mac' || matrix.part == 'han'
+        timeout-minutes: 35
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           cd madi && set -o pipefail
-          node --test --test-reporter=spec tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
+          if [ -n "$ONLY" ]; then pick=(--test-name-pattern="$ONLY"); elif [ '${{ matrix.part }}' = han ]; then pick=(--test-name-pattern='한글|오류가 없었다'); else pick=(--test-skip-pattern='한글'); fi
+          node --test --test-reporter=spec "${pick[@]}" tests/mac.test.cjs 2>&1 | tee /tmp/mac.log
       - name: AI 연결과 계산 시험
-        if: ${{ !cancelled() && matrix.part != 'mac' }}
+        if: ${{ !cancelled() && !inputs.only && (matrix.part == 'flow' || matrix.part == 'core') }}
         timeout-minutes: 10
         run: |
           cd madi && set -o pipefail
@@ -93,6 +106,7 @@ jobs:
           note 사실1 "$(cut -c1-900 /tmp/shots/facts.txt | sed -n 1,8p)" warning
           note 사실2 "$(cut -c1-900 /tmp/shots/facts.txt | sed -n 9,18p)" warning
           note 사실3 "$(cut -c1-700 /tmp/shots/facts.txt | sed -n 19,40p)" warning
+          note 사실4 "$(cut -c1-420 /tmp/shots/facts.txt | sed -n 41,100p)" warning
       - name: 창 그림 남기기
         if: always()
         run: |

@@ -1,0 +1,8 @@
+{
+  "name": "garak",
+  "version": "1.0.0",
+  "description": "혼자 쓰는 음악 편집기. Claude와 GPT가 같은 프로젝트에서 함께 일한다",
+  "private": true,
+  "main": "main/main.js",
+  "license": "UNLICENSED"
+}

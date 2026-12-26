@@ -55,6 +55,20 @@ bash gyeop/install.sh
 - AI 기능에는 Claude Code나 Codex 로그인, 또는 API 키가 필요하고 요금은 각자의 계정에서 나갑니다.
 - 고치는 방법과 시험은 `gyeop/CLAUDE.md`, 쓴 공개 부품의 조건은 `gyeop/LICENSES.md`에 있습니다.
 
+## 가락(음악 만들기 맥 앱)
+
+`garak/` 폴더에 트랙을 쌓아 곡을 만드는 맥 앱이 있습니다. 녹음, 피아노 롤, 드럼 스텝, 라이브 루프, 믹서, 음정 맞추기, 보컬 분리를 한 창에서 하고, Claude나 GPT와 대화하면서 같은 곡을 함께 고칩니다. 혼자 쓰려고 새로 만든 앱이며 Apple, Anthropic, OpenAI와 관계가 없습니다. 로직 프로의 코드, 그림, 소리는 쓰지 않았습니다.
+
+macOS 13 이상에서 저장소를 받은 뒤 아래 한 줄을 실행하면 공식 Electron과 악기 소리를 받아 그 맥에서 앱을 조립합니다.
+
+```bash
+bash garak/install.sh
+```
+
+- 두 회사의 로고는 상표라서 저장소에 넣지 않았습니다. 없으면 단추에 C와 G가 나오고, 앱의 AI 연결 설정에서 그림을 고를 수 있습니다.
+- AI 기능에는 Claude Code나 Codex 로그인, 또는 API 키가 필요하고 요금은 각자의 계정에서 나갑니다.
+- 고치는 방법과 시험은 `garak/CLAUDE.md`, 쓴 공개 부품의 조건은 `garak/LICENSES.md`에 있습니다.
+
 ## 라이선스
 
 MIT License
